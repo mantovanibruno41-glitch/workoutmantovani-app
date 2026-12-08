@@ -505,3 +505,6 @@ body.wide .wrap{max-width:800px}
 .pf-btn:active{transform:scale(.97)}
 @media(hover:hover){.pf-btn:hover{color:var(--ink);background:var(--s3)}}
 @media(max-width:380px){.pf-btn span{display:none}.pf-btn{width:36px;padding:0;justify-content:center}}
+.pf-btn{border-color:rgba(255,222,0,.45);background:rgba(255,222,0,.08);color:var(--ink)}
+.pf-btn svg{color:var(--acc)}
+@media(hover:hover){.pf-btn:hover{background:rgba(255,222,0,.14);border-color:rgba(255,222,0,.65)}}
