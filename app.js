@@ -523,11 +523,24 @@ function drawBars(s, P) {
 }
 
 /* ================= descanso ================= */
-function beep() { try { if (!ac) return; [0, .35, .7].forEach(o => { const g = ac.createGain(), os = ac.createOscillator(); os.frequency.value = 880; g.gain.setValueAtTime(.0001, ac.currentTime + o); g.gain.exponentialRampToValueAtTime(.3, ac.currentTime + o + .02); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + o + .25); os.connect(g).connect(ac.destination); os.start(ac.currentTime + o); os.stop(ac.currentTime + o + .3); }); } catch (e) { } }
+function tom(f, t0, dur, vol) { const g = ac.createGain(), os = ac.createOscillator(); os.type = 'sine'; os.frequency.value = f; g.gain.setValueAtTime(.0001, ac.currentTime + t0); g.gain.exponentialRampToValueAtTime(vol, ac.currentTime + t0 + .015); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + t0 + dur); os.connect(g).connect(ac.destination); os.start(ac.currentTime + t0); os.stop(ac.currentTime + t0 + dur + .05); }
+function audioOk() { try { if (navigator.audioSession && navigator.audioSession.type !== 'transient') navigator.audioSession.type = 'transient'; } catch (e) { } try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { } }
+function bip() { try { if (!ac) return; tom(1046, 0, .09, .35); } catch (e) { } }
+function beep() { try { if (!ac) return; ac.resume && ac.resume(); tom(880, 0, .18, .7); tom(1175, .2, .18, .7); tom(1568, .4, .45, .8); } catch (e) { } try { if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 400]); } catch (e) { } }
+let restFim = 0, restBip = 0;
 function tick() {
   if (S.active) document.querySelectorAll('[data-clock]').forEach(el => el.textContent = clock(Date.now() - S.active.start));
-  const el = $('#rest'); if (!rest || ui.view !== 'workout') { el.hidden = true; if (!rest) return; }
-  const left = rest.end - Date.now(); if (left <= 0) { rest = null; el.hidden = true; beep(); return; }
+  const el = $('#rest');
+  if (restFim) { if (Date.now() < restFim && ui.view === 'workout') return; restFim = 0; el.classList.remove('fim'); }
+  if (!rest || ui.view !== 'workout') { el.hidden = true; if (!rest) return; }
+  const left = rest.end - Date.now();
+  if (left <= 0) {
+    rest = null; restBip = 0; beep();
+    if (ui.view === 'workout') { el.hidden = false; el.classList.add('fim'); $('#restT').textContent = 'Próxima série'; $('#restBar').style.width = '0%'; restFim = Date.now() + 3500; }
+    else toast('Descanso encerrado. Hora da próxima série');
+    return;
+  }
+  const sec = Math.ceil(left / 1000); if (sec <= 3 && sec !== restBip) { restBip = sec; bip(); }
   if (ui.view === 'workout') { el.hidden = false; $('#restT').textContent = clock(left + 999); $('#restBar').style.width = Math.min(100, left / (rest.total * 1000) * 100) + '%'; }
 }
 setInterval(tick, 250);
@@ -575,11 +588,11 @@ const A = {
   start: d => { if (S.active) { sheet(`<h2>Já tem um treino aberto</h2><p class="muted">${esc(S.active.name)} está em andamento. Quer descartar e começar outro?</p><div class="stack"><button class="btn pri" data-act="tab" data-v="workout">Continuar o atual</button><button class="btn danger" data-act="forceStart" data-id="${esc(d.id)}">Descartar e iniciar</button></div>`); return; } startPlan(d.id); },
   forceStart: d => { closeSheet(); S.active = null; startPlan(d.id); },
   chk: d => {
-    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume && ac.resume(); } catch (e) { }
+    audioOk();
     const e = S.active.ex[d.ei], s = e.sets[d.si];
     if (!s.done && !num(s.reps)) { toast('Digite as repetições que você fez nesta série.'); const inp = document.querySelector(`[data-f="reps"][data-ei="${d.ei}"][data-si="${d.si}"]`); if (inp) inp.focus(); return; }
     s.done = !s.done;
-    if (s.done) { const nxt = e.sets.slice(+d.si + 1).some(x => !x.done) || S.active.ex.slice(+d.ei + 1).length; if (nxt && s.m !== 'biset' && s.m !== 'drop') rest = { end: Date.now() + e.rest * 1000, total: e.rest }; }
+    if (s.done) { const nxt = e.sets.slice(+d.si + 1).some(x => !x.done) || S.active.ex.slice(+d.ei + 1).length; if (nxt && s.m !== 'biset' && s.m !== 'drop') { rest = { end: Date.now() + e.rest * 1000, total: e.rest }; restFim = 0; restBip = 0; $('#rest').classList.remove('fim'); } }
     saveEstado(); keepRender();
   },
   addSet: d => { const e = S.active.ex[d.ei], l = e.sets[e.sets.length - 1] || { kg: '0', reps: '10' }; e.sets.push({ kg: l.kg, reps: l.reps, done: false, m: 'normal', md: '' }); saveEstado(); keepRender(); },

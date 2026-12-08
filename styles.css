@@ -508,3 +508,11 @@ body.wide .wrap{max-width:800px}
 .pf-btn{border-color:rgba(255,222,0,.45);background:rgba(255,222,0,.08);color:var(--ink)}
 .pf-btn svg{color:var(--acc)}
 @media(hover:hover){.pf-btn:hover{background:rgba(255,222,0,.14);border-color:rgba(255,222,0,.65)}}
+/* fim do descanso */
+#rest.fim{background:var(--acc);border-color:var(--acc);box-shadow:0 16px 40px -12px #000}
+#rest.fim #restT{color:var(--acc-ink);font-size:28px}
+#rest.fim .eyebrow{color:rgba(20,20,21,.7)!important}
+#rest.fim .small{display:none}
+#rest.fim .bar{background:rgba(20,20,21,.15)}
+@media(prefers-reduced-motion:no-preference){#rest.fim{animation:restPisca .5s var(--ease) 2}}
+@keyframes restPisca{50%{transform:scale(1.02)}}
