@@ -40,8 +40,10 @@ const GRUPOS=['Peito','Costas','Ombros','Trapézio','Bíceps','Tríceps','Antebr
 const GKW=[['peit','Peito'],['supino','Peito'],['crucifixo','Peito'],['costa','Costas'],['dorsal','Costas'],['remada','Costas'],['puxada','Costas'],['ombro','Ombros'],['deltoid','Ombros'],['desenvolvimento','Ombros'],['trapezio','Trapézio'],['tricep','Tríceps'],['bicep','Bíceps'],['rosca','Bíceps'],['antebraco','Antebraço'],['punho','Antebraço'],['quadricep','Quadríceps'],['agachamento','Quadríceps'],['extensora','Quadríceps'],['posterior','Posteriores'],['flexora','Posteriores'],['stiff','Posteriores'],['glute','Glúteos'],['pelvica','Glúteos'],['abdut','Abdutores'],['adut','Adutores'],['pantur','Panturrilha'],['gemeo','Panturrilha'],['abdom','Abdômen'],['prancha','Abdômen'],['lombar','Lombar']];
 function grupoDe(name,g){if(g&&GRUPOS.includes(g))return g;const f=libGif(name);if(f&&GMAP[f])return GMAP[f];const n=norm(name);for(const[k,v]of GKW)if(n.includes(k))return v;return 'Outros'}
 const AQUEC=['aquec','reconh'];
-function volGrupos(hist){const ws=weekStart(),m={};hist.filter(h=>h.start>=ws).forEach(h=>h.ex.forEach(e=>{const sets=e.sets.filter(s=>!AQUEC.includes(s.m));if(!sets.length)return;const g=grupoDe(e.name,e.g),o=m[g]=m[g]||{s:0,r:0,v:0};sets.forEach(s=>{o.s++;o.r+=num(s.reps);o.v+=num(s.kg)*num(s.reps)})}));return Object.entries(m).sort((a,b)=>b[1].s-a[1].s||b[1].v-a[1].v)}
-function metaGrupos(plans,meta){const m={};const P=(plans||[]).filter(p=>p.ex&&p.ex.length);if(!P.length)return m;const f=(meta||4)/P.length;P.forEach(p=>p.ex.forEach(e=>{const n=spOf(e).filter(x=>!AQUEC.includes(x.m)).length;if(!n)return;const g=grupoDe(e.name,e.g);m[g]=(m[g]||0)+n*f}));Object.keys(m).forEach(k=>m[k]=Math.round(m[k]));return m}
+function gruposDe(e){const a=grupoDe(e.name,e.g),b=e.g2&&GRUPOS.includes(e.g2)&&e.g2!==a?e.g2:null;return b?[a,b]:[a]}
+const g2Opts=(cur,excl)=>`<option value=""${!cur?' selected':''}>Nenhum</option>`+GRUPOS.filter(g=>g!=='Outros').map(g=>`<option${g===cur?' selected':''}>${g}</option>`).join('');
+function volGrupos(hist){const ws=weekStart(),m={};hist.filter(h=>h.start>=ws).forEach(h=>h.ex.forEach(e=>{const sets=e.sets.filter(s=>!AQUEC.includes(s.m));if(!sets.length)return;gruposDe(e).forEach(g=>{const o=m[g]=m[g]||{s:0,r:0,v:0};sets.forEach(s=>{o.s++;o.r+=num(s.reps);o.v+=num(s.kg)*num(s.reps)})})}));return Object.entries(m).sort((a,b)=>b[1].s-a[1].s||b[1].v-a[1].v)}
+function metaGrupos(plans,meta){const m={};const P=(plans||[]).filter(p=>p.ex&&p.ex.length);if(!P.length)return m;const f=(meta||4)/P.length;P.forEach(p=>p.ex.forEach(e=>{const n=spOf(e).filter(x=>!AQUEC.includes(x.m)).length;if(!n)return;gruposDe(e).forEach(g=>{m[g]=(m[g]||0)+n*f})}));Object.keys(m).forEach(k=>m[k]=Math.round(m[k]));return m}
 function metaData(hist,plans,meta){
  const done=Object.fromEntries(volGrupos(hist)),alvo=metaGrupos(plans,meta);
  const gs=[...new Set([...Object.keys(alvo),...Object.keys(done)])].sort((a,b)=>{const ra=alvo[a]?Math.min(1,((done[a]||{}).s||0)/alvo[a]):-1,rb=alvo[b]?Math.min(1,((done[b]||{}).s||0)/alvo[b]):-1;return rb-ra||(alvo[b]||0)-(alvo[a]||0)});
@@ -309,7 +311,7 @@ function vPerfil() {
 /* ================= histórico (aluno e treinador) ================= */
 function edHSheet(keep) {
   const E = ui.edH, sc = keep && $('.panel') ? $('.panel').scrollTop : 0;
-  sheet(`<h2>Editar treino</h2><p class="muted sm">Corrija carga e repetições das séries feitas. Séries com 0 repetições são removidas ao salvar.</p>${E.ex.map((e, ei) => `<div class="eh-x"><div class="eh-n"><i class="exn">${ei + 1}</i>${esc(U(e.name))}</div><div class="eh-h"><span>Série</span><span>kg</span><span>Reps</span><span></span></div>${e.sets.map((s, si) => `<div class="eh-r"><b>${si + 1}</b><input inputmode="decimal" value="${esc(s.kg)}" data-eh="kg" data-ei="${ei}" data-si="${si}" aria-label="Carga série ${si + 1}"><input inputmode="numeric" value="${esc(s.reps)}" data-eh="reps" data-ei="${ei}" data-si="${si}" aria-label="Repetições série ${si + 1}"><button class="icon" data-act="edHDel" data-ei="${ei}" data-si="${si}" aria-label="Remover série">×</button></div>`).join('')}<button class="link mute" data-act="edHAdd" data-ei="${ei}">Adicionar série</button></div>`).join('')}<div class="stack"><button class="btn pri" data-act="edHSave">Salvar alterações</button><button class="btn ghost" data-act="close">Cancelar</button></div>`);
+  sheet(`<h2>Editar treino</h2><p class="muted sm">Corrija nome, grupos, carga e repetições. Séries com 0 repetições são removidas ao salvar.</p><label class="f" style="margin-top:16px">Nome do treino<input value="${esc(E.nome || '')}" data-ehn="1" maxlength="60"></label>${E.ex.map((e, ei) => `<div class="eh-x"><div class="eh-n"><i class="exn">${ei + 1}</i>${esc(U(e.name))}</div><div class="g2f"><label class="f">Grupo muscular<select data-ehg="g" data-ei="${ei}">${GRUPOS.map(g => `<option${g === e.g ? ' selected' : ''}>${g}</option>`).join('')}</select></label><label class="f">2º grupo (opcional)<select data-ehg="g2" data-ei="${ei}">${g2Opts(e.g2)}</select></label></div><div class="eh-h"><span>Série</span><span>kg</span><span>Reps</span><span></span></div>${e.sets.map((s, si) => `<div class="eh-r"><b>${si + 1}</b><input inputmode="decimal" value="${esc(s.kg)}" data-eh="kg" data-ei="${ei}" data-si="${si}" aria-label="Carga série ${si + 1}"><input inputmode="numeric" value="${esc(s.reps)}" data-eh="reps" data-ei="${ei}" data-si="${si}" aria-label="Repetições série ${si + 1}"><button class="icon" data-act="edHDel" data-ei="${ei}" data-si="${si}" aria-label="Remover série">×</button></div>`).join('')}<button class="link mute" data-act="edHAdd" data-ei="${ei}">Adicionar série</button></div>`).join('')}<div class="stack"><button class="btn pri" data-act="edHSave">Salvar alterações</button><button class="btn ghost" data-act="close">Cancelar</button></div>`);
   if (sc) $('.panel').scrollTop = sc;
 }
 function histView(H, canDel) {
@@ -389,7 +391,7 @@ function vPlanEdit() {
     ${spOf(e).map((x, si) => `<div class="sp-r"><b>${si + 1}</b><input value="${esc(x.reps)}" data-ps="reps" data-xi="${xi}" data-si="${si}" aria-label="Reps da série ${si + 1}" placeholder="10"><input inputmode="decimal" value="${esc(x.kg || '')}" data-ps="kg" data-xi="${xi}" data-si="${si}" aria-label="Carga da série ${si + 1}" placeholder="—"><select data-ps="m" data-xi="${xi}" data-si="${si}" aria-label="Método da série ${si + 1}">${methodOpts(x.m)}</select>${x.m && x.m !== 'normal' ? `<input class="sp-md" value="${esc(x.md || '')}" data-ps="md" data-xi="${xi}" data-si="${si}" placeholder="Detalhe do método (ex.: 2 drops de 20%)">` : ''}</div>`).join('')}
     <div class="ex-f"><button class="link" data-act="spAdd" data-xi="${xi}">Adicionar série</button>${spOf(e).length > 1 ? `<button class="link mute" data-act="spDel" data-xi="${xi}">Remover série</button>` : ''}</div></div>
     <label class="f">Descanso entre séries (s)<input inputmode="numeric" value="${esc(e.rest)}" data-pe="rest" data-xi="${xi}"></label>
-    <label class="f">Grupo muscular (para o volume semanal)<select data-pe="g" data-xi="${xi}">${grupoOpts(e.name, e.g)}</select></label>
+    <div class="g2f"><label class="f">Grupo muscular<select data-pe="g" data-xi="${xi}">${grupoOpts(e.name, e.g)}</select></label><label class="f">2º grupo (opcional)<select data-pe="g2" data-xi="${xi}">${g2Opts(e.g2)}</select></label></div>
     <label class="f">Orientações para o aluno<textarea data-pe="ori" data-xi="${xi}" rows="2" placeholder="Ex.: escápulas encaixadas, descer em 3s">${esc(e.ori || '')}</textarea></label>
     <div class="exe-a"><button class="icon" data-act="mv" data-xi="${xi}" data-v="-1" aria-label="Subir">↑</button><button class="icon" data-act="mv" data-xi="${xi}" data-v="1" aria-label="Descer">↓</button><button class="icon" data-act="rmEx" data-xi="${xi}" aria-label="Remover exercício">✕</button></div></div>`; }).join('')}</div>
   <button class="btn ghost wide" style="margin-top:16px" data-act="planAddEx">Adicionar exercício</button>
@@ -447,11 +449,11 @@ function drawSvg(s, P) {
 }
 function drawBars(s, P) {
   if (!s) return; const W = s.clientWidth, H = s.clientHeight; if (!W || !P.length) { s.innerHTML = ''; return; }
-  const Tp = 8, B = 24, hi = Math.max(...P.map(p => p.y)) * 1.1 || 1, L = 8 + 7 * String(Math.round(hi)).length, R = 4;
+  const Tp = 20, B = 24, hi = Math.max(...P.map(p => p.y)) * 1.08 || 1, L = 8 + 7 * String(Math.round(hi)).length, R = 4;
   const bw = (W - L - R) / P.length, w = Math.min(28, bw * .6), y = v => Tp + (1 - v / hi) * (H - Tp - B);
   const ticks = [0, hi / 2].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(237,237,237,.06)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" ${TX}>${v ? (v >= 1000 ? Math.round(v / 1000) + ' mil' : Math.round(v)) : 0}</text>`).join('');
   const step = Math.ceil(P.length / 5);
-  s.innerHTML = ticks + P.map((p, i) => { const cx = L + bw * i + bw / 2, last = i === P.length - 1, h = Math.max(2, H - B - y(p.y)); return `<rect x="${(cx - w / 2).toFixed(1)}" y="${(H - B - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${last ? '#ffde00' : '#3a3a3e'}"><title>${p.lab}: ${fmt(p.y)} kg</title></rect>${(i % step === 0 || last) ? `<text x="${cx}" y="${H - 4}" text-anchor="middle" ${TX}>${p.lab}</text>` : ''}`; }).join('');
+  s.innerHTML = ticks + P.map((p, i) => { const cx = L + bw * i + bw / 2, last = i === P.length - 1, h = Math.max(2, H - B - y(p.y)); return `<rect x="${(cx - w / 2).toFixed(1)}" y="${(H - B - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${last ? '#ffde00' : '#3a3a3e'}"><title>${p.lab}: ${fmt(p.y)} kg</title></rect><text x="${cx}" y="${(H - B - h - 6).toFixed(1)}" text-anchor="middle" fill="${last ? '#ffde00' : '#a1a1a6'}" font-size="${P.length > 7 ? 9 : 10}" font-weight="600" font-family="Barlow,sans-serif" style="font-variant-numeric:tabular-nums">${fmt(Math.round(p.y))}</text>${(i % step === 0 || last) ? `<text x="${cx}" y="${H - 4}" text-anchor="middle" ${TX}>${p.lab}</text>` : ''}`; }).join('');
 }
 
 /* ================= descanso ================= */
@@ -469,13 +471,13 @@ function startPlan(id) {
   const p = S.plans.find(x => x.id === id); if (!p) return;
   S.active = { planId: p.id, name: p.name, start: Date.now(), ex: p.ex.map(e => { const pv = prevFor(e.name, S.history), n = Math.max(1, num(e.sets));
     const sp = spOf(e); void n;
-    return { name: e.name, g: e.g || '', reps: e.reps, rest: num(e.rest) || 60, ori: e.ori || '', gif: e.gif || '', sets: sp.map((x, i) => {
+    return { name: e.name, g: e.g || '', g2: e.g2 || '', reps: e.reps, rest: num(e.rest) || 60, ori: e.ori || '', gif: e.gif || '', sets: sp.map((x, i) => {
       const q = pv && (pv[i] || pv[pv.length - 1]);
       return { kg: String(q ? num(q.kg) : num(x.kg)).replace('.', ','), reps: q ? String(num(q.reps)) : '0', meta: String(x.reps || ''), done: false, m: x.m || 'normal', md: x.md || '' }; }) }; }) };
   rest = null; saveEstado(); ui.view = 'workout'; render(); scrollTo(0, 0);
 }
 async function finish() {
-  const a = S.active, ex = a.ex.map(e => ({ name: e.name, g: e.g || grupoDe(e.name, ''), sets: e.sets.filter(s => s.done).map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; } return o; }) })).filter(e => e.sets.length);
+  const a = S.active, ex = a.ex.map(e => ({ name: e.name, g: e.g || grupoDe(e.name, ''), ...(e.g2 ? { g2: e.g2 } : {}), sets: e.sets.filter(s => s.done).map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; } return o; }) })).filter(e => e.sets.length);
   if (!ex.length) { sheet(`<h2>Nenhuma série concluída</h2><p class="muted">Marque o ✓ nas séries feitas antes de finalizar.</p><div class="stack"><button class="btn pri" data-act="close">Voltar ao treino</button><button class="btn danger" data-act="discard">Descartar treino</button></div>`); return; }
   const prs = []; ex.forEach(e => { let old = 0, seen = false; S.history.forEach(h => h.ex.forEach(x => { if (gk(x.name) === gk(e.name)) { seen = true; x.sets.forEach(s => old = Math.max(old, num(s.kg))); } })); const m = Math.max(...e.sets.map(s => s.kg)); if (seen && m > old) prs.push(U(e.name) + ' — ' + fmt(m) + ' kg'); });
   const row = { id: uuid(), aluno_id: ME.aluno.id, plano_id: a.planId, nome: a.name, inicio: new Date(a.start).toISOString(), fim: new Date().toISOString(), exercicios: ex, volume: 0, recordes: prs.length };
@@ -530,18 +532,18 @@ const A = {
   restAdd: d => { if (!rest) return; rest.end += +d.v * 1000; rest.total = Math.max(rest.total + +d.v, 1); tick(); },
   restSkip: () => { rest = null; tick(); },
   hm: d => { ui.hm = d.v; render(); },
-  editHist: d => { const H = ME.role === 'aluno' ? S.history : T.cur.hist, h = H.find(x => x.id === d.id); if (!h) return; ui.edH = { id: h.id, ex: h.ex.map(e => ({ ...e, sets: e.sets.map(s => ({ ...s, kg: String(num(s.kg)).replace('.', ','), reps: String(num(s.reps)) })) })) }; edHSheet(); },
+  editHist: d => { const H = ME.role === 'aluno' ? S.history : T.cur.hist, h = H.find(x => x.id === d.id); if (!h) return; ui.edH = { id: h.id, nome: h.name, ex: h.ex.map(e => ({ ...e, g: grupoDe(e.name, e.g), g2: e.g2 || '', sets: e.sets.map(s => ({ ...s, kg: String(num(s.kg)).replace('.', ','), reps: String(num(s.reps)) })) })) }; edHSheet(); },
   edHAdd: d => { const e = ui.edH.ex[+d.ei], l = e.sets[e.sets.length - 1] || { kg: '0', reps: '0' }; e.sets.push({ kg: l.kg, reps: l.reps }); edHSheet(true); },
   edHDel: d => { ui.edH.ex[+d.ei].sets.splice(+d.si, 1); edHSheet(true); },
   edHSave: async () => {
-    const E = ui.edH; if (!E) return; const ex = E.ex.map(e => ({ ...e, sets: e.sets.map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m) { o.m = s.m; if (s.md) o.md = s.md; } return o; }).filter(s => s.reps > 0) })).filter(e => e.sets.length);
+    const E = ui.edH; if (!E) return; const nome = (E.nome || '').trim() || 'Treino', ex = E.ex.map(e => ({ ...e, g2: e.g2 && e.g2 !== e.g ? e.g2 : undefined, sets: e.sets.map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m) { o.m = s.m; if (s.md) o.md = s.md; } return o; }).filter(s => s.reps > 0) })).filter(e => e.sets.length);
     if (!ex.length) { toast('Deixe pelo menos uma série com repetições.'); return; }
     const isAluno = ME.role === 'aluno', H = isAluno ? S.history : T.cur.hist, h = H.find(x => x.id === E.id); if (!h) return;
-    const nh = { ...h, ex }, volume = Math.round(vol(nh)), pend = isAluno && pending.find(p => p.id === E.id);
+    const nh = { ...h, ex, name: nome }, volume = Math.round(vol(nh)), pend = isAluno && pending.find(p => p.id === E.id);
     try {
-      if (pend) { pend.exercicios = ex; pend.volume = volume; }
-      else await ok(sb.from('sessoes').update({ exercicios: ex, volume }).eq('id', E.id));
-      h.ex = ex; if (isAluno) writeLocal(); ui.edH = null; closeSheet(); keepRender(); toast('Treino atualizado.');
+      if (pend) { pend.exercicios = ex; pend.volume = volume; pend.nome = nome; }
+      else await ok(sb.from('sessoes').update({ nome, exercicios: ex, volume }).eq('id', E.id));
+      h.ex = ex; h.name = nome; if (isAluno) writeLocal(); ui.edH = null; closeSheet(); keepRender(); toast('Treino atualizado.');
     } catch (e) { toast(errMsg(e)); }
   },
   delHist: d => sheet(`<h2>Excluir este treino?</h2><p class="muted">${ME.role === 'aluno' ? 'O treino sai do seu histórico, dos gráficos e do que seu treinador vê.' : 'O treino sai do histórico e dos gráficos do aluno.'} Não dá para desfazer.</p><div class="stack"><button class="btn danger" data-act="delHistOk" data-id="${esc(d.id)}">Excluir treino</button><button class="btn ghost" data-act="close">Cancelar</button></div>`),
@@ -620,6 +622,8 @@ document.addEventListener('submit', async e => {
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (CH.onInput(t) || X.onInput(t)) return;
+  if (d.ehn && ui.edH) { ui.edH.nome = t.value; return; }
+  if (d.ehg && ui.edH) { ui.edH.ex[+d.ei][d.ehg] = t.value; return; }
   if (d.eh && ui.edH) { const st = ui.edH.ex[+d.ei].sets[+d.si]; st[d.eh] = t.value; return; }
   if (d.note != null && ME.role === 'aluno') { const k = gk(d.note); const n = S.notes[k] = S.notes[k] || {}; n[d.nf] = t.value; if (!Object.values(n).some(v => v && v.trim())) delete S.notes[k]; saveEstado(); }
   else if (d.f && S.active) { S.active.ex[d.ei].sets[d.si][d.f] = t.value; saveEstado(); }
