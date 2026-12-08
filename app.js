@@ -246,7 +246,7 @@ function conviteTxt(a, senha, novo) {
 }
 function waLink(a, txt) { const d = String(a.telefone || '').replace(/\D/g, ''); const ph = d ? (d.length <= 11 ? '55' + d : d) : ''; return 'https://wa.me/' + ph + '?text=' + encodeURIComponent(txt); }
 function conviteSheet(a, senha, novo, aviso) {
-  const txt = conviteTxt(a, senha, novo); ui.lastMsg = txt; ui.mailTo = a;
+  const txt = conviteTxt(a, senha, novo); ui.lastMsg = txt; ui.mailTo = a; ui.mailPass = senha; ui.mailNovo = !!novo;
   sheet(`<div class="eyebrow">${novo ? 'Aluno cadastrado' : 'Nova senha gerada'}</div><h2 style="margin-top:8px">${esc(a.nome)}</h2>${aviso ? `<p class="err">${esc(aviso)}</p>` : ''}<div class="msgbox">${esc(txt)}</div>
   <div class="stack"><a class="btn ok" style="display:grid;place-items:center;text-decoration:none" href="${esc(waLink(a, txt))}" target="_blank" rel="noopener">Enviar no WhatsApp</a>${a.email ? `<button class="btn ghost" data-act="mailSenha">Enviar por e-mail</button>` : ''}<button class="btn ghost" data-act="copyMsg">Copiar mensagem</button><button class="btn ghost" data-act="close">Fechar</button></div>`);
 }
@@ -730,7 +730,18 @@ const A = {
     <div class="pv-l">${p.ex.map((e, i) => { const src = gifSrc(e), sp = spOf(e); return `<div class="pv-i">${src ? (isVid(src) ? `<video src="${esc(src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(src)}" alt="" loading="lazy">`) : '<span class="ph"></span>'}<div><b><i class="exn">${i + 1}</i>${esc(U(e.name))}</b><small>${sp.length} séries · ${esc(sp.map(x => x.reps).join(', '))} reps · descanso ${num(e.rest) || 60}s</small></div></div>`; }).join('')}</div>
     <div class="stack"><button class="btn pri" data-act="start" data-id="${esc(p.id)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>Iniciar treino</button><button class="btn ghost" data-act="close">Agora não</button></div>`);
   },
-  mailSenha: () => { const a = ui.mailTo; if (!a) return; location.href = 'mailto:' + encodeURIComponent(a.email) + '?subject=' + encodeURIComponent('Seu acesso ao app Mantovani Team') + '&body=' + encodeURIComponent(ui.lastMsg || ''); },
+  mailSenha: async () => {
+    const a = ui.mailTo; if (!a) return;
+    const viaApp = () => { location.href = 'mailto:' + encodeURIComponent(a.email) + '?subject=' + encodeURIComponent('Seu acesso ao app Mantovani Team') + '&body=' + encodeURIComponent(ui.lastMsg || ''); };
+    const btn = $('#sheet button[data-act=mailSenha]'); if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+    try {
+      if (!sb.functions) return viaApp();
+      const { data, error } = await sb.functions.invoke('enviar-email', { body: { aluno_id: a.id, senha: ui.mailPass || '', novo: !!ui.mailNovo, link: APP_URL() } });
+      if (!error && data && data.ok) { if (btn) btn.textContent = 'E-mail enviado'; toast('E-mail enviado para ' + a.email + '.'); return; }
+      if (data && data.erro === 'nao_configurado') { if (btn) { btn.disabled = false; btn.textContent = 'Enviar por e-mail'; } return viaApp(); }
+      throw new Error((data && (data.detalhe || data.erro)) || (error && error.message) || 'falha');
+    } catch (e) { if (btn) { btn.disabled = false; btn.textContent = 'Enviar por e-mail'; } toast('Não consegui enviar pelo app (' + ((e && e.message) || e) + '). Abrindo seu e-mail.'); viaApp(); }
+  },
   rmExAsk: d => { const e = curPlan().ex[+d.xi]; sheet(`<h2>Excluir exercício</h2><p class="muted">${esc(U(e.name || 'Exercício ' + (+d.xi + 1)))} sai deste treino, com séries e orientações.</p><div class="stack"><button class="btn pri" data-act="rmEx" data-xi="${d.xi}">Excluir</button><button class="btn ghost" data-act="close">Cancelar</button></div>`); },
   pickSug: d => { const ex = curPlan().ex[+d.xi]; ex.name = d.n; ex.g = ''; const le = libEntrada(d.n); ex.g2 = (le && le.grupo2) || ''; savePlanos(); keepRender(); },
   pkOpen: d => { ui.pk = { mode: d.mode, i: +d.i, q: '' }; pkSheet(); setTimeout(() => { const q = $('#pkQ'); if (q) q.focus(); }, 60); },
