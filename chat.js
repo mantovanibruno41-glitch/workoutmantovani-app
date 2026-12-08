@@ -47,6 +47,7 @@ export function makeChat(ctx) {
 
   /* ---------- tempo real + reserva ---------- */
   function start() {
+    syncPush();
     stop(); refreshUnread();
     try {
       C.channel = sb.channel('mensagens-' + Math.random().toString(36).slice(2))
@@ -84,15 +85,47 @@ export function makeChat(ctx) {
   function avisar(titulo, corpo) {
     toast(titulo + (corpo ? ': ' + corpo.slice(0, 60) : ''));
     try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { }
-    try { if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') new Notification(titulo, { body: corpo || '', icon: 'icon-192.png', tag: 'duvidas' }); } catch (e) { }
+    try { if (pushEstado() !== 'ativo' && document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') new Notification(titulo, { body: corpo || '', icon: 'icon-192.png', tag: 'duvidas' }); } catch (e) { }
+  }
+  /* ---------- notificações push (chegam com o app fechado) ---------- */
+  const VAPID = 'BNyUYr5J0x30DRT6RgggBQRqfIGkktHTB7iZ1doYCnXHgIiKxWrtURlyELZULXc-uP9GBK4L-dsVYSEc-yL2CC8';
+  const PK = () => 'mt:push:' + (ctx.uid() || 'x');
+  const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const instalado = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+  function pushEstado() {
+    if (!pushOk()) return isIOS() && !instalado() ? 'instalar' : 'sem';
+    if (Notification.permission === 'denied') return 'negado';
+    return Notification.permission === 'granted' && localStorage.getItem(PK()) ? 'ativo' : 'pedir';
+  }
+  async function inscrever() {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+    const j = sub.toJSON();
+    await ok(sb.rpc('salvar_push', { p_endpoint: j.endpoint, p_sub: j }));
+    localStorage.setItem(PK(), '1');
   }
   async function pedirNotificacao() {
     try {
-      if (!('Notification' in window)) return toast('Este navegador não mostra alertas fora do app. Os avisos aparecem dentro do app.');
+      const st = pushEstado();
+      if (st === 'instalar') return sheet(`<h2>Notificações no iPhone</h2><p class="muted">O iPhone só envia notificações para apps adicionados à Tela de Início.</p><ol class="muted sm" style="line-height:24px;padding-left:20px"><li>Abra este endereço no <b>Safari</b></li><li>Toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b></li><li>Abra o app pelo ícone e ative as notificações em Dúvidas</li></ol><div class="stack"><button class="btn pri" data-act="close">Entendi</button></div>`);
+      if (st === 'sem') return toast('Este navegador não recebe notificações. Os avisos aparecem dentro do app.');
       const r = await Notification.requestPermission();
-      toast(r === 'granted' ? 'Pronto: você recebe um alerta quando chegar dúvida com o app aberto em segundo plano.' : 'Alertas não autorizados. Os avisos continuam aparecendo dentro do app.');
+      if (r !== 'granted') { toast('Notificações não autorizadas. Dá para liberar depois nos ajustes do aparelho.'); return ctx.rerenderChat(); }
+      await inscrever();
+      toast('Notificações ativadas neste aparelho.');
       ctx.rerenderChat();
-    } catch (e) { toast('Não foi possível ativar os alertas neste aparelho.'); }
+    } catch (e) { toast('Não foi possível ativar as notificações: ' + ((e && e.message) || e)); }
+  }
+  async function syncPush() { try { if (pushOk() && Notification.permission === 'granted' && localStorage.getItem(PK())) await inscrever(); } catch (e) { } }
+  function cartaoPush() {
+    const st = pushEstado();
+    if (st === 'ativo' || st === 'sem') return '';
+    if (st === 'negado') return `<div class="card avisos"><div><h3>Notificações bloqueadas</h3><p class="muted sm">Para receber avisos de mensagem, libere as notificações deste app nos ajustes do aparelho.</p></div></div>`;
+    const quem = role() === 'treinador' ? 'quando um aluno mandar dúvida' : 'quando o treinador responder';
+    return `<div class="card avisos now"><div><h3>Notificações no celular</h3><p class="muted sm">Receba um aviso ${quem}, mesmo com o app fechado.</p></div><button class="btn pri small" data-act="chatNotif">Ativar</button></div>`;
   }
 
   /* ---------- mídia privada ---------- */
@@ -137,7 +170,7 @@ export function makeChat(ctx) {
     const head = `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Dúvidas</h1></header>`;
     if (!lista) return head + '<div class="card empty">Carregando conversa…</div>';
     const vazio = !lista.length ? `<div class="card chat-vazio"><h3>Fale com seu treinador</h3><p class="muted sm">Mande sua dúvida por texto, uma foto ou um vídeo curto da execução. Ele responde por aqui.</p><div class="chips">${TOPICOS.map(t => `<button class="chip3" data-act="chatTopico" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>` : '';
-    return head + `<div class="chat" id="chatBox">${vazio}${bolhas(lista, 'aluno')}</div>` + composer();
+    return head + cartaoPush() + `<div class="chat" id="chatBox">${vazio}${bolhas(lista, 'aluno')}</div>` + composer();
   }
   function vTreinador() {
     const id = ui.chatAluno, lista = C.msgs[id] || null, nome = ctx.nomeAluno(id) || 'Aluno';
@@ -148,9 +181,8 @@ export function makeChat(ctx) {
   function vInbox(alunos) {
     const rows = alunos.filter(a => C.last[a.id]).sort((a, b) => Date.parse(C.last[b.id].criado_em) - Date.parse(C.last[a.id].criado_em));
     const semConversa = alunos.filter(a => !C.last[a.id] && a.ativo);
-    const perm = 'Notification' in window ? Notification.permission : 'unsupported';
     return `<header class="top"><button class="link" style="padding:0" data-act="backAlunos">‹ Alunos</button></header><h1>Dúvidas</h1>
-      ${perm === 'default' ? `<div class="card avisos"><div><h3>Alertas no computador</h3><p class="muted sm">Receba um aviso quando chegar dúvida, mesmo com o app em segundo plano.</p></div><button class="btn ghost small" data-act="chatNotif">Ativar</button></div>` : ''}
+      ${cartaoPush()}
       <div class="list alist">${rows.map(a => { const m = C.last[a.id], n = C.unread[a.id] || 0; return `<button class="card${n ? ' novo' : ''}" data-act="chatAbrir" data-id="${esc(a.id)}"><div class="av">${esc((a.nome || '?').charAt(0).toUpperCase())}</div><div style="flex:1;min-width:0"><h3>${esc(a.nome)}</h3><div class="meta pv1">${m.autor === 'treinador' ? 'Você: ' : ''}${esc(preview(m) || '')}</div></div><div class="ib-r"><span class="muted sm" style="margin:0">${esc(dia(m.criado_em) === 'Hoje' ? fmtHora(m.criado_em) : dia(m.criado_em))}</span>${n ? `<span class="bd2">${n}</span>` : ''}</div></button>`; }).join('') || '<div class="card empty">Nenhuma dúvida ainda. Quando um aluno mandar mensagem, ela aparece aqui e o app te avisa.</div>'}</div>
       ${semConversa.length ? `<div class="sec" style="margin-top:24px"><h2 style="font-size:20px">Iniciar conversa</h2></div><div class="list alist">${semConversa.map(a => `<button class="card" data-act="chatAbrir" data-id="${esc(a.id)}"><div class="av">${esc((a.nome || '?').charAt(0).toUpperCase())}</div><div style="flex:1"><h3>${esc(a.nome)}</h3></div><span class="chev">›</span></button>`).join('')}</div>` : ''}`;
   }

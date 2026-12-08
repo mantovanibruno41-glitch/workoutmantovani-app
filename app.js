@@ -69,8 +69,10 @@ const errMsg = e => { const m = (e && (e.message || e.error_description)) || Str
 const configured = !/COLE_AQUI/.test(SUPABASE_URL + SUPABASE_ANON_KEY);
 let sb = null, createClientFn = null;
 if (configured) {
-  ({ createClient: createClientFn } = await import(window.SUPA_LIB || 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'));
-  sb = createClientFn(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  try {
+    ({ createClient: createClientFn } = await import(window.SUPA_LIB || 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'));
+    sb = createClientFn(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  } catch (e) { sb = null; }
 }
 const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt', { numeric: true, sensitivity: 'base' });
 const ok = async p => { const { data, error } = await p; if (error) throw error; return data; };
@@ -80,7 +82,7 @@ const ME = { user: null, role: null, aluno: null, treinador: null };
 let S = { plans: [], goal: 4, notes: {}, history: [], active: null };     // aluno
 const T = { alunos: [], res: {}, cur: null };                              // treinador
 const ui = { view: 'loading', hm: 'list', exSel: null, pts: [], open: {}, atab: 'treinos', aid: null, pid: null, saving: '', cmp: {}, nova: null, anamDraft: {}, anamEdit: false, anamVer: null };
-const CH = makeChat({ esc, sb, ok, toast, sheet, closeSheet, uuid, ui, role: () => ME.role, aluno: () => ME.aluno, nomeAluno: id => ((T.alunos.find(a => a.id === id) || {}).nome) || (ME.aluno && ME.aluno.id === id ? ME.aluno.nome : ''), render: () => render(), rerenderChat: () => { if (['chat', 'duvidas'].includes(ui.view)) render(); else keepRender(); }, openAluno: id => openAluno(id) });
+const CH = makeChat({ esc, sb, ok, toast, sheet, closeSheet, uuid, ui, uid: () => ME.user && ME.user.id, role: () => ME.role, aluno: () => ME.aluno, nomeAluno: id => ((T.alunos.find(a => a.id === id) || {}).nome) || (ME.aluno && ME.aluno.id === id ? ME.aluno.nome : ''), render: () => render(), rerenderChat: () => { if (['chat', 'duvidas'].includes(ui.view)) render(); else keepRender(); }, openAluno: id => openAluno(id) });
 const X = makeExtras({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), uuid, ui, S: () => S, aluno: () => ME.aluno });
 let rest = null, ac = null, pending = [];
 
@@ -91,12 +93,43 @@ function writeLocal() { try { localStorage.setItem(LK(), JSON.stringify({ active
 /* ================= sessão / papéis ================= */
 async function boot() {
   if (!configured) { ui.view = 'config'; return render(); }
+  if (!navigator.onLine && useSnap()) return;
+  if (!sb) { if (useSnap()) return; ui.view = 'login'; ui.err = 'Sem conexão com a internet. Confira o sinal e abra o app de novo.'; return render(); }
   try {
     const { data } = await sb.auth.getSession();
-    if (!data.session) { ui.view = 'login'; try { ui.temTreinador = await ok(sb.rpc('tem_treinador')); } catch (e) { } return render(); }
-    await enter(data.session.user);
-  } catch (e) { ui.view = 'login'; ui.err = errMsg(e); render(); }
+    if (!data.session) { if (!navigator.onLine && useSnap()) return; ui.view = 'login'; try { ui.temTreinador = await ok(sb.rpc('tem_treinador')); } catch (e) { } return render(); }
+    await enter(data.session.user); ui.offline = false; abrirDeLink();
+  } catch (e) { if (useSnap()) return; ui.view = 'login'; ui.err = errMsg(e); render(); }
 }
+/* ---------- sem internet: última cópia dos treinos guardada no aparelho ---------- */
+function saveSnap() { try { if (ME.role !== 'aluno') return; localStorage.setItem('mt:snap', JSON.stringify({ user: { id: ME.user.id, email: ME.user.email }, aluno: ME.aluno, plans: S.plans, goal: S.goal, history: S.history.slice(0, 80), notes: S.notes, ts: Date.now() })); } catch (e) { } }
+function useSnap() {
+  try {
+    const s = JSON.parse(localStorage.getItem('mt:snap') || 'null'); if (!s || !s.aluno || !s.user) return false;
+    ME.user = s.user; ME.role = 'aluno'; ME.aluno = s.aluno; const local = readLocal();
+    S.plans = s.plans || []; S.goal = s.goal || 4; S.notes = local.notes || s.notes || {}; S.active = local.active || null;
+    pending = Array.isArray(local.pending) ? local.pending : [];
+    const ids = new Set((s.history || []).map(h => h.id));
+    S.history = pending.filter(p => !ids.has(p.id)).map(rowToHist).concat(s.history || []).sort((x, y) => y.start - x.start);
+    S.anam = null; S.fotos = undefined; ui.offline = true; ui.view = 'home'; render(); return true;
+  } catch (e) { return false; }
+}
+function guardarGifs() {
+  try { if (!('caches' in window)) return; const urls = [...new Set(S.plans.flatMap(p => p.ex.map(e => gifSrc(e))).filter(u => u && !/^https?:/.test(u)))];
+    caches.open('mt-media').then(c => Promise.all(urls.map(u => c.match(u).then(h => h || c.add(u).catch(() => { }))))); } catch (e) { }
+}
+function abrirDeLink(h) {
+  h = h || location.hash; if (!h || !h.startsWith('#duvidas')) return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+  if (ME.role === 'aluno') A.tab({ v: 'duvidas' });
+  else if (ME.role === 'treinador') { const id = h.split(':')[1]; if (id && T.alunos.some(a => a.id === id)) CH.actions.chatAbrir({ id }); else CH.actions.abrirInbox(); }
+}
+try {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !window.SUPA_LIB) {
+    navigator.serviceWorker.register('sw.js').catch(() => { });
+    navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && ev.data.abrir) abrirDeLink(new URL(ev.data.abrir).hash); });
+  }
+} catch (e) { }
 async function enter(user) {
   ME.user = user; ME.role = null; ME.aluno = null; ME.treinador = null;
   const tr = await ok(sb.from('treinadores').select('user_id,nome').eq('user_id', user.id).maybeSingle());
@@ -130,7 +163,7 @@ async function loadAluno() {
   S.history = pending.filter(p => !ids.has(p.id)).map(rowToHist).concat(ses.map(rowToHist)).sort((x, y) => y.start - x.start);
   flushPending();
   try { S.anam = await X.loadAnam(a.id); } catch (e) { S.anam = null; }
-  S.fotos = undefined;
+  S.fotos = undefined; saveSnap(); guardarGifs();
 }
 let estT = null, estBusy = false, estAgain = false;
 function saveEstado() { if (S.active) S.active.ts = Date.now(); writeLocal(); clearTimeout(estT); estT = setTimeout(pushEstado, 900); }
@@ -146,7 +179,7 @@ async function flushPending() {
   for (const p of pending) { try { await ok(sb.from('sessoes').upsert(p)); } catch (e) { left.push(p); } }
   pending = left; writeLocal(); if (!left.length) toast('Treinos pendentes enviados ao treinador.');
 }
-window.addEventListener('online', () => { if (ME.role === 'aluno') { flushPending(); pushEstado(); } });
+window.addEventListener('online', () => { if (ui.offline) { if (!sb) { location.reload(); return; } ui.offline = false; boot(); return; } if (ME.role === 'aluno') { flushPending(); pushEstado(); } });
 
 /* ================= treinador: dados ================= */
 async function loadAlunos() {
@@ -258,7 +291,7 @@ function vHome() {
   if (S.active) { const { d, t } = prog(S.active); hero = `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow">Treino em andamento</div><h2>${esc(S.active.name)}</h2><p>${d} de ${t} séries · <span data-clock>${clock(Date.now() - S.active.start)}</span></p><button class="btn pri" data-act="tab" data-v="workout">Continuar treino</button></div>${rg}${cap}</section>`; }
   else { const np = nextPlan(); hero = np ? `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow">Treino de hoje</div><h2>${esc(np.name)}</h2><p>${esc(np.focus || '')}${np.focus ? ' · ' : ''}${np.ex.length} exercícios · ${totalSets(np)} séries</p><button class="btn pri" data-act="start" data-id="${esc(np.id)}">Iniciar treino</button></div>${rg}${cap}</section>`
     : `<section class="hero solo"><div><div class="eyebrow">Aguardando treino</div><h2>Ficha em montagem</h2><p>Seu treinador está montando seu treino. Assim que ele publicar, aparece aqui.</p><button class="btn ghost" data-act="reload">Atualizar</button></div></section>`; }
-  return `<header class="hello"><img class="logo-h" src="logo.png" alt="Bruno Mantovani"><div class="hello-t cen"><div class="date">${esc(date)}</div><h1>${g}, ${esc(U((ME.aluno.nome || '').split(' ')[0]))}</h1></div></header>${pending.length ? `<p class="net">${pending.length} treino(s) aguardando internet para enviar ao treinador</p>` : ''}${hero}
+  return `<header class="hello"><img class="logo-h" src="logo.png" alt="Bruno Mantovani"><div class="hello-t cen"><div class="date">${esc(date)}</div><h1>${g}, ${esc(U((ME.aluno.nome || '').split(' ')[0]))}</h1></div></header>${ui.offline ? `<p class="net">Sem internet: mostrando seus treinos salvos no aparelho. O que você registrar é enviado quando a conexão voltar.</p>` : ''}${pending.length ? `<p class="net">${pending.length} treino(s) aguardando internet para enviar ao treinador</p>` : ''}${hero}
   <div class="grid">
    <div class="card stat"><div class="lb">Treinos na semana</div><div class="big">${wk.length}<small>de ${S.goal}</small></div><div class="sub">meta da ficha</div></div>
    <div class="card stat"><div class="lb">Último treino</div><div class="big">${last ? esc(U(ago(last.start))) : '—'}</div><div class="sub">${last ? esc(last.name) + ' · ' + dur(last.end - last.start) : 'Nenhum ainda'}</div></div>
@@ -314,7 +347,9 @@ function edHSheet(keep) {
   sheet(`<h2>Editar treino</h2><p class="muted sm">Corrija nome, grupos, carga e repetições. Séries com 0 repetições são removidas ao salvar.</p><label class="f" style="margin-top:16px">Nome do treino<input value="${esc(E.nome || '')}" data-ehn="1" maxlength="60"></label>${E.ex.map((e, ei) => `<div class="eh-x"><div class="eh-n"><i class="exn">${ei + 1}</i>${esc(U(e.name))}</div><div class="g2f"><label class="f">Grupo muscular<select data-ehg="g" data-ei="${ei}">${GRUPOS.map(g => `<option${g === e.g ? ' selected' : ''}>${g}</option>`).join('')}</select></label><label class="f">2º grupo (opcional)<select data-ehg="g2" data-ei="${ei}">${g2Opts(e.g2)}</select></label></div><div class="eh-h"><span>Série</span><span>kg</span><span>Reps</span><span></span></div>${e.sets.map((s, si) => `<div class="eh-r"><b>${si + 1}</b><input inputmode="decimal" value="${esc(s.kg)}" data-eh="kg" data-ei="${ei}" data-si="${si}" aria-label="Carga série ${si + 1}"><input inputmode="numeric" value="${esc(s.reps)}" data-eh="reps" data-ei="${ei}" data-si="${si}" aria-label="Repetições série ${si + 1}"><button class="icon" data-act="edHDel" data-ei="${ei}" data-si="${si}" aria-label="Remover série">×</button></div>`).join('')}<button class="link mute" data-act="edHAdd" data-ei="${ei}">Adicionar série</button></div>`).join('')}<div class="stack"><button class="btn pri" data-act="edHSave">Salvar alterações</button><button class="btn ghost" data-act="close">Cancelar</button></div>`);
   if (sc) $('.panel').scrollTop = sc;
 }
+function calcPRs(H) { const best = {}; H.slice().sort((a, b) => a.start - b.start).forEach(h => { let n = 0; h.ex.forEach(e => { const k = gk(e.name), m = Math.max(0, ...e.sets.map(s => num(s.kg))); if (k in best && m > best[k]) n++; if (!(k in best) || m > best[k]) best[k] = m; }); h.prs = n; }); }
 function histView(H, canDel) {
+  calcPRs(H);
   const seg = `<div class="seg"><button class="${ui.hm === 'list' ? 'on' : ''}" data-act="hm" data-v="list">Sessões</button><button class="${ui.hm === 'prog' ? 'on' : ''}" data-act="hm" data-v="prog">Cargas</button></div>`;
   if (!H.length) return seg + `<div class="card empty">Nenhum treino registrado ainda.</div>`;
   if (ui.hm === 'list') return seg + `<div class="list">${H.map(h => `<details class="card"><summary><div><h3>${esc(h.name)}${h.prs ? `<span class="chip">${h.prs} recorde${h.prs > 1 ? 's' : ''}</span>` : ''}</h3><div class="muted sm">${esc(dshort(h.start))} · ${dur(h.end - h.start)} · ${fmt(vol(h))} kg</div></div><span class="chev">›</span></summary><div class="sess-b">${h.ex.map((e, i) => `<div class="exr"><span><i class="exn">${i + 1}</i>${esc(U(e.name))}</span><span>${e.sets.map(s => fmt(num(s.kg)) + '×' + num(s.reps) + (s.m ? ' (' + esc(s.m === 'outro' && s.md ? s.md : mName(s.m)) + ')' : '')).join(' · ')}</span></div>`).join('')}${canDel ? `<div class="sess-a"><button class="btn ghost small" data-act="editHist" data-id="${esc(h.id)}">Editar treino</button><button class="link mute" data-act="delHist" data-id="${esc(h.id)}">Excluir registro</button></div>` : ''}</div></details>`).join('')}</div>`;
@@ -482,7 +517,7 @@ async function finish() {
   const prs = []; ex.forEach(e => { let old = 0, seen = false; S.history.forEach(h => h.ex.forEach(x => { if (gk(x.name) === gk(e.name)) { seen = true; x.sets.forEach(s => old = Math.max(old, num(s.kg))); } })); const m = Math.max(...e.sets.map(s => s.kg)); if (seen && m > old) prs.push(U(e.name) + ' — ' + fmt(m) + ' kg'); });
   const row = { id: uuid(), aluno_id: ME.aluno.id, plano_id: a.planId, nome: a.name, inicio: new Date(a.start).toISOString(), fim: new Date().toISOString(), exercicios: ex, volume: 0, recordes: prs.length };
   const h = rowToHist(row); row.volume = Math.round(vol(h));
-  S.history.unshift(h); S.active = null; rest = null;
+  S.history.unshift(h); S.active = null; rest = null; saveSnap();
   let sent = true; try { await ok(sb.from('sessoes').insert(row)); } catch (e) { sent = false; pending.push(row); }
   saveEstado(); ui.view = 'home'; render(); scrollTo(0, 0);
   sheet(`<div class="eyebrow">Treino concluído</div><h2 style="margin-top:8px">Mandou bem</h2><div class="kpis"><div class="card stat"><div class="lb">Duração</div><div class="big">${dur(h.end - h.start)}</div></div><div class="card stat"><div class="lb">Volume</div><div class="big g">${fmt(vol(h))}</div></div><div class="card stat"><div class="lb">Séries</div><div class="big">${nSets(h)}</div></div></div>
@@ -501,7 +536,7 @@ const A = {
   },
   goSetup: () => { ui.view = 'setup'; render(); }, goLogin: () => { ui.view = 'login'; ui.err = ''; render(); },
   forgot: () => sheet(`<h2>Esqueceu a senha?</h2><p class="muted">Fale com o seu treinador pelo WhatsApp. Ele gera uma nova senha para você na hora.</p><div class="stack"><button class="btn pri" data-act="close">Ok</button></div>`),
-  logout: async () => { CH.stop(); try { await sb.auth.signOut(); } catch (e) { } ME.user = null; ME.role = null; S = { plans: [], goal: 4, notes: {}, history: [], active: null }; ui.view = 'login'; ui.err = ''; ui.nova = null; ui.anamEdit = false; ui.anamDraft = {}; ui.cmp = {}; render(); },
+  logout: async () => { CH.stop(); try { localStorage.removeItem('mt:snap'); } catch (e) { } try { await sb.auth.signOut(); } catch (e) { } ME.user = null; ME.role = null; S = { plans: [], goal: 4, notes: {}, history: [], active: null }; ui.view = 'login'; ui.err = ''; ui.nova = null; ui.anamEdit = false; ui.anamDraft = {}; ui.cmp = {}; render(); },
   reload: async () => { try { if (ME.role === 'aluno') { await loadAluno(); toast('Treinos atualizados.'); } render(); } catch (e) { toast(errMsg(e)); } },
   virar: async () => { try { const r = await ok(sb.rpc('virar_treinador', { p_nome: NOME_TREINADOR })); if (!r) throw new Error('Já existe um treinador neste app.'); await enter(ME.user); } catch (e) { const el = $('#vErr'); if (el) el.textContent = errMsg(e); } },
   chPass: () => { ui.view = 'senha'; render(); },
@@ -543,7 +578,7 @@ const A = {
     try {
       if (pend) { pend.exercicios = ex; pend.volume = volume; pend.nome = nome; }
       else await ok(sb.from('sessoes').update({ nome, exercicios: ex, volume }).eq('id', E.id));
-      h.ex = ex; h.name = nome; if (isAluno) writeLocal(); ui.edH = null; closeSheet(); keepRender(); toast('Treino atualizado.');
+      h.ex = ex; h.name = nome; if (isAluno) { writeLocal(); saveSnap(); } ui.edH = null; closeSheet(); keepRender(); toast('Treino atualizado.');
     } catch (e) { toast(errMsg(e)); }
   },
   delHist: d => sheet(`<h2>Excluir este treino?</h2><p class="muted">${ME.role === 'aluno' ? 'O treino sai do seu histórico, dos gráficos e do que seu treinador vê.' : 'O treino sai do histórico e dos gráficos do aluno.'} Não dá para desfazer.</p><div class="stack"><button class="btn danger" data-act="delHistOk" data-id="${esc(d.id)}">Excluir treino</button><button class="btn ghost" data-act="close">Cancelar</button></div>`),
