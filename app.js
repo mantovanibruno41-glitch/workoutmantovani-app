@@ -29,7 +29,13 @@ const APP_URL = () => location.origin + location.pathname.replace(/index\.html$/
 
 const libCache = {};
 function libGif(name) { const n = norm(name); if (n in libCache) return libCache[n]; let best = null, bl = 0; for (const [f, , al] of GL) for (const a of al) if (a.length > bl && n.includes(' ' + a)) { best = f; bl = a.length; } return (libCache[n] = best); }
-function gifSrc(ex) { if (ex && okUrl(ex.gif)) return ex.gif; const f = ex && libGif(ex.name); return f ? 'gifs/' + f + '.gif' : null; }
+/* biblioteca do treinador (tabela exercicios_lib): exercícios próprios e ajustes nos da biblioteca padrão */
+let LIBX = [];
+const libPorNome = name => { const n = norm(name); return LIBX.find(x => !x.base && norm(x.nome) === n) || null; };
+const libBase = f => f ? LIBX.find(x => x.base === f) || null : null;
+function libEntrada(name) { const c = libPorNome(name); if (c) return c; const f = libGif(name); return libBase(f) || (f ? { base: f } : null); }
+function gifSrc(ex) { if (ex && okUrl(ex.gif)) return ex.gif; if (!ex) return null; const c = libPorNome(ex.name); if (c && okUrl(c.midia)) return c.midia; const f = libGif(ex.name), o = libBase(f); if (o && okUrl(o.midia)) return o.midia; return f ? 'gifs/' + f + '.gif' : null; }
+async function loadLib() { try { LIBX = (await ok(sb.from('exercicios_lib').select('*'))) || []; } catch (e) { } }
 
 const METHODS = [['normal', 'Normal', 'Série convencional'], ['aquec', 'Aquecimento', 'Série leve de preparação'], ['reconh', 'Reconhecimento', 'Teste da carga antes das válidas'], ['drop', 'Drop-set', 'Reduza a carga e siga sem descanso'], ['rest', 'Rest-pause', 'Pausa de 10–20s e mais reps'], ['biset', 'Bi-set', 'Emende com o próximo exercício'], ['cluster', 'Cluster', 'Mini pausas dentro da série'], ['falha', 'Até a falha', 'Reps até a falha concêntrica'], ['negativa', 'Negativa', 'Excêntrica lenta, 3–5s'], ['isometria', 'Isometria', 'Pausa segurando na contração'], ['parcial', 'Parciais', 'Reps parciais no fim da série'], ['outro', 'Outro', 'Escreva o método no detalhe']];
 const mName = id => (METHODS.find(m => m[0] === id) || [0, ''])[1];
@@ -38,7 +44,7 @@ const mName = id => (METHODS.find(m => m[0] === id) || [0, ''])[1];
 const GMAP={"supino-inclinado-halter": "Peito", "supino-declinado": "Peito", "supino-halter": "Peito", "supino-fechado": "Tríceps", "supino-maquina": "Peito", "supino-reto": "Peito", "crucifixo-inclinado": "Peito", "crossover": "Peito", "crucifixo-maquina": "Peito", "crucifixo": "Peito", "flexao": "Peito", "paralelas": "Peito", "arnold": "Ombros", "desenvolvimento-barra": "Ombros", "desenvolvimento": "Ombros", "elevacao-frontal": "Ombros", "elevacao-lateral": "Ombros", "crucifixo-invertido": "Ombros", "face-pull": "Ombros", "remada-alta": "Ombros", "encolhimento": "Trapézio", "triceps-corda": "Tríceps", "triceps-frances": "Tríceps", "triceps-testa": "Tríceps", "triceps-coice": "Tríceps", "triceps-banco": "Tríceps", "triceps-polia": "Tríceps", "puxada-supinada": "Costas", "puxada-triangulo": "Costas", "pulldown": "Costas", "puxada": "Costas", "barra-fixa": "Costas", "remada-unilateral": "Costas", "remada-baixa": "Costas", "remada-cavalinho": "Costas", "remada-curvada": "Costas", "levantamento-terra": "Lombar", "hiperextensao": "Lombar", "rosca-martelo": "Bíceps", "rosca-scott": "Bíceps", "rosca-concentrada": "Bíceps", "rosca-inclinada": "Bíceps", "rosca-alternada": "Bíceps", "rosca-polia": "Bíceps", "rosca-direta": "Bíceps", "agachamento-hack": "Quadríceps", "agachamento-bulgaro": "Quadríceps", "agachamento-goblet": "Quadríceps", "agachamento-sumo": "Quadríceps", "agachamento-smith": "Quadríceps", "agachamento": "Quadríceps", "leg-press": "Quadríceps", "afundo": "Quadríceps", "cadeira-extensora": "Quadríceps", "mesa-flexora": "Posteriores", "cadeira-flexora": "Posteriores", "stiff": "Posteriores", "rdl": "Posteriores", "elevacao-pelvica": "Glúteos", "ponte-gluteo": "Glúteos", "gluteo-cabo": "Glúteos", "cadeira-abdutora": "Abdutores", "cadeira-adutora": "Adutores", "panturrilha-sentado": "Panturrilha", "panturrilha-leg": "Panturrilha", "panturrilha": "Panturrilha", "abdominal-polia": "Abdômen", "elevacao-pernas": "Abdômen", "prancha": "Abdômen", "abdominal": "Abdômen", "supino-articulado": "Peito", "supino-inclinado-smith": "Peito", "supino-inclinado-articulado": "Peito", "crucifixo-polia-baixa": "Peito", "elevacao-lateral-polia": "Ombros", "remada-articulada": "Costas", "remada-supinada": "Costas", "triceps-unilateral": "Tríceps"};
 const GRUPOS=['Peito','Costas','Ombros','Trapézio','Bíceps','Tríceps','Antebraço','Quadríceps','Posteriores','Glúteos','Adutores','Abdutores','Panturrilha','Abdômen','Lombar','Outros'];
 const GKW=[['peit','Peito'],['supino','Peito'],['crucifixo','Peito'],['costa','Costas'],['dorsal','Costas'],['remada','Costas'],['puxada','Costas'],['ombro','Ombros'],['deltoid','Ombros'],['desenvolvimento','Ombros'],['trapezio','Trapézio'],['tricep','Tríceps'],['bicep','Bíceps'],['rosca','Bíceps'],['antebraco','Antebraço'],['punho','Antebraço'],['quadricep','Quadríceps'],['agachamento','Quadríceps'],['extensora','Quadríceps'],['posterior','Posteriores'],['flexora','Posteriores'],['stiff','Posteriores'],['banco romano','Posteriores'],['extensao de quadril','Posteriores'],['good morning','Posteriores'],['levantamento terra','Posteriores'],['glute','Glúteos'],['pelvica','Glúteos'],['abdut','Abdutores'],['adut','Adutores'],['pantur','Panturrilha'],['gemeo','Panturrilha'],['abdom','Abdômen'],['prancha','Abdômen'],['lombar','Lombar']];
-function grupoDe(name,g){if(g&&GRUPOS.includes(g))return g;const f=libGif(name);if(f&&GMAP[f])return GMAP[f];const n=norm(name);for(const[k,v]of GKW)if(n.includes(k))return v;return 'Outros'}
+function grupoDe(name,g){if(g&&GRUPOS.includes(g))return g;{const c=libEntrada(name);if(c&&c.grupo&&GRUPOS.includes(c.grupo))return c.grupo;}const f=libGif(name);if(f&&GMAP[f])return GMAP[f];const n=norm(name);for(const[k,v]of GKW)if(n.includes(k))return v;return 'Outros'}
 const AQUEC=['aquec','reconh'];
 function gruposDe(e){const a=grupoDe(e.name,e.g),b=e.g2&&GRUPOS.includes(e.g2)&&e.g2!==a?e.g2:null;return b?[a,b]:[a]}
 const g2Opts=(cur,excl)=>`<option value=""${!cur?' selected':''}>Nenhum</option>`+GRUPOS.filter(g=>g!=='Outros').map(g=>`<option${g===cur?' selected':''}>${g}</option>`).join('');
@@ -105,12 +111,12 @@ async function boot() {
   } catch (e) { if (useSnap()) return; ui.view = 'login'; ui.err = errMsg(e); render(); }
 }
 /* ---------- sem internet: última cópia dos treinos guardada no aparelho ---------- */
-function saveSnap() { try { if (ME.role !== 'aluno') return; localStorage.setItem('mt:snap', JSON.stringify({ user: { id: ME.user.id, email: ME.user.email }, aluno: ME.aluno, plans: S.plans, goal: S.goal, cardio: S.cardio, history: S.history.slice(0, 80), notes: S.notes, ts: Date.now() })); } catch (e) { } }
+function saveSnap() { try { if (ME.role !== 'aluno') return; localStorage.setItem('mt:snap', JSON.stringify({ user: { id: ME.user.id, email: ME.user.email }, aluno: ME.aluno, plans: S.plans, goal: S.goal, cardio: S.cardio, lib: LIBX, history: S.history.slice(0, 80), notes: S.notes, ts: Date.now() })); } catch (e) { } }
 function useSnap() {
   try {
     const s = JSON.parse(localStorage.getItem('mt:snap') || 'null'); if (!s || !s.aluno || !s.user) return false;
     ME.user = s.user; ME.role = 'aluno'; ME.aluno = s.aluno; const local = readLocal();
-    S.plans = s.plans || []; S.goal = s.goal || 4; S.cardio = s.cardio || null; S.cardioLogs = []; S.notes = local.notes || s.notes || {}; S.active = local.active || null;
+    LIBX = s.lib || []; S.plans = s.plans || []; S.goal = s.goal || 4; S.cardio = s.cardio || null; S.cardioLogs = []; S.notes = local.notes || s.notes || {}; S.active = local.active || null;
     pending = Array.isArray(local.pending) ? local.pending : [];
     const ids = new Set((s.history || []).map(h => h.id));
     S.history = pending.filter(p => !ids.has(p.id)).map(rowToHist).concat(s.history || []).sort((x, y) => y.start - x.start);
@@ -135,6 +141,7 @@ try {
 } catch (e) { }
 async function enter(user) {
   ME.user = user; ME.role = null; ME.aluno = null; ME.treinador = null;
+  await loadLib();
   const tr = await ok(sb.from('treinadores').select('user_id,nome').eq('user_id', user.id).maybeSingle());
   if (tr) { ME.role = 'treinador'; ME.treinador = tr; await loadAlunos(); ui.view = 'alunos'; CH.start(); return render(); }
   const al = await ok(sb.from('alunos').select('*').eq('user_id', user.id).maybeSingle());
@@ -379,7 +386,7 @@ const vHist = () => `<header class="ttl"><img class="mark" src="mark.png" alt="M
 function vAlunos() {
   const q = gk(ui.q || ''); const list = T.alunos.filter(a => !q || gk(a.nome).includes(q) || gk(a.email).includes(q));
   const ativos = T.alunos.filter(a => a.ativo).length, semana = T.alunos.filter(a => T.res[a.id] && T.res[a.id].treinos_7d > 0).length;
-  return `<header class="top tr-top" style="justify-content:flex-end"><div class="hd-acts"><button class="btn ghost small ib-btn" data-act="abrirInbox">Dúvidas<span class="bd2" data-badge="total" hidden></span></button><button class="btn ghost small" data-act="logout">Sair</button></div></header>
+  return `<header class="top tr-top" style="justify-content:flex-end"><div class="hd-acts"><button class="btn ghost small ib-btn" data-act="abrirInbox">Dúvidas<span class="bd2" data-badge="total" hidden></span></button><button class="btn ghost small" data-act="abrirBiblio">Exercícios</button><button class="btn ghost small" data-act="logout">Sair</button></div></header>
   <header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Alunos</h1></header>
   <div class="grid tr-stats"><div class="card stat"><div class="lb">Alunos ativos</div><div class="big">${ativos}</div><div class="sub">${T.alunos.length - ativos ? (T.alunos.length - ativos) + ' pausado(s)' : 'nenhum pausado'}</div></div><div class="card stat"><div class="lb">Treinaram em 7 dias</div><div class="big">${semana}<small>de ${ativos}</small></div><div class="sub">alunos ativos</div></div></div>
   <button class="btn pri wide na-btn" style="margin-top:16px" data-act="novoAluno">Novo aluno</button>
@@ -421,9 +428,10 @@ function syncSp(ex) { const sp = ex.sp; ex.sets = sp.length; const r = sp.map(x 
 const methodOpts = cur => METHODS.map(m => `<option value="${m[0]}"${m[0] === (cur || 'normal') ? ' selected' : ''}>${m[1]}</option>`).join('');
 /* ---------- busca de exercícios (biblioteca + nomes já usados) ---------- */
 function exLib() {
-  const m = new Map(); GL.forEach(([f, pt, al]) => m.set(norm(pt), { n: pt, f, al: al.map(norm) }));
+  const m = new Map(); GL.forEach(([f, pt, al]) => { const o = libBase(f); if (o && o.oculto) return; const n = (o && o.nome) || pt; m.set(norm(n), { n, f, img: gifSrc({ name: n }) || 'gifs/' + f + '.gif', al: al.map(norm).concat(o && o.apelidos ? o.apelidos.split(',').map(norm) : []) }); });
+  LIBX.filter(x => !x.base && !x.oculto).forEach(x => m.set(norm(x.nome), { n: x.nome, f: null, img: okUrl(x.midia) ? x.midia : null, al: x.apelidos ? x.apelidos.split(',').map(norm) : [] }));
   const P = (T.cur && T.cur.dados && T.cur.dados.planos) || S.plans || [];
-  P.forEach(p => (p.ex || []).forEach(e => { const k = norm(e.name); if (e.name && e.name.trim() && !m.has(k)) m.set(k, { n: e.name.trim(), f: libGif(e.name), al: [] }); }));
+  P.forEach(p => (p.ex || []).forEach(e => { const k = norm(e.name); if (e.name && e.name.trim() && !m.has(k)) m.set(k, { n: e.name.trim(), f: libGif(e.name), img: gifSrc(e), al: [] }); }));
   return [...m.values()];
 }
 function buscaEx(q, lim) {
@@ -435,12 +443,12 @@ function buscaEx(q, lim) {
 const hl = (txt, q) => { const n = norm(q).trim(); if (!n) return esc(txt); const k = norm(txt).slice(1, -1), i = k.indexOf(n); return i < 0 ? esc(txt) : esc(txt.slice(0, i)) + '<b>' + esc(txt.slice(i, i + n.length)) + '</b>' + esc(txt.slice(i + n.length)); };
 function sugHTML(xi, q) {
   const R = buscaEx(q, 7).filter(x => norm(x.n) !== norm(q)); if (!R.length) return '';
-  return R.map(x => `<button class="sug-i" data-act="pickSug" data-xi="${xi}" data-n="${esc(x.n)}">${x.f ? `<img src="gifs/${esc(x.f)}.gif" alt="" loading="lazy">` : '<span class="ph"></span>'}<span>${hl(U(x.n), q)}</span></button>`).join('');
+  return R.map(x => `<button class="sug-i" data-act="pickSug" data-xi="${xi}" data-n="${esc(x.n)}">${x.img ? (isVid(x.img) ? `<video src="${esc(x.img)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(x.img)}" alt="" loading="lazy">`) : '<span class="ph"></span>'}<span>${hl(U(x.n), q)}</span></button>`).join('');
 }
 function pkList() {
   const q = ui.pk ? ui.pk.q : '', R = buscaEx(q, 40);
   const livre = q.trim() && !R.some(x => norm(x.n) === norm(q)) ? `<button class="pk-i" data-act="pkPick" data-n="${esc(q.trim())}"><span class="ph">+</span><span><span>Usar “${esc(U(q.trim()))}”</span><small>Nome livre, sem GIF da biblioteca</small></span></button>` : '';
-  return (R.length ? R.map(x => `<button class="pk-i" data-act="pkPick" data-n="${esc(x.n)}">${x.f ? `<img src="gifs/${esc(x.f)}.gif" alt="" loading="lazy">` : '<span class="ph"></span>'}<span><span>${hl(U(x.n), q)}</span><small>${esc(grupoDe(x.n, ''))}</small></span></button>`).join('') : '<p class="muted sm" style="padding:0 8px">Nenhum exercício da biblioteca com esse nome.</p>') + livre;
+  return (R.length ? R.map(x => `<button class="pk-i" data-act="pkPick" data-n="${esc(x.n)}">${x.img ? (isVid(x.img) ? `<video src="${esc(x.img)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(x.img)}" alt="" loading="lazy">`) : '<span class="ph"></span>'}<span><span>${hl(U(x.n), q)}</span><small>${esc(grupoDe(x.n, ''))}</small></span></button>`).join('') : '<p class="muted sm" style="padding:0 8px">Nenhum exercício da biblioteca com esse nome.</p>') + livre;
 }
 function pkSheet() {
   const P = ui.pk, atual = P.mode === 'plan' ? curPlan().ex[P.i].name : ui.edH.ex[P.i].name;
@@ -464,18 +472,56 @@ function vPlanEdit() {
   <div class="row2"><button class="btn danger" data-act="delPlan">Excluir</button><button class="btn pri" data-act="donePlan">Concluir</button></div></div>`;
 }
 
+/* ================= treinador: biblioteca de exercícios ================= */
+function libItens() {
+  const L = GL.map(([f, pt]) => { const o = libBase(f); const nome = (o && o.nome) || pt; return { key: 'b:' + f, base: f, row: o, nome, grupo: (o && o.grupo) || GMAP[f] || grupoDe(pt, ''), grupo2: (o && o.grupo2) || '', img: (o && okUrl(o.midia)) ? o.midia : 'gifs/' + f + '.gif', proprio: false, editado: !!o, oculto: !!(o && o.oculto) }; });
+  LIBX.filter(x => !x.base).forEach(x => L.push({ key: 'c:' + x.id, base: null, row: x, nome: x.nome, grupo: x.grupo || grupoDe(x.nome, ''), grupo2: x.grupo2 || '', img: okUrl(x.midia) ? x.midia : null, proprio: true, editado: false, oculto: !!x.oculto }));
+  return L.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+}
+const midiaTag = (src, cls) => src ? (isVid(src) ? `<video class="${cls || ''}" src="${esc(src)}" muted playsinline loop autoplay preload="metadata"></video>` : `<img class="${cls || ''}" src="${esc(src)}" alt="" loading="lazy">`) : `<div class="${cls || ''} ph">sem mídia</div>`;
+function vBiblio() {
+  const q = norm(ui.bq || '').trim(), g = ui.bg || '';
+  const all = libItens(), L = all.filter(x => (!g || x.grupo === g || x.grupo2 === g) && (!q || norm(x.nome).includes(q)));
+  const grupos = [...new Set(all.map(x => x.grupo))].sort((a, b) => a.localeCompare(b, 'pt'));
+  return `<header class="top tr-top" style="justify-content:space-between"><button class="link" style="padding:0" data-act="backAlunos">‹ Alunos</button><button class="btn pri small" data-act="libNovo">Novo exercício</button></header>
+  <header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Exercícios</h1></header>
+  <div class="lib-bar"><label class="f lib-q">Buscar<input id="bq" autocomplete="off" value="${esc(ui.bq || '')}" placeholder="Nome do exercício"></label><label class="f">Grupo<select id="bg"><option value="">Todos</option>${grupos.map(x => `<option${x === g ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><button class="btn pri lib-novo" data-act="libNovo">Novo exercício</button></div>
+  <p class="muted sm" style="margin:0 0 12px">${L.length} de ${all.length} exercícios · ${all.filter(x => x.proprio).length} criados por você</p>
+  <div class="lib-g">${L.map(x => `<button class="card lib-i${x.oculto ? ' off' : ''}" data-act="libEdit" data-k="${esc(x.key)}">${midiaTag(x.img, 'lib-m')}<span class="lib-t"><b>${esc(U(x.nome))}</b><small>${esc(x.grupo)}${x.grupo2 ? ' + ' + esc(x.grupo2) : ''}</small>${x.proprio ? '<i class="lib-b">Seu</i>' : x.oculto ? '<i class="lib-b">Oculto</i>' : x.editado ? '<i class="lib-b">Editado</i>' : ''}</span></button>`).join('') || '<div class="card empty">Nenhum exercício encontrado.</div>'}</div>`;
+}
+function libSheet() {
+  const D = ui.lb, padrao = !!D.base, gl = padrao ? GL.find(x => x[0] === D.base) : null;
+  const prev = okUrl(D.midia) ? D.midia : padrao ? 'gifs/' + D.base + '.gif' : null;
+  sheet(`<h2>${D.id || padrao ? 'Editar exercício' : 'Novo exercício'}</h2>${padrao ? `<p class="muted sm">Exercício da biblioteca padrão${gl && D.nome !== gl[1] ? ` (original: ${esc(gl[1])})` : ''}. Os treinos que já usam este exercício continuam com o nome que foi salvo neles.</p>` : ''}
+  <div class="lib-prev" id="lbPrev">${midiaTag(prev, 'lib-pm')}</div>
+  <div class="lib-up"><label class="btn ghost small" style="position:relative">${prev ? 'Trocar arquivo' : 'Enviar arquivo'}<input type="file" accept="image/gif,image/*,video/mp4,video/quicktime" data-libup="1" style="position:absolute;inset:0;opacity:0"></label>${okUrl(D.midia) ? `<button class="link mute" data-act="libSemMidia">${padrao ? 'Voltar ao GIF padrão' : 'Remover arquivo'}</button>` : ''}<span class="muted sm" id="lbUpSt" style="margin:0"></span></div>
+  <div class="fields" style="margin-top:16px"><label class="f">Nome<input data-lb="nome" value="${esc(D.nome || '')}" placeholder="Ex.: Remada cavalinho com apoio"></label>
+  <div class="g2f"><label class="f">Grupo muscular<select data-lb="grupo">${GRUPOS.map(g => `<option${g === D.grupo ? ' selected' : ''}>${g}</option>`).join('')}</select></label><label class="f">2º grupo (opcional)<select data-lb="grupo2">${g2Opts(D.grupo2)}</select></label></div>
+  <label class="f">Outros nomes para a busca<input data-lb="apelidos" value="${esc(D.apelidos || '')}" placeholder="Separados por vírgula. Ex.: T-bar, remada T"></label></div>
+  <div class="stack"><button class="btn pri" data-act="libSalvar">Salvar</button>${padrao ? `<button class="btn ghost" data-act="libOcultar">${D.oculto ? 'Mostrar na busca' : 'Ocultar da busca'}</button>${D.id ? '<button class="link mute" data-act="libRestaurar">Restaurar original</button>' : ''}` : D.id ? '<button class="btn danger" data-act="libExcluir">Excluir exercício</button>' : ''}<button class="btn ghost" data-act="close">Cancelar</button></div>`);
+}
+async function libGravar(extra) {
+  const D = { ...ui.lb, ...(extra || {}) }; const nome = (D.nome || '').trim(); if (!nome) return toast('Dê um nome ao exercício.');
+  if (!D.base && LIBX.some(x => !x.base && x.id !== D.id && norm(x.nome) === norm(nome))) return toast('Já existe um exercício seu com esse nome.');
+  const row = { nome, grupo: D.grupo || null, grupo2: D.grupo2 && D.grupo2 !== D.grupo ? D.grupo2 : null, midia: okUrl(D.midia) ? D.midia : null, apelidos: (D.apelidos || '').trim() || null, oculto: !!D.oculto, base: D.base || null, atualizado_em: new Date().toISOString() };
+  try {
+    let r; if (D.id) r = await ok(sb.from('exercicios_lib').update(row).eq('id', D.id).select().single()); else r = await ok(sb.from('exercicios_lib').insert(row).select().single());
+    LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); Object.keys(libCache).forEach(k => delete libCache[k]); ui.lb = null; closeSheet(); render(); toast('Exercício salvo.');
+  } catch (e) { toast('Não consegui salvar: ' + errMsg(e)); }
+}
+
 /* ================= render ================= */
 const chartRO = new ResizeObserver(() => drawChart());
 function render() {
   const v = ui.view, M = $('#main');
-  const map = { config: vConfig, login: vLogin, setup: vSetup, senha: vSenha, virar: vVirar, home: vHome, workout: vWorkout, hist: vHist, perfil: vPerfil, fotos: () => X.vFotosAluno(S, ui), anamnese: () => X.vAnamAluno(S, ui), duvidas: () => CH.vAluno(), cardio: () => CD.vAluno(S), chat: () => CH.vTreinador(), inbox: () => CH.vInbox(T.alunos), alunos: vAlunos, aluno: vAluno,
+  const map = { config: vConfig, login: vLogin, setup: vSetup, senha: vSenha, virar: vVirar, home: vHome, workout: vWorkout, hist: vHist, perfil: vPerfil, fotos: () => X.vFotosAluno(S, ui), anamnese: () => X.vAnamAluno(S, ui), duvidas: () => CH.vAluno(), biblio: vBiblio, cardio: () => CD.vAluno(S), chat: () => CH.vTreinador(), inbox: () => CH.vInbox(T.alunos), alunos: vAlunos, aluno: vAluno,
     semacesso: () => vMsg('Sem acesso', 'Esta conta ainda não está ligada a um treinador. Fale com o seu treinador.'),
     pausado: () => vMsg('Acesso pausado', 'Seu acesso está pausado no momento. Fale com o seu treinador.'),
     loading: () => `<div class="auth"><img class="logo" src="logo.png" alt=""><p class="lead">Carregando…</p></div>` };
   M.innerHTML = (map[v] || map.loading)();
-  document.body.classList.toggle('wide', ME.role === 'treinador' && ['alunos', 'aluno', 'inbox', 'chat'].includes(v));
+  document.body.classList.toggle('wide', ME.role === 'treinador' && ['alunos', 'aluno', 'inbox', 'chat', 'biblio'].includes(v));
   document.body.classList.toggle('in-chat', ['chat', 'duvidas', 'cardio'].includes(v));
-  const sv = ['inbox', 'chat'].includes(v) ? 'inbox' : 'alunos'; document.querySelectorAll('#side [data-sv]').forEach(b => b.classList.toggle('on', b.dataset.sv === sv));
+  const sv = ['inbox', 'chat'].includes(v) ? 'inbox' : v === 'biblio' ? 'biblio' : 'alunos'; document.querySelectorAll('#side [data-sv]').forEach(b => b.classList.toggle('on', b.dataset.sv === sv));
   const sw = $('#sideWho'); if (sw) sw.textContent = (ME.treinador && ME.treinador.nome) || NOME_TREINADOR;
   const alunoTabs = ['home', 'workout', 'hist', 'fotos', 'anamnese', 'perfil', 'duvidas', 'cardio'].includes(v);
   $('#tabs').hidden = !alunoTabs;
@@ -666,12 +712,22 @@ const A = {
   planAddEx: () => { const p = curPlan(); p.ex.push({ id: rid(), name: '', sets: 3, reps: '10', kg: '', rest: 60, ori: '', m: 'normal', md: '', mAll: false, sp: [{ reps: '10', kg: '', m: 'normal', md: '' }, { reps: '10', kg: '', m: 'normal', md: '' }, { reps: '10', kg: '', m: 'normal', md: '' }] }); savePlanos(); render(); const i = document.querySelectorAll('[data-pe="name"]'); const l = i[i.length - 1]; if (l) { l.scrollIntoView({ block: 'center' }); l.focus(); } },
   mv: d => { const a = curPlan().ex, i = +d.xi, j = i + +d.v; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; savePlanos(); keepRender(); },
   rmEx: d => { curPlan().ex.splice(+d.xi, 1); savePlanos(); closeSheet(); keepRender(); toast('Exercício excluído.'); },
+  abrirBiblio: () => { ui.view = 'biblio'; render(); scrollTo(0, 0); },
+  libNovo: () => { ui.lb = { nome: ui.bq || '', grupo: ui.bg || 'Peito', grupo2: '', midia: '', apelidos: '', oculto: false }; libSheet(); },
+  libEdit: d => { const x = libItens().find(i => i.key === d.k); if (!x) return; const r = x.row || {}; ui.lb = { id: r.id, base: x.base, nome: x.nome, grupo: x.grupo, grupo2: x.grupo2, midia: r.midia || '', apelidos: r.apelidos || '', oculto: x.oculto }; libSheet(); },
+  libSalvar: () => libGravar(),
+  libOcultar: () => libGravar({ oculto: !ui.lb.oculto }),
+  libSemMidia: () => { ui.lb.midia = ''; libSheet(); },
+  libRestaurar: async () => { try { await ok(sb.from('exercicios_lib').delete().eq('id', ui.lb.id)); LIBX = LIBX.filter(x => x.id !== ui.lb.id); ui.lb = null; closeSheet(); render(); toast('Exercício voltou ao original.'); } catch (e) { toast('Não consegui restaurar: ' + errMsg(e)); } },
+  libExcluir: () => sheet(`<h2>Excluir exercício</h2><p class="muted">${esc(U(ui.lb.nome))} sai da biblioteca. Os treinos que já usam este exercício continuam com ele.</p><div class="stack"><button class="btn pri" data-act="libExcluirOk">Excluir</button><button class="btn ghost" data-act="libVoltar">Cancelar</button></div>`),
+  libVoltar: () => libSheet(),
+  libExcluirOk: async () => { try { await ok(sb.from('exercicios_lib').delete().eq('id', ui.lb.id)); LIBX = LIBX.filter(x => x.id !== ui.lb.id); ui.lb = null; closeSheet(); render(); toast('Exercício excluído.'); } catch (e) { toast('Não consegui excluir: ' + errMsg(e)); } },
   rmExAsk: d => { const e = curPlan().ex[+d.xi]; sheet(`<h2>Excluir exercício</h2><p class="muted">${esc(U(e.name || 'Exercício ' + (+d.xi + 1)))} sai deste treino, com séries e orientações.</p><div class="stack"><button class="btn pri" data-act="rmEx" data-xi="${d.xi}">Excluir</button><button class="btn ghost" data-act="close">Cancelar</button></div>`); },
-  pickSug: d => { const ex = curPlan().ex[+d.xi]; ex.name = d.n; ex.g = ''; ex.g2 = ''; savePlanos(); keepRender(); },
+  pickSug: d => { const ex = curPlan().ex[+d.xi]; ex.name = d.n; ex.g = ''; const le = libEntrada(d.n); ex.g2 = (le && le.grupo2) || ''; savePlanos(); keepRender(); },
   pkOpen: d => { ui.pk = { mode: d.mode, i: +d.i, q: '' }; pkSheet(); setTimeout(() => { const q = $('#pkQ'); if (q) q.focus(); }, 60); },
   pkPick: d => {
     const P = ui.pk; if (!P) return; const n = d.n;
-    if (P.mode === 'plan') { const ex = curPlan().ex[P.i]; ex.name = n; ex.gif = ''; ex.g = ''; ex.g2 = ''; savePlanos(); ui.pk = null; closeSheet(); keepRender(); toast('Exercício substituído. Séries, cargas e descanso foram mantidos.'); }
+    if (P.mode === 'plan') { const ex = curPlan().ex[P.i]; ex.name = n; ex.gif = ''; ex.g = ''; const le = libEntrada(n); ex.g2 = (le && le.grupo2) || ''; savePlanos(); ui.pk = null; closeSheet(); keepRender(); toast('Exercício substituído. Séries, cargas e descanso foram mantidos.'); }
     else { const e = ui.edH.ex[P.i]; e.name = n; e.g = grupoDe(n, ''); e.g2 = ''; ui.pk = null; edHSheet(); }
   },
   pkCancel: () => { const P = ui.pk; ui.pk = null; if (P && P.mode === 'edh') edHSheet(); else closeSheet(); },
@@ -713,6 +769,9 @@ document.addEventListener('submit', async e => {
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (CH.onInput(t) || X.onInput(t) || CD.onInput(t)) return;
+  if (d.lb && ui.lb) { ui.lb[d.lb] = t.value; return; }
+  if (t.id === 'bq') { ui.bq = t.value; const pos = t.selectionStart; render(); const n = $('#bq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } return; }
+  if (t.id === 'bg') { ui.bg = t.value; render(); return; }
   if (t.id === 'pkQ' && ui.pk) { ui.pk.q = t.value; const L = $('#pkL'); if (L) L.innerHTML = pkList(); return; }
   if (d.ehn && ui.edH) { ui.edH.nome = t.value; return; }
   if (d.ehg && ui.edH) { const x = ui.edH.ex[+d.ei]; x[d.ehg] = t.value; x.gEdit = true; return; }
@@ -727,6 +786,14 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (CH.onChange(t) || X.onChange(t)) return;
+  if (t.dataset && t.dataset.libup && t.files && t.files[0] && ui.lb) {
+    const f = t.files[0]; if (f.size > 25 * 1024 * 1024) return toast('Arquivo muito grande (máx. 25 MB).');
+    const ext = (f.name.split('.').pop() || 'gif').toLowerCase().replace(/[^a-z0-9]/g, '') || 'gif', path = 'biblioteca/' + Date.now() + '-' + rid() + '.' + ext;
+    const st = $('#lbUpSt'); if (st) st.textContent = 'Enviando…';
+    try { await ok(sb.storage.from('midia').upload(path, f, { contentType: f.type || 'image/gif', upsert: false })); const { data } = sb.storage.from('midia').getPublicUrl(path); ui.lb.midia = data.publicUrl; libSheet(); toast('Arquivo enviado. Toque em Salvar para gravar.'); }
+    catch (err) { if (st) st.textContent = ''; toast('Falha no envio: ' + errMsg(err)); }
+    return;
+  }
   if (t.id === 'trSel') { ui.trSel = t.value; ui.exSel = null; render(); return; }
   if (t.id === 'exSel') { const names = []; (ME.role === 'aluno' ? S.history : T.cur.hist).forEach(h => h.ex.forEach(x => { if (!names.includes(x.name)) names.push(x.name); })); ui.exSel = names.find(n => U(n) === t.value) || t.value; render(); }
   else if (t.dataset && t.dataset.up != null && t.files && t.files[0]) {

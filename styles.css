@@ -516,3 +516,27 @@ body.wide .wrap{max-width:800px}
 #rest.fim .bar{background:rgba(20,20,21,.15)}
 @media(prefers-reduced-motion:no-preference){#rest.fim{animation:restPisca .5s var(--ease) 2}}
 @keyframes restPisca{50%{transform:scale(1.02)}}
+
+/* biblioteca de exercícios */
+.lib-bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:8px;margin-bottom:12px}
+.lib-bar select{margin:4px 0 0}
+.lib-bar .lib-novo{display:none}
+.lib-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lib-i{display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;color:var(--ink);cursor:pointer}
+@media(hover:hover){.lib-i:hover{background:var(--s2)}}
+.lib-i:active{transform:scale(.98)}
+.lib-i.off{opacity:.5}
+.lib-m{width:100%;aspect-ratio:4/3;object-fit:cover;background:#0c0c0d;display:block;border-bottom:1px solid var(--line)}
+.lib-m.ph,.lib-pm.ph{display:grid;place-items:center;color:var(--mut);font-size:12px}
+.lib-t{position:relative;display:grid;gap:2px;padding:12px}
+.lib-t b{font:500 14px/18px var(--head);text-transform:uppercase;letter-spacing:.02em}
+.lib-t small{font-size:12px;color:var(--mut)}
+.lib-b{position:absolute;top:-28px;right:8px;font-style:normal;font:600 11px/16px var(--body);background:var(--acc);color:var(--acc-ink);border-radius:var(--r-sm);padding:2px 6px}
+.lib-prev{margin-top:16px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#0c0c0d}
+.lib-pm{width:100%;height:200px;object-fit:contain;display:block}
+.lib-up{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+@media(min-width:1024px){
+  body.wide .lib-bar{grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end}
+  body.wide .lib-bar .lib-novo{display:inline-flex}
+  body.wide .lib-g{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+}
