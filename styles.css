@@ -559,3 +559,14 @@ body.wide .wrap{max-width:800px}
 .cd-tot{font:500 28px/1 var(--head);color:var(--ink);margin-top:8px;display:grid;gap:4px}
 .cd-tot small{font:400 12px var(--body);color:var(--mut);letter-spacing:0}
 div.f{display:block;font-size:13px;color:var(--sec);font-weight:500}div.f .stepper{margin-top:4px}
+/* prévia do treino antes de iniciar */
+.pcard .go{cursor:pointer;width:44px;height:44px;padding:0}
+.pcard .go:active{transform:scale(.94)}
+.pv-l{display:grid;gap:4px;margin:16px 0 4px}
+.pv-i{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.pv-i:last-child{border-bottom:0}
+.pv-i img,.pv-i video,.pv-i .ph{width:64px;height:48px;flex:none;border-radius:8px;object-fit:cover;background:#0c0c0d;border:1px solid var(--line)}
+.pv-i>div{display:grid;gap:2px;min-width:0}
+.pv-i b{font:500 15px/20px var(--head);text-transform:uppercase;letter-spacing:.02em}
+.pv-i small{font-size:13px;color:var(--mut)}
+.stack .btn svg{flex:none}

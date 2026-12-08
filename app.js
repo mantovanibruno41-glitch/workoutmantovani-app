@@ -246,9 +246,9 @@ function conviteTxt(a, senha, novo) {
 }
 function waLink(a, txt) { const d = String(a.telefone || '').replace(/\D/g, ''); const ph = d ? (d.length <= 11 ? '55' + d : d) : ''; return 'https://wa.me/' + ph + '?text=' + encodeURIComponent(txt); }
 function conviteSheet(a, senha, novo, aviso) {
-  const txt = conviteTxt(a, senha, novo); ui.lastMsg = txt;
+  const txt = conviteTxt(a, senha, novo); ui.lastMsg = txt; ui.mailTo = a;
   sheet(`<div class="eyebrow">${novo ? 'Aluno cadastrado' : 'Nova senha gerada'}</div><h2 style="margin-top:8px">${esc(a.nome)}</h2>${aviso ? `<p class="err">${esc(aviso)}</p>` : ''}<div class="msgbox">${esc(txt)}</div>
-  <div class="stack"><a class="btn ok" style="display:grid;place-items:center;text-decoration:none" href="${esc(waLink(a, txt))}" target="_blank" rel="noopener">Enviar no WhatsApp</a><button class="btn ghost" data-act="copyMsg">Copiar mensagem</button><button class="btn ghost" data-act="close">Fechar</button></div>`);
+  <div class="stack"><a class="btn ok" style="display:grid;place-items:center;text-decoration:none" href="${esc(waLink(a, txt))}" target="_blank" rel="noopener">Enviar no WhatsApp</a>${a.email ? `<button class="btn ghost" data-act="mailSenha">Enviar por e-mail</button>` : ''}<button class="btn ghost" data-act="copyMsg">Copiar mensagem</button><button class="btn ghost" data-act="close">Fechar</button></div>`);
 }
 
 /* ================= cálculos ================= */
@@ -316,7 +316,7 @@ function vHome() {
 }
 function planList() {
   const np = !S.active && nextPlan();
-  return `<div class="list">${S.plans.map(p => `<button class="card plan pcard${np && np.id === p.id ? ' now' : ''}" data-act="start" data-id="${esc(p.id)}" aria-label="Iniciar ${esc(p.name)}"><div class="ic">${esc(initial(p.name))}</div><div class="tx">${np && np.id === p.id ? '<div class="eyebrow">Hoje</div>' : ''}<h3>${esc(p.name)}</h3><div class="muted sm">${esc(p.focus || '')}${p.focus ? ' · ' : ''}${p.ex.length} exercícios · ${totalSets(p)} séries</div></div><span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l11 7-11 7z"/></svg></span></button>`).join('')}</div>`;
+  return `<div class="list">${S.plans.map(p => `<div class="card plan pcard${np && np.id === p.id ? ' now' : ''}" data-act="verPlano" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="Ver ${esc(p.name)}"><div class="ic">${esc(initial(p.name))}</div><div class="tx">${np && np.id === p.id ? '<div class="eyebrow">Hoje</div>' : ''}<h3>${esc(p.name)}</h3><div class="muted sm">${esc(p.focus || '')}${p.focus ? ' · ' : ''}${p.ex.length} exercícios · ${totalSets(p)} séries</div></div><button class="go" data-act="start" data-id="${esc(p.id)}" aria-label="Iniciar ${esc(p.name)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l11 7-11 7z"/></svg></button></div>`).join('')}</div>`;
 }
 function vWorkout() {
   const a = S.active;
@@ -633,7 +633,7 @@ const A = {
   reload: async () => { try { if (ME.role === 'aluno') { await loadAluno(); toast('Treinos atualizados.'); } render(); } catch (e) { toast(errMsg(e)); } },
   virar: async () => { try { const r = await ok(sb.rpc('virar_treinador', { p_nome: NOME_TREINADOR })); if (!r) throw new Error('Já existe um treinador neste app.'); await enter(ME.user); } catch (e) { const el = $('#vErr'); if (el) el.textContent = errMsg(e); } },
   chPass: () => { ui.view = 'senha'; render(); },
-  start: d => { if (S.active) { sheet(`<h2>Já tem um treino aberto</h2><p class="muted">${esc(S.active.name)} está em andamento. Quer descartar e começar outro?</p><div class="stack"><button class="btn pri" data-act="tab" data-v="workout">Continuar o atual</button><button class="btn danger" data-act="forceStart" data-id="${esc(d.id)}">Descartar e iniciar</button></div>`); return; } startPlan(d.id); },
+  start: d => { closeSheet(); if (S.active) { sheet(`<h2>Já tem um treino aberto</h2><p class="muted">${esc(S.active.name)} está em andamento. Quer descartar e começar outro?</p><div class="stack"><button class="btn pri" data-act="tab" data-v="workout">Continuar o atual</button><button class="btn danger" data-act="forceStart" data-id="${esc(d.id)}">Descartar e iniciar</button></div>`); return; } startPlan(d.id); },
   forceStart: d => { closeSheet(); S.active = null; startPlan(d.id); },
   chk: d => {
     audioOk();
@@ -724,6 +724,13 @@ const A = {
   libExcluir: () => sheet(`<h2>Excluir exercício</h2><p class="muted">${esc(U(ui.lb.nome))} sai da biblioteca. Os treinos que já usam este exercício continuam com ele.</p><div class="stack"><button class="btn pri" data-act="libExcluirOk">Excluir</button><button class="btn ghost" data-act="libVoltar">Cancelar</button></div>`),
   libVoltar: () => libSheet(),
   libExcluirOk: async () => { try { await ok(sb.from('exercicios_lib').delete().eq('id', ui.lb.id)); LIBX = LIBX.filter(x => x.id !== ui.lb.id); ui.lb = null; closeSheet(); render(); toast('Exercício excluído.'); } catch (e) { toast('Não consegui excluir: ' + errMsg(e)); } },
+  verPlano: d => {
+    const p = S.plans.find(x => x.id === d.id); if (!p) return;
+    sheet(`<div class="eyebrow">${esc(p.focus || 'Treino')}</div><h2 style="margin-top:4px">${esc(p.name)}</h2><p class="muted sm">${p.ex.length} exercícios · ${totalSets(p)} séries</p>
+    <div class="pv-l">${p.ex.map((e, i) => { const src = gifSrc(e), sp = spOf(e); return `<div class="pv-i">${src ? (isVid(src) ? `<video src="${esc(src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(src)}" alt="" loading="lazy">`) : '<span class="ph"></span>'}<div><b><i class="exn">${i + 1}</i>${esc(U(e.name))}</b><small>${sp.length} séries · ${esc(sp.map(x => x.reps).join(', '))} reps · descanso ${num(e.rest) || 60}s</small></div></div>`; }).join('')}</div>
+    <div class="stack"><button class="btn pri" data-act="start" data-id="${esc(p.id)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>Iniciar treino</button><button class="btn ghost" data-act="close">Agora não</button></div>`);
+  },
+  mailSenha: () => { const a = ui.mailTo; if (!a) return; location.href = 'mailto:' + encodeURIComponent(a.email) + '?subject=' + encodeURIComponent('Seu acesso ao app Mantovani Team') + '&body=' + encodeURIComponent(ui.lastMsg || ''); },
   rmExAsk: d => { const e = curPlan().ex[+d.xi]; sheet(`<h2>Excluir exercício</h2><p class="muted">${esc(U(e.name || 'Exercício ' + (+d.xi + 1)))} sai deste treino, com séries e orientações.</p><div class="stack"><button class="btn pri" data-act="rmEx" data-xi="${d.xi}">Excluir</button><button class="btn ghost" data-act="close">Cancelar</button></div>`); },
   pickSug: d => { const ex = curPlan().ex[+d.xi]; ex.name = d.n; ex.g = ''; const le = libEntrada(d.n); ex.g2 = (le && le.grupo2) || ''; savePlanos(); keepRender(); },
   pkOpen: d => { ui.pk = { mode: d.mode, i: +d.i, q: '' }; pkSheet(); setTimeout(() => { const q = $('#pkQ'); if (q) q.focus(); }, 60); },
