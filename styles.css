@@ -540,3 +540,22 @@ body.wide .wrap{max-width:800px}
   body.wide .lib-bar .lib-novo{display:inline-flex}
   body.wide .lib-g{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 }
+
+/* cardio: painel da Início e ajustes */
+.cd-home{padding:20px;box-shadow:inset 3px 0 0 var(--acc)}
+.cd-hh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.cd-big{font:500 32px/1 var(--head);margin-top:8px}
+.cd-big small{font:400 15px var(--body);color:var(--sec);letter-spacing:0}
+.cd-pct{font:500 20px/1 var(--head);color:var(--acc)}
+.cd-segs{display:flex;gap:4px;margin:16px 0}
+.cd-segs i{flex:1;height:6px;border-radius:3px;background:rgba(255,222,0,.12)}
+.cd-segs i.on{background:var(--acc)}
+.cd-next{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:16px;border-top:1px solid var(--line)}
+.cd-next>div{display:grid;gap:2px;min-width:0}
+.cd-next b{font-size:15px;font-weight:600}
+.cd-next small{font-size:13px;color:var(--mut)}
+.cd-o b{color:var(--ink);font-weight:600;margin-right:4px}
+.cd-n{font-size:13px;color:var(--mut)}
+.cd-tot{font:500 28px/1 var(--head);color:var(--ink);margin-top:8px;display:grid;gap:4px}
+.cd-tot small{font:400 12px var(--body);color:var(--mut);letter-spacing:0}
+div.f{display:block;font-size:13px;color:var(--sec);font-weight:500}div.f .stepper{margin-top:4px}

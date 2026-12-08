@@ -107,7 +107,7 @@ async function boot() {
   try {
     const { data } = await sb.auth.getSession();
     if (!data.session) { if (!navigator.onLine && useSnap()) return; ui.view = 'login'; try { ui.temTreinador = await ok(sb.rpc('tem_treinador')); } catch (e) { } return render(); }
-    await enter(data.session.user); ui.offline = false; abrirDeLink();
+    await enter(data.session.user); ui.offline = false; abrirDeLink(); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }
   } catch (e) { if (useSnap()) return; ui.view = 'login'; ui.err = errMsg(e); render(); }
 }
 /* ---------- sem internet: última cópia dos treinos guardada no aparelho ---------- */
@@ -164,7 +164,7 @@ async function loadAluno() {
     ok(sb.from('aluno_estado').select('notas,ativo').eq('aluno_id', a.id).maybeSingle()),
     ok(sb.from('sessoes').select('*').eq('aluno_id', a.id).order('inicio', { ascending: false }).limit(300))
   ]);
-  S.plans = ((pl && pl.dados && pl.dados.planos) || []).slice().sort(byName); S.goal = (pl && pl.dados && pl.dados.meta) || 4; S.cardio = (pl && pl.dados && pl.dados.cardio) || null; S.cardioLogs = undefined;
+  S.plans = ((pl && pl.dados && pl.dados.planos) || []).slice().sort(byName); S.goal = (pl && pl.dados && pl.dados.meta) || 4; S.cardio = (pl && pl.dados && pl.dados.cardio) || null; S.cardioLogs = undefined; if (S.cardio) CD.loadLogs(a.id).then(l => { S.cardioLogs = l; if (['home', 'cardio'].includes(ui.view)) keepRender(); }).catch(() => { S.cardioLogs = []; });
   S.notes = (est && est.notas) || local.notes || {};
   const la = local.active, ra = est && est.ativo;
   S.active = la && ra ? ((la.ts || 0) >= (ra.ts || 0) ? la : ra) : (la || ra || null);
@@ -242,7 +242,7 @@ async function criarAluno(f) {
   return { row, senha, semConfirmar };
 }
 function conviteTxt(a, senha, novo) {
-  return `Olá, ${a.nome.split(' ')[0]}! ${novo ? 'Seu acesso ao app de treino da Mantovani Team está pronto' : 'Gerei uma nova senha para o app de treino'} 💪\n\nAcesse: ${APP_URL()}\nE-mail: ${a.email}\nSenha provisória: ${senha}\n\nNo primeiro acesso você cria a sua própria senha.\n\nPara usar como app no celular:\n📱 iPhone: abra o link no Safari → Compartilhar → "Adicionar à Tela de Início"\n🤖 Android: abra o link no Chrome → menu ⋮ → "Instalar app" (ou "Adicionar à tela inicial")\n\n${NOME_TREINADOR}`;
+  return `Olá, ${a.nome.split(' ')[0]}! ${novo ? 'Seu acesso ao app de treino da Mantovani Team está pronto' : 'Gerei uma nova senha para o app de treino'} 💪\n\nAcesse: ${APP_URL()}\nE-mail: ${a.email}\nSenha provisória: ${senha}\n\nComo instalar (faça isso antes de entrar):\n📱 iPhone: abra o link no Safari → Compartilhar → "Adicionar à Tela de Início". Depois abra pelo ícone e entre.\n🤖 Android: abra o link no Chrome → menu ⋮ → "Instalar app". Depois abra pelo ícone e entre.\n\nNo primeiro acesso você cria a sua própria senha. Depois disso o app fica conectado e não pede login de novo.\n\n${NOME_TREINADOR}`;
 }
 function waLink(a, txt) { const d = String(a.telefone || '').replace(/\D/g, ''); const ph = d ? (d.length <= 11 ? '55' + d : d) : ''; return 'https://wa.me/' + ph + '?text=' + encodeURIComponent(txt); }
 function conviteSheet(a, senha, novo, aviso) {
@@ -268,6 +268,7 @@ function vLogin() {
   <label class="f">E-mail<input id="lEmail" type="email" autocomplete="username" inputmode="email" required></label>
   <label class="f">Senha<input id="lPass" type="password" autocomplete="current-password" required></label>
   <p class="err" id="lErr">${esc(ui.err || '')}</p><button class="btn pri wide" type="submit">Entrar</button>
+  ${/iphone|ipad|ipod/i.test(navigator.userAgent) && !(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) ? '<p class="note" style="text-align:center;margin:0">No iPhone, adicione o app à Tela de Início (Compartilhar → Adicionar à Tela de Início) e entre por lá. Assim você entra uma vez só e o app fica conectado.</p>' : ''}
   <button class="link mute" type="button" data-act="forgot">Esqueci minha senha</button>
   ${ui.temTreinador ? '' : '<button class="link mute" type="button" data-act="goSetup" style="font-size:13px">Primeiro acesso do treinador</button>'}</form>`;
 }
@@ -309,6 +310,7 @@ function vHome() {
    <div class="card stat"><div class="lb">Séries na semana</div><div class="big">${wsets}</div><div class="sub">todas as séries</div></div>
   </div>
   ${S.anam && !S.anam.length ? `<div class="card cta-an"><div><h3>Anamnese pendente</h3><p class="muted sm">Seu treinador usa essas informações para ajustar o treino com segurança.</p></div><button class="btn pri small" data-act="tab" data-v="anamnese">Preencher</button></div>` : ''}
+  ${CD.painelHome(S)}
   ${volCard(S.history, S.plans, S.goal)}
   ${S.plans.length ? `<div class="sec"><h2>Seus treinos</h2></div>${planList()}` : ''}`;
 }
@@ -744,7 +746,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-act]
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
   try {
-    if (f.id === 'fLogin') { const { data, error } = await sb.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lPass').value }); if (error) throw error; ui.err = ''; await enter(data.user || data.session.user); }
+    if (f.id === 'fLogin') { const { data, error } = await sb.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lPass').value }); if (error) throw error; ui.err = ''; await enter(data.user || data.session.user); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { } }
     else if (f.id === 'fSetup') {
       const tem = await ok(sb.rpc('tem_treinador')); if (tem) { const r = await sb.auth.signInWithPassword({ email: $('#sEmail').value.trim(), password: $('#sPass').value }); if (r.error) throw new Error('Este app já tem um treinador. Use “Voltar” e entre com a sua conta.'); await enter(r.data.user); return; }
       const { data, error } = await sb.auth.signUp({ email: $('#sEmail').value.trim(), password: $('#sPass').value }); if (error) throw error;
