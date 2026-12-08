@@ -42,10 +42,12 @@ function grupoDe(name,g){if(g&&GRUPOS.includes(g))return g;const f=libGif(name);
 const AQUEC=['aquec','reconh'];
 function gruposDe(e){const a=grupoDe(e.name,e.g),b=e.g2&&GRUPOS.includes(e.g2)&&e.g2!==a?e.g2:null;return b?[a,b]:[a]}
 const g2Opts=(cur,excl)=>`<option value=""${!cur?' selected':''}>Nenhum</option>`+GRUPOS.filter(g=>g!=='Outros').map(g=>`<option${g===cur?' selected':''}>${g}</option>`).join('');
-function volGrupos(hist){const ws=weekStart(),m={};hist.filter(h=>h.start>=ws).forEach(h=>h.ex.forEach(e=>{const sets=e.sets.filter(s=>!AQUEC.includes(s.m));if(!sets.length)return;gruposDe(e).forEach(g=>{const o=m[g]=m[g]||{s:0,r:0,v:0};sets.forEach(s=>{o.s++;o.r+=num(s.reps);o.v+=num(s.kg)*num(s.reps)})})}));return Object.entries(m).sort((a,b)=>b[1].s-a[1].s||b[1].v-a[1].v)}
+// grupos de um exercício já feito: o que foi ajustado na edição da sessão vale; senão, segue o que está na ficha atual
+function gruposSessao(e,pm){const p=pm&&pm.get(gk(e.name));if(e.gEdit||!p)return gruposDe(e);return gruposDe({name:e.name,g:p.g||e.g,g2:p.g2||''})}
+function volGrupos(hist,plans){const ws=weekStart(),m={},pm=new Map();(plans||[]).forEach(p=>(p.ex||[]).forEach(x=>{if(x.name)pm.set(gk(x.name),x)}));hist.filter(h=>h.start>=ws).forEach(h=>h.ex.forEach(e=>{const sets=e.sets.filter(s=>!AQUEC.includes(s.m));if(!sets.length)return;gruposSessao(e,pm).forEach(g=>{const o=m[g]=m[g]||{s:0,r:0,v:0};sets.forEach(s=>{o.s++;o.r+=num(s.reps);o.v+=num(s.kg)*num(s.reps)})})}));return Object.entries(m).sort((a,b)=>b[1].s-a[1].s||b[1].v-a[1].v)}
 function metaGrupos(plans,meta){const m={};const P=(plans||[]).filter(p=>p.ex&&p.ex.length);if(!P.length)return m;const f=(meta||4)/P.length;P.forEach(p=>p.ex.forEach(e=>{const n=spOf(e).filter(x=>!AQUEC.includes(x.m)).length;if(!n)return;gruposDe(e).forEach(g=>{m[g]=(m[g]||0)+n*f})}));Object.keys(m).forEach(k=>m[k]=Math.round(m[k]));return m}
 function metaData(hist,plans,meta){
- const done=Object.fromEntries(volGrupos(hist)),alvo=metaGrupos(plans,meta);
+ const done=Object.fromEntries(volGrupos(hist,plans)),alvo=metaGrupos(plans,meta);
  const gs=[...new Set([...Object.keys(alvo),...Object.keys(done)])].sort((a,b)=>{const ra=alvo[a]?Math.min(1,((done[a]||{}).s||0)/alvo[a]):-1,rb=alvo[b]?Math.min(1,((done[b]||{}).s||0)/alvo[b]):-1;return rb-ra||(alvo[b]||0)-(alvo[a]||0)});
  const tA=Object.values(alvo).reduce((a,b)=>a+b,0),tD=Object.keys(alvo).reduce((a,g)=>a+Math.min(alvo[g],(done[g]||{s:0}).s),0),pct=tA?Math.min(100,Math.round(tD/tA*100)):0;
  const okN=gs.filter(g=>alvo[g]&&(done[g]||{s:0}).s>=alvo[g]).length,nA=gs.filter(g=>alvo[g]).length;
@@ -700,7 +702,7 @@ document.addEventListener('input', e => {
   if (CH.onInput(t) || X.onInput(t) || CD.onInput(t)) return;
   if (t.id === 'pkQ' && ui.pk) { ui.pk.q = t.value; const L = $('#pkL'); if (L) L.innerHTML = pkList(); return; }
   if (d.ehn && ui.edH) { ui.edH.nome = t.value; return; }
-  if (d.ehg && ui.edH) { ui.edH.ex[+d.ei][d.ehg] = t.value; return; }
+  if (d.ehg && ui.edH) { const x = ui.edH.ex[+d.ei]; x[d.ehg] = t.value; x.gEdit = true; return; }
   if (d.eh && ui.edH) { const st = ui.edH.ex[+d.ei].sets[+d.si]; st[d.eh] = t.value; return; }
   if (d.note != null && ME.role === 'aluno') { const k = gk(d.note); const n = S.notes[k] = S.notes[k] || {}; n[d.nf] = t.value; if (!Object.values(n).some(v => v && v.trim())) delete S.notes[k]; saveEstado(); }
   else if (d.f && S.active) { S.active.ex[d.ei].sets[d.si][d.f] = t.value; saveEstado(); }
