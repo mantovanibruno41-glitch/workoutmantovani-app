@@ -582,3 +582,21 @@ body.kb .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 280px)}
 body.kb.in-chat .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
 body.kb .cmp-bar{bottom:calc(env(safe-area-inset-bottom) + 8px)}
 .sr input,.eh-r input,.sp-r input{font-size:16px}
+
+/* ---------- polish (dez/2026) ---------- */
+/* evolução: histórico de cargas em duas linhas, data em cima */
+.sess-b.cg .exr{display:grid;gap:2px;justify-content:stretch}
+.sess-b.cg .exr span:first-child{font:500 12px/16px var(--body)!important;color:var(--mut);text-transform:none!important;letter-spacing:0!important}
+.sess-b.cg .exr span:last-child{text-align:left;color:var(--ink);font-size:14px;line-height:20px}
+/* evolução: seletores empilhados no celular para o nome do exercício caber */
+@media(max-width:519px){.ev-sel{grid-template-columns:1fr;gap:0}.ev-sel select{margin-bottom:12px}}
+/* selo de recordes mais discreto (aparece em quase toda sessão) */
+.chip{background:none;padding:0;margin-left:8px;color:var(--acc);font-weight:600}
+.chip::before{content:"▲ ";font-size:9px;vertical-align:1px}
+/* editor: coluna de método com mais espaço */
+.sp-h,.sp-r{grid-template-columns:28px minmax(0,.7fr) minmax(0,.7fr) minmax(0,2fr)}
+/* painel do treinador no computador: números e lista ocupando a largura */
+@media(min-width:1024px){
+  body.wide .tr-stats{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  body.wide .alist{grid-template-columns:repeat(auto-fill,minmax(380px,1fr))}
+}

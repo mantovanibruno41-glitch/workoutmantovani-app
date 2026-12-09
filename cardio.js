@@ -139,7 +139,7 @@ export function makeCardio(ctx) {
     const logs = c.cardioLogs;
     return `<div class="sec" style="margin-top:8px"><h2>Modelo</h2></div>${modelos}
     <div class="card" style="margin-top:8px"><div class="g2f"><div class="f">Sessões por semana<div class="cd-tot">${totalSem(P)}<small>soma das sessões abaixo</small></div></div><label class="f">Meta de passos por dia<input inputmode="numeric" data-cd="passos" value="${esc(P.passos || 0)}"></label></div>
-    <label class="f">Orientações gerais<textarea data-cd="obs" rows="2" placeholder="Ex.: faça o cardio depois da musculação ou em outro horário">${esc(P.obs || '')}</textarea></label></div>
+    <label class="f" style="margin-top:16px">Orientações gerais<textarea data-cd="obs" rows="2" placeholder="Ex.: faça o cardio depois da musculação ou em outro horário">${esc(P.obs || '')}</textarea></label></div>
     <div class="sec"><h2>Sessões</h2></div>
     <div class="list">${P.sessoes.map((s, i) => `<div class="card exe"><label class="f">Sessão ${i + 1}<input value="${esc(s.nome)}" data-cs="nome" data-ci="${i}"></label>
       <div class="g2f"><label class="f">Modalidade<select data-cs="mod" data-ci="${i}">${MODALIDADES.map(m => `<option${m === s.mod ? ' selected' : ''}>${m}</option>`).join('')}</select></label><label class="f">Minutos<input inputmode="numeric" value="${esc(s.min)}" data-cs="min" data-ci="${i}"></label></div>
