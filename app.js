@@ -256,7 +256,7 @@ const vol = h => h.ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + num(s.kg)
 const nSets = h => h.ex.reduce((a, e) => a + e.sets.length, 0);
 function prevFor(name, hist) { const n = gk(name); for (const h of hist) { const e = h.ex.find(x => gk(x.name) === n); if (e && e.sets.length) return e.sets; } return null; }
 function nextPlan() { if (!S.plans.length) return null; const last = S.history[0]; const i = last ? S.plans.findIndex(p => p.id === last.planId) : -1; return S.plans[(i + 1) % S.plans.length]; }
-function prog(a) { let d = 0, t = 0; a.ex.forEach(e => e.sets.forEach(s => { t++; if (s.done) d++; })); return { d, t }; }
+function prog(a) { let d = 0, t = 0; a.ex.forEach(e => { if (e.pulado) return; e.sets.forEach(s => { t++; if (s.done) d++; }); }); return { d, t }; }
 const totalSets = p => p.ex.reduce((a, e) => a + num(e.sets), 0);
 const initial = n => (String(n || '?').replace(/^treino\s*/i, '') || n || '?').charAt(0).toUpperCase();
 
@@ -321,7 +321,7 @@ function planList() {
 function vWorkout() {
   const a = S.active;
   if (!a) return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Treinar</h1></header>${S.plans.length ? `<p class="muted" style="margin:-8px 0 20px">Escolha o treino de hoje.</p>${planList()}` : `<div class="card empty">Seu treinador ainda não publicou seus treinos.</div>`}`;
-  const { d, t } = prog(a); CUR = null; a.ex.some((e, ei) => { const si = e.sets.findIndex(x => !x.done); if (si >= 0) { CUR = ei + ':' + si; return true; } return false; }); const v = a.ex.reduce((x, e) => x + e.sets.filter(s => s.done).reduce((y, s) => y + num(s.kg) * num(s.reps), 0), 0);
+  const { d, t } = prog(a); CUR = null; a.ex.some((e, ei) => { if (e.pulado) return false; const si = e.sets.findIndex(x => !x.done); if (si >= 0) { CUR = ei + ':' + si; return true; } return false; }); const v = a.ex.reduce((x, e) => x + e.sets.filter(s => s.done).reduce((y, s) => y + num(s.kg) * num(s.reps), 0), 0);
   return `<header class="wk-head"><div><div class="date">Em andamento</div><h1 class="h1s">${esc(a.name)}</h1></div><div class="clock" data-clock>${clock(Date.now() - a.start)}</div></header>
   <div class="bar wk-bar"><i style="width:${t ? d / t * 100 : 0}%"></i></div><p class="muted sm" style="margin-top:8px">${d} de ${t} séries · volume ${fmt(v)} kg</p>
   ${a.ex.map(exCard).join('')}
@@ -338,12 +338,14 @@ function notesBox(e) {
 function gifBlock(ex) { const src = gifSrc(ex); if (!src) return ''; return `<div class="gif">${isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline></video>` : `<img src="${esc(src)}" alt="Execução de ${esc(ex.name)}" loading="lazy">`}</div>`; }
 let CUR = null;
 function exCard(e, ei) {
+  if (e.pulado) return `<section class="card ex pulado"><div class="ex-h" style="margin-bottom:0"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">Pulado neste treino</p></div><button class="btn ghost small" data-act="exVoltar" data-ei="${ei}">Desfazer</button></div></section>`;
   const prev = prevFor(e.name, S.history), all = e.sets.length && e.sets.every(s => s.done);
   return `<section class="card ex${all ? ' complete' : ''}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps · descanso ${num(e.rest)}s</p></div></div>
   ${gifBlock(e)}${notesBox(e)}
   <div class="sr hd"><span>Série</span><span>Anterior</span><span>kg</span><span>Reps</span><span></span></div>
   ${e.sets.map((s, si) => { const p = prev && prev[si]; return `<div class="sr${s.done ? ' done' : ''}${CUR === ei + ':' + si ? ' cur' : ''}">${s.m && s.m !== 'normal' ? `<button class="n hasm" data-act="mInfo" data-ei="${ei}" data-si="${si}" aria-label="Ver método da série ${si + 1}">${si + 1}</button>` : `<span class="n">${si + 1}</span>`}<span class="prev">${p ? fmt(num(p.kg)) + ' × ' + num(p.reps) : '—'}${s.meta ? `<small class="meta">meta ${esc(s.meta)} reps</small>` : ''}</span><input inputmode="decimal" value="${esc(s.kg)}" data-f="kg" data-ei="${ei}" data-si="${si}" aria-label="Carga da série ${si + 1}"><input inputmode="numeric" value="${esc(s.reps)}" placeholder="0" data-f="reps" data-ei="${ei}" data-si="${si}" aria-label="Repetições da série ${si + 1}"><button class="chk" data-act="chk" data-ei="${ei}" data-si="${si}" aria-label="Concluir série ${si + 1}">${CHECK}</button></div>${s.m && s.m !== 'normal' ? `<div class="mtag"><b>${esc(s.m === 'outro' && s.md ? 'Outro' : mName(s.m))}</b>${s.md ? `<span>${esc(s.md)}</span>` : ''}</div>` : ''}`; }).join('')}
-  ${e.sets.some(s => s.m && s.m !== 'normal') ? '<p class="note" style="margin:8px 0 0">Séries com ponto no número têm método. Toque no número para ver como fazer.</p>' : ''}</section>`;
+  ${e.sets.some(s => s.m && s.m !== 'normal') ? '<p class="note" style="margin:8px 0 0">Séries com ponto no número têm método. Toque no número para ver como fazer.</p>' : ''}
+  ${all ? '' : `<div class="ex-pula">${ei < S.active.ex.length - 1 ? `<button class="link mute" data-act="exDepois" data-ei="${ei}">Fazer depois</button>` : '<span></span>'}<button class="link mute" data-act="exPular" data-ei="${ei}">Pular exercício</button></div>`}</section>`;
 }
 function vPerfil() {
   const a = ME.aluno;
@@ -646,6 +648,10 @@ const A = {
   chPass: () => { ui.view = 'senha'; render(); },
   start: d => { closeSheet(); if (S.active) { sheet(`<h2>Já tem um treino aberto</h2><p class="muted">${esc(S.active.name)} está em andamento. Quer descartar e começar outro?</p><div class="stack"><button class="btn pri" data-act="tab" data-v="workout">Continuar o atual</button><button class="btn danger" data-act="forceStart" data-id="${esc(d.id)}">Descartar e iniciar</button></div>`); return; } startPlan(d.id); },
   forceStart: d => { closeSheet(); S.active = null; startPlan(d.id); },
+  exPular: d => { const e = S.active.ex[+d.ei]; if (!e) return; if (e.sets.some(x => x.done)) return sheet(`<h2>Pular ${esc(U(e.name))}</h2><p class="muted">As séries já feitas ficam registradas. As que faltam não entram neste treino.</p><div class="stack"><button class="btn pri" data-act="exPularOk" data-ei="${d.ei}">Pular o restante</button><button class="btn ghost" data-act="close">Cancelar</button></div>`); A.exPularOk(d); },
+  exPularOk: d => { const e = S.active.ex[+d.ei]; closeSheet(); if (e.sets.some(x => x.done)) { e.sets = e.sets.filter(x => x.done); } else e.pulado = true; rest = null; saveEstado(); keepRender(); toast('Exercício pulado.'); },
+  exVoltar: d => { const e = S.active.ex[+d.ei]; if (!e) return; e.pulado = false; saveEstado(); keepRender(); },
+  exDepois: d => { const i = +d.ei, ex = S.active.ex; if (i >= ex.length - 1) return; const [e] = ex.splice(i, 1); ex.push(e); saveEstado(); render(); toast('Exercício movido para o fim do treino.'); },
   chk: d => {
     audioOk();
     const e = S.active.ex[d.ei], s = e.sets[d.si];

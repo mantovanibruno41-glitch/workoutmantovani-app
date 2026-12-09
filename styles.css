@@ -570,3 +570,8 @@ div.f{display:block;font-size:13px;color:var(--sec);font-weight:500}div.f .stepp
 .pv-i b{font:500 15px/20px var(--head);text-transform:uppercase;letter-spacing:.02em}
 .pv-i small{font-size:13px;color:var(--mut)}
 .stack .btn svg{flex:none}
+/* pular exercício */
+.ex-pula{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:8px;border-top:1px solid var(--line)}
+.ex-pula .link{min-height:40px;font-size:14px;padding:0 4px}
+.ex.pulado{opacity:.6;padding:16px}
+.ex.pulado .ex-h{align-items:center}
