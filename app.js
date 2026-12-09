@@ -628,7 +628,18 @@ const A = {
     render(); scrollTo(0, 0);
   },
   goSetup: () => { ui.view = 'setup'; render(); }, goLogin: () => { ui.view = 'login'; ui.err = ''; render(); },
-  forgot: () => sheet(`<h2>Esqueceu a senha?</h2><p class="muted">Fale com o seu treinador pelo WhatsApp. Ele gera uma nova senha para você na hora.</p><div class="stack"><button class="btn pri" data-act="close">Ok</button></div>`),
+  forgot: () => { const em = ($('#lEmail') && $('#lEmail').value.trim()) || ''; sheet(`<h2>Esqueceu a senha?</h2><p class="muted">Digite o e-mail cadastrado. Você recebe uma senha nova na hora e cria a sua no primeiro acesso.</p><label class="f" style="margin-top:16px">E-mail<input id="fgEmail" type="email" inputmode="email" autocomplete="username" value="${esc(em)}" placeholder="seuemail@exemplo.com"></label><p class="err" id="fgErr"></p><div class="stack"><button class="btn pri" data-act="forgotSend">Enviar nova senha</button><button class="btn ghost" data-act="close">Cancelar</button></div>`); setTimeout(() => { const i = $('#fgEmail'); if (i && !i.value) i.focus(); }, 60); },
+  forgotSend: async () => {
+    const i = $('#fgEmail'), em = i ? i.value.trim() : '', er = $('#fgErr'), btn = $('#sheet button[data-act=forgotSend]');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { if (er) er.textContent = 'Digite um e-mail válido.'; return; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+    try {
+      const { data, error } = await sb.functions.invoke('esqueci-senha', { body: { email: em, link: APP_URL() } });
+      if (error || !data || !data.ok) throw new Error((data && data.erro) || (error && error.message) || 'falha');
+      const le = $('#lEmail'); if (le) le.value = em;
+      sheet(`<h2>Confira seu e-mail</h2><p class="muted">Se <b>${esc(em)}</b> estiver cadastrado, a senha nova chega em instantes, enviada por contato@workoutmantovani.com.br. Veja também a caixa de spam e a aba Promoções.</p><div class="stack"><button class="btn pri" data-act="close">Entendi</button></div>`);
+    } catch (e) { if (btn) { btn.disabled = false; btn.textContent = 'Enviar nova senha'; } if (er) er.textContent = 'Não consegui enviar agora. Confira a internet ou fale com seu treinador pelo WhatsApp.'; }
+  },
   logout: async () => { CH.stop(); try { localStorage.removeItem('mt:snap'); } catch (e) { } try { await sb.auth.signOut(); } catch (e) { } ME.user = null; ME.role = null; S = { plans: [], goal: 4, notes: {}, history: [], active: null }; ui.view = 'login'; ui.err = ''; ui.nova = null; ui.anamEdit = false; ui.anamDraft = {}; ui.cmp = {}; render(); },
   reload: async () => { try { if (ME.role === 'aluno') { await loadAluno(); toast('Treinos atualizados.'); } render(); } catch (e) { toast(errMsg(e)); } },
   virar: async () => { try { const r = await ok(sb.rpc('virar_treinador', { p_nome: NOME_TREINADOR })); if (!r) throw new Error('Já existe um treinador neste app.'); await enter(ME.user); } catch (e) { const el = $('#vErr'); if (el) el.textContent = errMsg(e); } },
