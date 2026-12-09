@@ -575,3 +575,10 @@ div.f{display:block;font-size:13px;color:var(--sec);font-weight:500}div.f .stepp
 .ex-pula .link{min-height:40px;font-size:14px;padding:0 4px}
 .ex.pulado{opacity:.6;padding:16px}
 .ex.pulado .ex-h{align-items:center}
+/* teclado aberto no celular */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body.kb .tabs,body.kb #rest{display:none!important}
+body.kb .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 280px)}
+body.kb.in-chat .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
+body.kb .cmp-bar{bottom:calc(env(safe-area-inset-bottom) + 8px)}
+.sr input,.eh-r input,.sp-r input{font-size:16px}

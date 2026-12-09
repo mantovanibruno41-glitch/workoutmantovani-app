@@ -848,6 +848,15 @@ document.addEventListener('keydown', e => { if (CH.onKey(e)) return; if (e.key =
 document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('.ex-name')) { const sg = $('#sug' + e.target.dataset.xi); if (sg) setTimeout(() => { sg.hidden = true; }, 220); } });
 document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('.ex-name') && !e.target.value.trim()) { const sg = $('#sug' + e.target.dataset.xi); if (sg) { sg.innerHTML = sugHTML(e.target.dataset.xi, ''); sg.hidden = false; } } });
 document.addEventListener('focusin', e => { if (e.target.matches('.sr input')) setTimeout(() => { try { e.target.select(); } catch (x) { } }, 30); });
+/* teclado aberto no celular: esconde a barra de abas e o descanso (que subiam por cima dos campos) e centraliza o campo */
+const toque = matchMedia('(pointer: coarse)').matches;
+let kbT = 0;
+document.addEventListener('focusin', e => {
+  const t = e.target; if (!toque || !t.matches || !t.matches('input:not([type=checkbox]):not([type=file]):not([type=radio]), textarea, select')) return;
+  clearTimeout(kbT); document.body.classList.add('kb');
+  if (t.closest('.sr, .eh-r, .sp-r')) setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) { } }, 320);
+});
+document.addEventListener('focusout', () => { clearTimeout(kbT); kbT = setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches('input, textarea, select')) document.body.classList.remove('kb'); }, 120); });
 if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && ui.view !== 'login') { ui.view = 'login'; render(); } });
 
 boot();
