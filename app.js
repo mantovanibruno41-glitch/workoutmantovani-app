@@ -315,20 +315,34 @@ function vVirar() {
 }
 
 /* ================= aluno: telas ================= */
-/* calendário de constância: 14 semanas, um quadrado por dia treinado */
+/* meta do mês: conta a partir do primeiro treino do aluno; meta = meta semanal × dias contados ÷ 7 */
 function constancia() {
-  const SEM = 14, D = 864e5, ws = weekStart(), hoje = day0(Date.now()), meta = Math.max(1, num(S.goal) || 1);
-  const ini = new Date(ws); ini.setDate(ini.getDate() - (SEM - 1) * 7);
+  const metaS = Math.max(1, num(S.goal) || 1), hoje = day0(Date.now()), agora = new Date();
+  const ini = new Date(agora.getFullYear(), agora.getMonth(), 1).getTime(), fimM = new Date(agora.getFullYear(), agora.getMonth() + 1, 0).getTime();
+  const nomeMes = agora.toLocaleDateString('pt-BR', { month: 'long' });
+  if (!S.history.length) return `<section class="card cst" aria-label="Meta do mês"><div class="lb">Meta de ${esc(nomeMes)}</div><p class="muted sm" style="margin-top:8px">A contagem começa no seu primeiro treino. Finalize um treino e a meta do mês aparece aqui.</p></section>`;
+  const prim = day0(Math.min(...S.history.map(x => x.start)));
+  const conta = Math.max(ini, prim), nd = Math.round((fimM - conta) / 864e5) + 1;
+  const meta = Math.max(1, Math.round(metaS * nd / 7));
   const dias = new Set(S.history.map(x => day0(x.start)));
-  const cel = []; let n = 0; const d = new Date(ini);
-  for (let i = 0; i < SEM * 7; i++) { const t = d.getTime(), on = dias.has(t); if (on) n++; cel.push(`<i class="${on ? 'on' : ''}${t === hoje ? ' hj' : ''}${t > hoje ? ' fut' : ''}"${on ? ` title="${esc(new Date(t).toLocaleDateString('pt-BR'))}"` : ''}></i>`); d.setDate(d.getDate() + 1); }
-  let seq = 0;
-  for (let k = 0; k < 104; k++) { const a = new Date(ws); a.setDate(a.getDate() - 7 * k); const b = new Date(a); b.setDate(b.getDate() + 7); const c = S.history.filter(x => x.start >= a.getTime() && x.start < b.getTime()).length; if (c >= meta) seq++; else if (k > 0) break; }
-  const mes = t => new Date(t).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
-  return `<section class="card cst" aria-label="Constância">
-    <div class="cst-h"><div><div class="lb">Constância</div><div class="cst-big">${seq}<small>${seq === 1 ? 'semana' : 'semanas'} seguida${seq === 1 ? '' : 's'}</small></div><div class="sub">cumprindo a meta de ${meta} treino${meta > 1 ? 's' : ''} por semana</div></div><div class="cst-n"><b>${n}</b><span>treinos em ${SEM} semanas</span></div></div>
-    <div class="cst-g" role="img" aria-label="${n} dias treinados nas últimas ${SEM} semanas">${cel.join('')}</div>
-    <div class="cst-m"><span>${mes(ini.getTime())}</span><span class="cst-lg"><i></i>descanso<i class="on"></i>treino</span><span>${mes(hoje)}</span></div>
+  const feitos = S.history.filter(x => day0(x.start) >= conta && day0(x.start) <= fimM).length;
+  const pct = Math.min(100, Math.round(feitos / meta * 100));
+  /* grade do mês, semana começando na segunda */
+  const off = (new Date(ini).getDay() + 6) % 7, cel = [];
+  for (let k = 0; k < off; k++) cel.push('<i class="vz"></i>');
+  const d = new Date(ini);
+  while (d.getTime() <= fimM) { const t = d.getTime(), on = dias.has(t), antes = t < prim; cel.push(`<i class="${on ? 'on' : ''}${antes ? ' fora' : ''}${t === hoje ? ' hj' : ''}${t > hoje ? ' fut' : ''}">${d.getDate()}</i>`); d.setDate(d.getDate() + 1); }
+  /* semanas seguidas na meta, só desde o primeiro treino (a primeira semana conta proporcional) */
+  let seq = 0; const ws = weekStart();
+  for (let k = 0; k < 104; k++) { const a = new Date(ws); a.setDate(a.getDate() - 7 * k); const b = new Date(a); b.setDate(b.getDate() + 7); if (b.getTime() <= prim) break; const dd = Math.round((b.getTime() - Math.max(a.getTime(), prim)) / 864e5); const alvo = Math.max(1, Math.round(metaS * dd / 7)); const c = S.history.filter(x => x.start >= a.getTime() && x.start < b.getTime()).length; if (c >= alvo) seq++; else if (k > 0) break; }
+  const dBR = t => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  const rod = prim > ini ? `Contando desde ${dBR(prim)}, seu primeiro treino` : `Meta de ${metaS} treino${metaS > 1 ? 's' : ''} por semana`;
+  return `<section class="card cst" aria-label="Meta do mês">
+    <div class="cst-h"><div><div class="lb">Meta de ${esc(nomeMes)}</div><div class="cst-big">${feitos}<small>de ${meta} treinos</small></div><div class="sub">${esc(rod)}</div></div><div class="cst-pct">${pct}%</div></div>
+    <div class="bar cst-bar"><i style="width:${pct}%"></i></div>
+    <div class="cst-dw" aria-hidden="true">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div>
+    <div class="cst-g" role="img" aria-label="${feitos} treinos de ${meta} em ${esc(nomeMes)}">${cel.join('')}</div>
+    <div class="cst-m"><span>${seq ? `<b>${seq}</b> semana${seq > 1 ? 's' : ''} seguida${seq > 1 ? 's' : ''} na meta` : 'Cumpra a meta da semana para começar uma sequência'}</span><span class="cst-lg"><i class="on"></i>treino</span></div>
   </section>`;
 }
 function vHome() {
