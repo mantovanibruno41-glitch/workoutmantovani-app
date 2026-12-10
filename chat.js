@@ -110,7 +110,7 @@ export function makeChat(ctx) {
   async function pedirNotificacao() {
     try {
       const st = pushEstado();
-      if (st === 'instalar') return sheet(`<h2>Notificações no iPhone</h2><p class="muted">O iPhone só envia notificações para apps adicionados à Tela de Início.</p><ol class="muted sm" style="line-height:24px;padding-left:20px"><li>Abra este endereço no <b>Safari</b></li><li>Toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b></li><li>Abra o app pelo ícone e ative as notificações em Dúvidas</li></ol><div class="stack"><button class="btn pri" data-act="close">Entendi</button></div>`);
+      if (st === 'instalar') return sheet(`<h2>Notificações no iPhone</h2><p class="muted">O iPhone só envia notificações para apps adicionados à Tela de Início.</p><ol class="muted sm" style="line-height:24px;padding-left:20px"><li>Abra este endereço no <b>Safari</b></li><li>Toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b></li><li>Abra o app pelo ícone e toque em <b>Ativar</b> nas notificações</li></ol><div class="stack"><button class="btn pri" data-act="close">Entendi</button></div>`);
       if (st === 'sem') return toast('Este navegador não recebe notificações. Os avisos aparecem dentro do app.');
       const r = await Notification.requestPermission();
       if (r !== 'granted') { toast('Notificações não autorizadas. Dá para liberar depois nos ajustes do aparelho.'); return ctx.rerenderChat(); }
@@ -252,5 +252,5 @@ export function makeChat(ctx) {
   }
   async function abrirAluno() { const al = meuAluno(); if (!al) return; if (!C.msgs[al.id]) { try { await loadConversa(al.id); } catch (e) { C.msgs[al.id] = []; toast('Não consegui carregar a conversa.'); } } await marcarLidas(al.id); }
 
-  return { C, start, stop, refreshUnread, paintBadges, totalUnread, vAluno, vTreinador, vInbox, afterRender, actions, onInput, onChange, abrirAluno, onKey: e => { if (e.target && e.target.id === 'chatTxt' && e.key === 'Enter' && !e.shiftKey && window.matchMedia('(hover:hover)').matches) { e.preventDefault(); enviar(); return true; } return false; } };
+  return { C, notifEstado: pushEstado, start, stop, refreshUnread, paintBadges, totalUnread, vAluno, vTreinador, vInbox, afterRender, actions, onInput, onChange, abrirAluno, onKey: e => { if (e.target && e.target.id === 'chatTxt' && e.key === 'Enter' && !e.shiftKey && window.matchMedia('(hover:hover)').matches) { e.preventDefault(); enviar(); return true; } return false; } };
 }

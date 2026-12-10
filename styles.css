@@ -435,6 +435,7 @@ div.f{display:block;font-size:13px;color:var(--sec);font-weight:500}div.f .stepp
 .tline .who{color:var(--sec);font-size:14px}
 .cta-an{display:flex;align-items:center;gap:12px;margin-top:8px;box-shadow:inset 3px 0 0 var(--acc)}.cta-an>div{flex:1}
 .avisos{display:flex;align-items:center;gap:12px;margin-bottom:16px}.avisos>div{flex:1}
+.dsc-av{margin:16px 0 0;flex-wrap:wrap}.dsc-av>div:first-child{flex:1 1 220px}.dsc-b{flex:none!important;display:flex;align-items:center;gap:4px}
 
 /* =========================================================
    16. Fotos

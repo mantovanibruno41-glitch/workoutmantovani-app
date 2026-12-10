@@ -1,7 +1,7 @@
 /* Mantovani Team · service worker
    - abre o app sem internet (guarda as telas, estilos, GIFs e bibliotecas)
    - recebe as notificações do chat "Dúvidas" com o app fechado */
-const V = 'mt-v14';
+const V = 'mt-v15';
 const SHELL = ['./', 'index.html', 'app.js', 'chat.js', 'cardio.js', 'extras.js', 'exercicios.js', 'config.js', 'styles.css', 'logo.png', 'mark.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 const MEDIA = 'mt-media';
 const LIBS = 'mt-libs';
@@ -53,7 +53,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'Mantovani Team', body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Mantovani Team', {
-    body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: d.tag || 'duvidas', renotify: true, data: { url: d.url || './#duvidas' }
+    body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: d.tag || 'duvidas', renotify: true, vibrate: d.vibrate || [200, 100, 200], silent: false, data: { url: d.url || './#duvidas' }
   }));
 });
 self.addEventListener('notificationclick', e => {

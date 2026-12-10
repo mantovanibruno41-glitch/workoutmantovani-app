@@ -150,7 +150,9 @@ function guardarGifs() {
     caches.open('mt-media').then(c => Promise.all(urls.map(u => c.match(u).then(h => h || c.add(u).catch(() => { }))))); } catch (e) { }
 }
 function abrirDeLink(h) {
-  h = h || location.hash; if (!h || !h.startsWith('#duvidas')) return;
+  h = h || location.hash; if (!h) return;
+  if (h.startsWith('#treino')) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } if (ME.role === 'aluno') A.tab({ v: 'workout' }); return; }
+  if (!h.startsWith('#duvidas')) return;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
   if (ME.role === 'aluno') A.tab({ v: 'duvidas' });
   else if (ME.role === 'treinador') { const id = h.split(':')[1]; if (id && T.alunos.some(a => a.id === id)) CH.actions.chatAbrir({ id }); else CH.actions.abrirInbox(); }
@@ -348,6 +350,7 @@ function vWorkout() {
   return `<div class="wk-mini" aria-hidden="true"><div class="wk-mi"><b>${esc(a.name)}</b><span class="wk-mc">${d}/${t}</span><span class="clock tn" data-clock>${tnum(ck)}</span></div><div class="bar"><i data-k="wkm" style="width:${pc}%"></i></div></div>
   <header class="wk-head"><div><div class="date">Em andamento</div><h1 class="h1s">${esc(a.name)}</h1></div><div class="clock tn" data-clock>${tnum(ck)}</div></header>
   <div class="bar wk-bar"><i data-k="wk" style="width:${pc}%"></i></div><p class="muted sm" style="margin-top:8px">${d} de ${t} séries · volume ${fmt(v)} kg</p>
+  ${cartaoDescanso()}
   ${a.ex.map(exCard).join('')}
   <div class="row2"><button class="btn danger" data-act="cancel">Descartar</button><button class="btn ok" data-act="finish">Finalizar treino</button></div>`;
 }
@@ -658,6 +661,30 @@ function tick() {
 }
 setInterval(tick, 250);
 
+/* ================= aviso de descanso com o app fora da tela =================
+   Ao sair da tela (bloquear o celular, trocar de app) com descanso correndo, o servidor agenda
+   uma notificação push para o fim do descanso. Ao voltar, o aviso é cancelado e o app assume. */
+let tokDsc = '', dscAgendado = false;
+const dscOk = () => !window.SUPA_LIB && sb && ME.role === 'aluno' && CH.notifEstado() === 'ativo';
+async function pegaToken() { try { const { data } = await sb.auth.getSession(); tokDsc = (data && data.session && data.session.access_token) || ''; } catch (e) { } }
+function proximaMsg() {
+  const a = S.active; if (!a) return '';
+  for (const e of a.ex) { if (e.pulado) continue; const i = e.sets.findIndex(x => !x.done); if (i >= 0) return `Série ${i + 1} de ${e.sets.length} · ${U(e.name)}`; }
+  return 'Hora da próxima série';
+}
+function enviaDsc(corpo) { if (!tokDsc) return; try { fetch(SUPABASE_URL + '/functions/v1/descanso', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tokDsc, apikey: SUPABASE_ANON_KEY }, body: JSON.stringify(corpo) }).catch(() => { }); } catch (e) { } }
+function saiuDaTela() { if (!rest || !dscOk() || rest.end - Date.now() < 2500) return; enviaDsc({ acao: 'agendar', fim: rest.end, titulo: 'Descanso encerrado', corpo: rest.msg || proximaMsg() }); dscAgendado = true; }
+function voltouPraTela() { if (!dscAgendado) return; dscAgendado = false; enviaDsc({ acao: 'cancelar' }); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saiuDaTela(); else voltouPraTela(); });
+window.addEventListener('pagehide', saiuDaTela);
+function cartaoDescanso() {
+  if (window.SUPA_LIB && !window.__dscDemo) return '';
+  let st = 'sem'; try { st = CH.notifEstado(); } catch (e) { }
+  if (!['pedir', 'instalar'].includes(st)) return '';
+  try { if (localStorage.getItem('mt:dsc-x')) return ''; } catch (e) { }
+  return `<div class="card avisos dsc-av"><div><h3>Aviso com a tela bloqueada</h3><p class="muted sm">Ative as notificações para o celular avisar quando o descanso acabar, mesmo fora do app.</p></div><div class="dsc-b"><button class="btn pri small" data-act="chatNotif">Ativar</button><button class="link mute" data-act="dscX">Agora não</button></div></div>`;
+}
+
 /* ================= aluno: treino ================= */
 function startPlan(id) {
   const p = S.plans.find(x => x.id === id); if (!p) return;
@@ -720,7 +747,7 @@ const A = {
     const e = S.active.ex[d.ei], s = e.sets[d.si];
     if (!s.done && !num(s.reps)) { toast('Digite as repetições que você fez nesta série.'); const inp = document.querySelector(`[data-f="reps"][data-ei="${d.ei}"][data-si="${d.si}"]`); if (inp) inp.focus(); return; }
     s.done = !s.done;
-    if (s.done) { const nxt = e.sets.slice(+d.si + 1).some(x => !x.done) || S.active.ex.slice(+d.ei + 1).length; if (nxt && s.m !== 'biset' && s.m !== 'drop') { rest = { end: Date.now() + e.rest * 1000, total: e.rest }; restFim = 0; restBip = 0; $('#rest').classList.remove('fim'); } }
+    if (s.done) { const nxt = e.sets.slice(+d.si + 1).some(x => !x.done) || S.active.ex.slice(+d.ei + 1).length; if (nxt && s.m !== 'biset' && s.m !== 'drop') { rest = { end: Date.now() + e.rest * 1000, total: e.rest, msg: proximaMsg() }; restFim = 0; restBip = 0; $('#rest').classList.remove('fim'); pegaToken(); } }
     saveEstado(); keepRender();
     if (s.done) { /* confirmação: o check "estala", o celular vibra de leve e, se fechou o exercício, o número acende */
       const b = document.querySelector(`.chk[data-ei="${d.ei}"][data-si="${d.si}"]`); if (b) b.classList.add('pop');
@@ -742,6 +769,7 @@ const A = {
   cancel: () => sheet(`<h2>Descartar treino?</h2><p class="muted">As séries marcadas hoje não serão salvas.</p><div class="stack"><button class="btn pri" data-act="close">Continuar treinando</button><button class="btn danger" data-act="discard">Descartar</button></div>`),
   discard: () => { S.active = null; rest = null; saveEstado(); closeSheet(); ui.view = 'home'; render(); },
   finish: () => finish(),
+  dscX: () => { try { localStorage.setItem('mt:dsc-x', '1'); } catch (e) { } keepRender(); },
   restAdd: d => { if (!rest) return; rest.end += +d.v * 1000; rest.total = Math.max(rest.total + +d.v, 1); tick(); },
   restSkip: () => { rest = null; tick(); },
   hm: d => { ui.hm = d.v; render(); },
