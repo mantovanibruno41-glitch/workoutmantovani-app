@@ -315,6 +315,22 @@ function vVirar() {
 }
 
 /* ================= aluno: telas ================= */
+/* calendário de constância: 14 semanas, um quadrado por dia treinado */
+function constancia() {
+  const SEM = 14, D = 864e5, ws = weekStart(), hoje = day0(Date.now()), meta = Math.max(1, num(S.goal) || 1);
+  const ini = new Date(ws); ini.setDate(ini.getDate() - (SEM - 1) * 7);
+  const dias = new Set(S.history.map(x => day0(x.start)));
+  const cel = []; let n = 0; const d = new Date(ini);
+  for (let i = 0; i < SEM * 7; i++) { const t = d.getTime(), on = dias.has(t); if (on) n++; cel.push(`<i class="${on ? 'on' : ''}${t === hoje ? ' hj' : ''}${t > hoje ? ' fut' : ''}"${on ? ` title="${esc(new Date(t).toLocaleDateString('pt-BR'))}"` : ''}></i>`); d.setDate(d.getDate() + 1); }
+  let seq = 0;
+  for (let k = 0; k < 104; k++) { const a = new Date(ws); a.setDate(a.getDate() - 7 * k); const b = new Date(a); b.setDate(b.getDate() + 7); const c = S.history.filter(x => x.start >= a.getTime() && x.start < b.getTime()).length; if (c >= meta) seq++; else if (k > 0) break; }
+  const mes = t => new Date(t).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+  return `<section class="card cst" aria-label="Constância">
+    <div class="cst-h"><div><div class="lb">Constância</div><div class="cst-big">${seq}<small>${seq === 1 ? 'semana' : 'semanas'} seguida${seq === 1 ? '' : 's'}</small></div><div class="sub">cumprindo a meta de ${meta} treino${meta > 1 ? 's' : ''} por semana</div></div><div class="cst-n"><b>${n}</b><span>treinos em ${SEM} semanas</span></div></div>
+    <div class="cst-g" role="img" aria-label="${n} dias treinados nas últimas ${SEM} semanas">${cel.join('')}</div>
+    <div class="cst-m"><span>${mes(ini.getTime())}</span><span class="cst-lg"><i></i>descanso<i class="on"></i>treino</span><span>${mes(hoje)}</span></div>
+  </section>`;
+}
 function vHome() {
   const date = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const h = new Date().getHours(), g = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
@@ -333,6 +349,7 @@ function vHome() {
    <div class="stat"><div class="lb">Volume na semana</div><div class="big">${fmt(wv)}<small>kg</small></div><div class="sub">carga × repetições</div></div>
    <div class="stat"><div class="lb">Séries na semana</div><div class="big">${wsets}</div><div class="sub">todas as séries</div></div>
   </section>
+  ${constancia()}
   ${S.anam && !S.anam.length ? `<div class="card cta-an"><div><h3>Anamnese pendente</h3><p class="muted sm">Seu treinador usa essas informações para ajustar o treino com segurança.</p></div><button class="btn pri small" data-act="tab" data-v="anamnese">Preencher</button></div>` : ''}
   ${CD.painelHome(S)}
   ${volCard(S.history, S.plans, S.goal)}
@@ -341,6 +358,15 @@ function vHome() {
 function planList() {
   const np = !S.active && nextPlan();
   return `<div class="list">${S.plans.map(p => `<div class="card plan pcard${np && np.id === p.id ? ' now' : ''}" data-act="verPlano" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="Ver ${esc(p.name)}"><div class="ic">${esc(initial(p.name))}</div><div class="tx">${np && np.id === p.id ? '<div class="eyebrow">Hoje</div>' : ''}<h3>${esc(p.name)}</h3><div class="muted sm">${esc(p.focus || '')}${p.focus ? ' · ' : ''}${p.ex.length} exercícios · ${totalSets(p)} séries</div></div><button class="go" data-act="start" data-id="${esc(p.id)}" aria-label="Iniciar ${esc(p.name)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l11 7-11 7z"/></svg></button></div>`).join('')}</div>`;
+}
+/* melhor carga já registrada de cada exercício (para comemorar recorde na hora) */
+let BEST = {}, bestK = '';
+function melhores() { const k = S.history.length + ':' + (S.history[0] && S.history[0].id); if (k === bestK) return BEST; const m = {}; S.history.forEach(h => h.ex.forEach(e => { const n = gk(e.name); e.sets.forEach(x => { const v = num(x.kg); if (!(n in m) || v > m[n]) m[n] = v; }); })); BEST = m; bestK = k; return m; }
+function fitaRecorde(nome, kg, d) {
+  document.querySelectorAll('.prfita').forEach(o => o.remove());
+  const f = document.createElement('div'); f.className = 'prfita'; f.setAttribute('role', 'status');
+  f.innerHTML = `<b><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 4 21 19H3z"/></svg>Novo recorde</b><span>${esc(nome)} · ${fmt(kg)} kg <em>+${fmt(d)} kg</em></span>`;
+  document.body.appendChild(f); setTimeout(() => f.classList.add('out'), 3200); setTimeout(() => f.remove(), 3500);
 }
 function vWorkout() {
   const a = S.active;
@@ -366,11 +392,11 @@ function gifBlock(ex) { const src = gifSrc(ex); if (!src) return ''; return `<di
 let CUR = null;
 function exCard(e, ei) {
   if (e.pulado) return `<section class="card ex pulado"><div class="ex-h" style="margin-bottom:0"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">Pulado neste treino</p></div><button class="btn ghost small" data-act="exVoltar" data-ei="${ei}">Desfazer</button></div></section>`;
-  const prev = prevFor(e.name, S.history), all = e.sets.length && e.sets.every(s => s.done);
+  const prev = prevFor(e.name, S.history), all = e.sets.length && e.sets.every(s => s.done), bk = melhores()[gk(e.name)];
   return `<section class="card ex${all ? ' complete' : ''}" data-exi="${ei}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps · descanso ${num(e.rest)}s</p></div></div>
   ${gifBlock(e)}${notesBox(e)}
   <div class="sr hd"><span>Série</span><span>Anterior</span><span>kg</span><span>Reps</span><span></span></div>
-  ${e.sets.map((s, si) => { const p = prev && prev[si]; return `<div class="sr${s.done ? ' done' : ''}${CUR === ei + ':' + si ? ' cur' : ''}">${s.m && s.m !== 'normal' ? `<button class="n hasm" data-act="mInfo" data-ei="${ei}" data-si="${si}" aria-label="Ver método da série ${si + 1}">${si + 1}</button>` : `<span class="n">${si + 1}</span>`}<span class="prev">${p ? fmt(num(p.kg)) + ' × ' + num(p.reps) : '—'}${s.meta ? `<small class="meta">meta ${esc(s.meta)} reps</small>` : ''}</span><input inputmode="decimal" value="${esc(s.kg)}" data-f="kg" data-ei="${ei}" data-si="${si}" aria-label="Carga da série ${si + 1}"><input inputmode="numeric" value="${esc(s.reps)}" placeholder="0" data-f="reps" data-ei="${ei}" data-si="${si}" aria-label="Repetições da série ${si + 1}"><button class="chk" data-act="chk" data-ei="${ei}" data-si="${si}" aria-label="Concluir série ${si + 1}">${CHECK}</button></div>${s.m && s.m !== 'normal' ? `<div class="mtag"><b>${esc(s.m === 'outro' && s.md ? 'Outro' : mName(s.m))}</b>${s.md ? `<span>${esc(s.md)}</span>` : ''}</div>` : ''}`; }).join('')}
+  ${e.sets.map((s, si) => { const p = prev && prev[si]; return `<div class="sr${s.done ? ' done' : ''}${s.done && bk != null && num(s.kg) > bk ? ' pr' : ''}${CUR === ei + ':' + si ? ' cur' : ''}">${s.m && s.m !== 'normal' ? `<button class="n hasm" data-act="mInfo" data-ei="${ei}" data-si="${si}" aria-label="Ver método da série ${si + 1}">${si + 1}</button>` : `<span class="n">${si + 1}</span>`}<span class="prev">${p ? fmt(num(p.kg)) + ' × ' + num(p.reps) : '—'}${s.meta ? `<small class="meta">meta ${esc(s.meta)} reps</small>` : ''}</span><input inputmode="decimal" value="${esc(s.kg)}" data-f="kg" data-ei="${ei}" data-si="${si}" aria-label="Carga da série ${si + 1}"><input inputmode="numeric" value="${esc(s.reps)}" placeholder="0" data-f="reps" data-ei="${ei}" data-si="${si}" aria-label="Repetições da série ${si + 1}"><button class="chk" data-act="chk" data-ei="${ei}" data-si="${si}" aria-label="Concluir série ${si + 1}">${CHECK}</button></div>${s.m && s.m !== 'normal' ? `<div class="mtag"><b>${esc(s.m === 'outro' && s.md ? 'Outro' : mName(s.m))}</b>${s.md ? `<span>${esc(s.md)}</span>` : ''}</div>` : ''}`; }).join('')}
   ${e.sets.some(s => s.m && s.m !== 'normal') ? '<p class="note" style="margin:8px 0 0">Séries com ponto no número têm método. Toque no número para ver como fazer.</p>' : ''}
   ${all ? '' : `<div class="ex-pula">${ei < S.active.ex.length - 1 ? `<button class="link mute" data-act="exDepois" data-ei="${ei}">Fazer depois</button>` : '<span></span>'}<button class="link mute" data-act="exPular" data-ei="${ei}">Pular exercício</button></div>`}</section>`;
 }
@@ -548,7 +574,7 @@ function render() {
   const map = { config: vConfig, login: vLogin, setup: vSetup, senha: vSenha, virar: vVirar, home: vHome, workout: vWorkout, hist: vHist, perfil: vPerfil, fotos: () => X.vFotosAluno(S, ui), anamnese: () => X.vAnamAluno(S, ui), duvidas: () => CH.vAluno(), biblio: vBiblio, cardio: () => CD.vAluno(S), chat: () => CH.vTreinador(), inbox: () => CH.vInbox(T.alunos), alunos: vAlunos, aluno: vAluno,
     semacesso: () => vMsg('Sem acesso', 'Esta conta ainda não está ligada a um treinador. Fale com o seu treinador.'),
     pausado: () => vMsg('Acesso pausado', 'Seu acesso está pausado no momento. Fale com o seu treinador.'),
-    loading: () => `<div class="auth" aria-busy="true"><img class="logo" src="logo.png" alt=""><div class="ld-line" role="progressbar" aria-label="Carregando"></div></div>` };
+    loading: () => `<div class="splash" aria-busy="true" aria-label="Carregando"><img class="sp-logo" src="logo.png" alt=""><i class="sp-fita"></i></div>` };
   /* entrada só quando muda de tela: salvar uma série não faz a página "piscar" de novo */
   const key = v + '|' + (v === 'aluno' ? ui.aid : ''), entra = key !== lastKey; lastKey = key;
   M.classList.remove('enter');
@@ -698,14 +724,78 @@ function startPlan(id) {
 async function finish() {
   const a = S.active, ex = a.ex.map(e => ({ name: e.name, g: e.g || grupoDe(e.name, ''), ...(e.g2 ? { g2: e.g2 } : {}), sets: e.sets.filter(s => s.done).map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; } return o; }) })).filter(e => e.sets.length);
   if (!ex.length) { sheet(`<h2>Nenhuma série concluída</h2><p class="muted">Marque o ✓ nas séries feitas antes de finalizar.</p><div class="stack"><button class="btn pri" data-act="close">Voltar ao treino</button><button class="btn danger" data-act="discard">Descartar treino</button></div>`); return; }
-  const prs = []; ex.forEach(e => { let old = 0, seen = false; S.history.forEach(h => h.ex.forEach(x => { if (gk(x.name) === gk(e.name)) { seen = true; x.sets.forEach(s => old = Math.max(old, num(s.kg))); } })); const m = Math.max(...e.sets.map(s => s.kg)); if (seen && m > old) prs.push(U(e.name) + ' — ' + fmt(m) + ' kg'); });
+  const prs = []; ex.forEach(e => { let old = 0, seen = false; S.history.forEach(h => h.ex.forEach(x => { if (gk(x.name) === gk(e.name)) { seen = true; x.sets.forEach(s => old = Math.max(old, num(s.kg))); } })); const m = Math.max(...e.sets.map(s => s.kg)); if (seen && m > old) prs.push({ n: U(e.name), kg: m, d: m - old }); });
+  const ant = S.history.find(x => (a.planId && x.planId === a.planId) || gk(x.name) === gk(a.name));
   const row = { id: uuid(), aluno_id: ME.aluno.id, plano_id: a.planId, nome: a.name, inicio: new Date(a.start).toISOString(), fim: new Date().toISOString(), exercicios: ex, volume: 0, recordes: prs.length };
   const h = rowToHist(row); row.volume = Math.round(vol(h));
   S.history.unshift(h); S.active = null; rest = null; saveSnap();
   let sent = true; try { await ok(sb.from('sessoes').insert(row)); } catch (e) { sent = false; pending.push(row); }
   saveEstado(); ui.view = 'home'; render(); scrollTo(0, 0);
-  sheet(`<div class="eyebrow">Treino concluído</div><h2 style="margin-top:8px">Mandou bem</h2><div class="kpis"><div class="card stat"><div class="lb">Duração</div><div class="big">${dur(h.end - h.start)}</div></div><div class="card stat"><div class="lb">Volume</div><div class="big g">${fmt(vol(h))}</div></div><div class="card stat"><div class="lb">Séries</div><div class="big">${nSets(h)}</div></div></div>
-  ${prs.length ? `<h3>Novos recordes</h3><div class="sess-b" style="padding:0;border:0">${prs.map(t => `<div class="exr"><span>${esc(t)}</span><span class="g">↑</span></div>`).join('')}</div>` : ''}<p class="note">${sent ? 'Treino enviado ao seu treinador.' : 'Sem internet agora: o treino fica guardado e é enviado ao treinador quando a conexão voltar.'}</p><div class="stack"><button class="btn pri" data-act="close">Fechar</button></div>`);
+  telaConcluido(h, prs, ant, sent);
+}
+
+/* ================= treino concluído: conquista + imagem para os Stories ================= */
+function telaConcluido(h, prs, ant, sent) {
+  const v = vol(h), va = ant ? vol(ant) : 0, dv = va ? Math.round((v - va) / va * 100) : null;
+  const cmp = dv == null ? '' : `<p class="fim-cmp">Volume <b class="${dv >= 0 ? 'up' : ''}">${dv > 0 ? '+' : ''}${dv}%</b> em relação ao último ${esc(ant.name)} (${esc(new Date(ant.start).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))})</p>`;
+  ui.fim = { h, prs, dv, file: null };
+  sheet(`<div class="fim">
+    <div class="fim-top"><span class="fim-ck">${CHECK}</span><div><div class="eyebrow">Treino concluído</div><h2>${esc(h.name)}</h2></div></div>
+    <div class="card stats s3 fim-kp"><div class="stat"><div class="lb">Duração</div><div class="big">${dur(h.end - h.start)}</div></div><div class="stat"><div class="lb">Volume</div><div class="big">${fmt(v)}<small>kg</small></div></div><div class="stat"><div class="lb">Séries</div><div class="big">${nSets(h)}</div></div></div>
+    ${cmp}
+    ${prs.length ? `<div class="fim-pr"><div class="fim-prh"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 4 21 19H3z"/></svg>${prs.length} novo${prs.length > 1 ? 's' : ''} recorde${prs.length > 1 ? 's' : ''}</div>${prs.map((p, i) => `<div class="fim-pi" style="--i:${i}"><span>${esc(p.n)}</span><b>${fmt(p.kg)} kg <em>+${fmt(p.d)}</em></b></div>`).join('')}</div>` : ''}
+    <div class="stack"><button class="btn pri fim-sh" data-act="fimShare" disabled><span class="fim-th" id="fimTh"></span><span>Compartilhar nos Stories<small id="fimSt">Preparando a imagem…</small></span></button><button class="btn ghost" data-act="close">Fechar</button></div>
+    <p class="note">${sent ? 'Treino enviado ao seu treinador.' : 'Sem internet agora: o treino fica guardado e é enviado ao treinador quando a conexão voltar.'}</p></div>`);
+  gerarStory(ui.fim).then(f => {
+    if (!f || ui.fim == null || ui.fim.h !== h) return; ui.fim.file = f;
+    const b = $('#sheet .fim-sh'), th = $('#fimTh'), st = $('#fimSt'); if (!b) return;
+    b.disabled = false; if (st) st.textContent = 'Imagem pronta para postar';
+    if (th) { const u = URL.createObjectURL(f); th.innerHTML = `<img src="${u}" alt="">`; }
+  });
+}
+const carregaImg = src => new Promise((r, x) => { const i = new Image(); i.onload = () => r(i); i.onerror = x; i.src = src; });
+async function gerarStory(F) {
+  try {
+    const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    try { await Promise.all(['500 160px Oswald', '600 40px Barlow', '400 40px Barlow'].map(f => document.fonts.load(f))); } catch (e) { }
+    const OS = 'Oswald, Impact, sans-serif', BA = 'Barlow, system-ui, sans-serif', { h, prs, dv } = F;
+    g.fillStyle = '#121213'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#ffde00'; g.fillRect(0, 0, 14, H);
+    const logo = await carregaImg('logo.png').catch(() => null);
+    if (logo) g.drawImage(logo, 96, 250, 520, 520 * logo.height / logo.width);
+    const txt = (t, x, y, font, cor, al = 'left') => { g.font = font; g.fillStyle = cor; g.textAlign = al; g.fillText(t, x, y); };
+    const cabe = (t, font, max) => { let s = parseInt(font.match(/(\d+)px/)[1]); const f = n => font.replace(/\d+px/, n + 'px'); g.font = f(s); while (g.measureText(t).width > max && s > 40) { s -= 4; g.font = f(s); } return f(s); };
+    let y = 600;
+    txt('TREINO CONCLUÍDO', 96, y, `600 38px ${BA}`, '#ffde00');
+    const nome = U(h.name); y += 170; txt(nome, 96, y, cabe(nome, `500 170px ${OS}`, 888), '#ededed');
+    y += 70; txt(new Date(h.start).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }), 96, y, `400 40px ${BA}`, '#939399');
+    y += 90; g.fillStyle = 'rgba(237,237,237,.12)'; g.fillRect(96, y, 888, 2);
+    const cols = [['Duração', dur(h.end - h.start), ''], ['Volume', fmt(vol(h)), 'kg'], ['Séries', String(nSets(h)), '']];
+    cols.forEach(([l, val, u], i) => { const x = 96 + i * 300; txt(l, x, y + 80, `400 36px ${BA}`, '#adadb2'); g.font = cabe(val, `500 112px ${OS}`, u ? 230 : 270); g.fillStyle = '#ededed'; g.textAlign = 'left'; g.fillText(val, x, y + 210); if (u) { const w = g.measureText(val).width; txt(u, x + w + 10, y + 210, `400 36px ${BA}`, '#939399'); } if (i) { g.fillStyle = 'rgba(237,237,237,.12)'; g.fillRect(x - 28, y + 40, 2, 190); } });
+    y += 260; g.fillStyle = 'rgba(237,237,237,.12)'; g.fillRect(96, y, 888, 2);
+    if (prs.length) {
+      y += 100; g.fillStyle = '#ffde00'; g.beginPath(); g.moveTo(96, y - 4); g.lineTo(122, y - 4); g.lineTo(109, y - 28); g.closePath(); g.fill();
+      txt(`${prs.length} NOVO${prs.length > 1 ? 'S' : ''} RECORDE${prs.length > 1 ? 'S' : ''}`, 138, y, `600 38px ${BA}`, '#ffde00');
+      prs.slice(0, 3).forEach(p => { y += 92; txt(`${fmt(p.kg)} KG`, 984, y, `500 56px ${OS}`, '#ffde00', 'right'); g.font = `500 56px ${OS}`; const wr = g.measureText(`${fmt(p.kg)} KG`).width; txt(p.n, 96, y, cabe(p.n, `500 56px ${OS}`, 888 - wr - 40), '#ededed'); });
+    } else if (dv != null && dv > 0) {
+      y += 120; txt(`+${dv}%`, 96, y, `500 120px ${OS}`, '#ffde00'); y += 60; txt('de volume em relação ao último treino', 96, y, `400 40px ${BA}`, '#adadb2');
+    }
+    /* exercícios do dia: preenche o espaço até o rodapé com a melhor série de cada um */
+    const lista = h.ex.filter(e => e.sets.length); y += 96;
+    if (y + 70 <= 1520 && lista.length) {
+      txt('EXERCÍCIOS', 96, y, `600 32px ${BA}`, '#939399');
+      for (const e of lista) {
+        if (y + 66 > 1520) { txt(`+ ${lista.length - lista.indexOf(e)} exercício${lista.length - lista.indexOf(e) > 1 ? 's' : ''}`, 96, y + 70, `400 34px ${BA}`, '#939399'); break; }
+        y += 64; const mx = e.sets.reduce((m, x) => num(x.kg) > num(m.kg) ? x : m, e.sets[0]);
+        const dir = `${e.sets.length}× · ${fmt(num(mx.kg))} kg × ${num(mx.reps)}`; g.font = `400 36px ${BA}`; const wd = g.measureText(dir).width;
+        txt(dir, 984, y, `400 36px ${BA}`, '#adadb2', 'right'); txt(U(e.name), 96, y, cabe(U(e.name), `500 44px ${OS}`, 888 - wd - 40), '#ededed');
+      }
+    }
+    txt('@workoutmantovani', 96, 1680, `600 46px ${BA}`, '#ffde00');
+    txt('Assessoria Bruno Mantovani', 96, 1736, `400 36px ${BA}`, '#939399');
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    return blob ? new File([blob], 'treino-mantovani.png', { type: 'image/png' }) : null;
+  } catch (e) { return null; }
 }
 
 /* ================= ações ================= */
@@ -752,7 +842,9 @@ const A = {
     if (s.done) { /* confirmação: o check "estala", o celular vibra de leve e, se fechou o exercício, o número acende */
       const b = document.querySelector(`.chk[data-ei="${d.ei}"][data-si="${d.si}"]`); if (b) b.classList.add('pop');
       if (e.sets.every(x => x.done)) { const c = document.querySelector(`.ex[data-exi="${d.ei}"]`); if (c) c.classList.add('just'); }
-      try { if (navigator.vibrate) navigator.vibrate(12); } catch (x) { }
+      const bk = melhores()[gk(e.name)], kg = num(s.kg);
+      if (bk != null && kg > bk && kg > (e.prKg || 0)) { e.prKg = kg; saveEstado(); fitaRecorde(U(e.name), kg, kg - bk); try { if (navigator.vibrate) navigator.vibrate([40, 60, 40, 60, 180]); } catch (x) { } }
+      else try { if (navigator.vibrate) navigator.vibrate(12); } catch (x) { }
     }
   },
   addSet: d => { const e = S.active.ex[d.ei], l = e.sets[e.sets.length - 1] || { kg: '0', reps: '10' }; e.sets.push({ kg: l.kg, reps: l.reps, done: false, m: 'normal', md: '' }); saveEstado(); keepRender(); },
@@ -769,6 +861,12 @@ const A = {
   cancel: () => sheet(`<h2>Descartar treino?</h2><p class="muted">As séries marcadas hoje não serão salvas.</p><div class="stack"><button class="btn pri" data-act="close">Continuar treinando</button><button class="btn danger" data-act="discard">Descartar</button></div>`),
   discard: () => { S.active = null; rest = null; saveEstado(); closeSheet(); ui.view = 'home'; render(); },
   finish: () => finish(),
+  fimShare: () => {
+    const f = ui.fim && ui.fim.file; if (!f) return;
+    try { if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(() => { }); return; } } catch (e) { }
+    const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+    toast('Imagem salva. Poste nos Stories marcando @workoutmantovani');
+  },
   dscX: () => { try { localStorage.setItem('mt:dsc-x', '1'); } catch (e) { } keepRender(); },
   restAdd: d => { if (!rest) return; rest.end += +d.v * 1000; rest.total = Math.max(rest.total + +d.v, 1); tick(); },
   restSkip: () => { rest = null; tick(); },

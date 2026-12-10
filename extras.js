@@ -62,10 +62,19 @@ export function makeExtras(ctx) {
     const opt = sel => list.map(a => `<option value="${esc(a.id)}"${a.id === sel ? ' selected' : ''}>${esc(dBR(a.data))}</option>`).join('');
     const dias = Math.round((Date.parse(D.data) - Date.parse(A.data)) / 864e5);
     const dp = A.peso && D.peso ? num(D.peso) - num(A.peso) : null;
+    const modo = st.modo || 'deslizar', pose = st.pose || 'frente';
+    const fa = A.fotos && A.fotos[pose], fd = D.fotos && D.fotos[pose], pl = (POSES.find(x => x[0] === pose) || POSES[0])[1];
+    const curto = { frente: 'Frente', esquerda: 'Esquerda', direita: 'Direita', costas: 'Costas' };
+    const deslizar = `<div class="cmp-poses" role="tablist">${POSES.map(([k, l]) => `<button class="${k === pose ? 'on' : ''}" role="tab" aria-selected="${k === pose}" aria-label="${esc(l)}" data-act="cmpPose" data-v="${k}">${curto[k] || l}</button>`).join('')}</div>
+      ${fa && fd ? `<div class="sld${st.dica ? '' : ' dica'}" style="--p:50%"><img class="sld-d" data-path="${esc(fd)}" alt="${esc(pl)} depois" draggable="false"><div class="sld-a"><img data-path="${esc(fa)}" alt="${esc(pl)} antes" draggable="false"></div><div class="sld-h" aria-hidden="true"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 7-5 5 5 5M15 7l5 5-5 5"/></svg></span></div><span class="sld-t sld-tl">Antes · ${esc(dBR(A.data))}</span><span class="sld-t sld-tr">Depois · ${esc(dBR(D.data))}</span><input class="sld-r" type="range" min="0" max="100" value="50" aria-label="Comparar antes e depois: arraste para os lados"></div><p class="note" style="text-align:center">Arraste para os lados para comparar</p>`
+        : `<div class="card note-card">A pose ${esc(pl.toLowerCase())} não tem foto nas duas datas escolhidas.</div>`}`;
+    const lado = POSES.map(([k, l]) => `<div class="cmp-row"><div class="cmp-l">${l}</div><div class="cmp-g"><div>${pimg(A.fotos && A.fotos[k], l + ' antes')}<span>${esc(dBR(A.data))}</span></div><div>${pimg(D.fotos && D.fotos[k], l + ' depois')}<span>${esc(dBR(D.data))}</span></div></div></div>`).join('');
+    st.dica = true;
     return `<div class="sec"><h2>Antes e depois</h2></div><div class="card cmp">
       <div class="cmp-sel"><label class="f">Antes<select id="cmpA">${opt(st.antes)}</select></label><label class="f">Depois<select id="cmpD">${opt(st.depois)}</select></label></div>
-      <p class="muted sm" style="margin:8px 0 4px">${dias >= 0 ? dias + ' dias entre as fotos' : 'A foto de “antes” é mais recente que a de “depois”'}${dp != null ? ` · peso ${dp > 0 ? '+' : ''}${fmt(dp)} kg` : ''}</p>
-      ${POSES.map(([k, l]) => `<div class="cmp-row"><div class="cmp-l">${l}</div><div class="cmp-g"><div>${pimg(A.fotos && A.fotos[k], l + ' antes')}<span>${esc(dBR(A.data))}</span></div><div>${pimg(D.fotos && D.fotos[k], l + ' depois')}<span>${esc(dBR(D.data))}</span></div></div></div>`).join('')}
+      <p class="muted sm" style="margin:8px 0 12px">${dias >= 0 ? dias + ' dias entre as fotos' : 'A foto de “antes” é mais recente que a de “depois”'}${dp != null ? ` · peso ${dp > 0 ? '+' : ''}${fmt(dp)} kg` : ''}</p>
+      <div class="seg cmp-mod"><button class="${modo === 'deslizar' ? 'on' : ''}" data-act="cmpModo" data-v="deslizar">Deslizar</button><button class="${modo === 'lado' ? 'on' : ''}" data-act="cmpModo" data-v="lado">Lado a lado</button></div>
+      ${modo === 'deslizar' ? deslizar : lado}
     </div>`;
   }
   function listaAval(list, canDel) {
@@ -155,7 +164,18 @@ export function makeExtras(ctx) {
   }
 
   /* ---------- ações ---------- */
+  /* comparador deslizante: arrastar em qualquer ponto da foto move a linha */
+  let sld = null;
+  const moveSld = e => { const r = sld.getBoundingClientRect(), p = Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)); sld.classList.remove('dica'); sld.style.setProperty('--p', p.toFixed(1) + '%'); const i = sld.querySelector('.sld-r'); if (i) i.value = Math.round(p); };
+  document.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest('.sld'); if (!el) return; sld = el; el.classList.add('arr'); moveSld(e); try { el.setPointerCapture(e.pointerId); } catch (x) { } });
+  document.addEventListener('pointermove', e => { if (sld) moveSld(e); });
+  const soltaSld = () => { if (sld) sld.classList.remove('arr'); sld = null; };
+  document.addEventListener('pointerup', soltaSld); document.addEventListener('pointercancel', soltaSld);
+  document.addEventListener('input', e => { const t = e.target; if (t.classList && t.classList.contains('sld-r')) { const el = t.closest('.sld'); el.classList.remove('dica'); el.style.setProperty('--p', t.value + '%'); } });
+
   const actions = {
+    cmpModo: d => { ctx.ui.cmp.modo = d.v; keepRender(); },
+    cmpPose: d => { ctx.ui.cmp.pose = d.v; keepRender(); },
     fotoNova: () => { ctx.ui.nova = { data: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), peso: '', obs: '', files: {}, prev: {}, ok: false }; render(); scrollTo(0, 0); },
     fotoCancel: () => { const n = ctx.ui.nova; if (n) Object.values(n.prev).forEach(u => URL.revokeObjectURL(u)); ctx.ui.nova = null; render(); },
     fotoSalvar: async () => {
