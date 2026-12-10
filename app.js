@@ -582,6 +582,8 @@ function render() {
   if (entra) { void M.offsetWidth; M.classList.add('enter'); }
   document.body.classList.toggle('wk-on', v === 'workout' && !!S.active);
   depoisDoRender(entra);
+  /* o campo com foco pode ter sido trocado pela nova tela sem aviso de 'perdeu o foco' (iPhone): devolve a barra de abas */
+  const fa = document.activeElement; if (!fa || fa === document.body || !fa.isConnected || !fa.matches('input, textarea')) document.body.classList.remove('kb');
   document.body.classList.toggle('wide', ME.role === 'treinador' && ['alunos', 'aluno', 'inbox', 'chat', 'biblio'].includes(v));
   document.body.classList.toggle('in-chat', ['chat', 'duvidas', 'cardio'].includes(v));
   const sv = ['inbox', 'chat'].includes(v) ? 'inbox' : v === 'biblio' ? 'biblio' : 'alunos'; document.querySelectorAll('#side [data-sv]').forEach(b => b.classList.toggle('on', b.dataset.sv === sv));
@@ -1047,11 +1049,11 @@ document.addEventListener('focusin', e => { if (e.target.matches('.sr input')) s
 const toque = matchMedia('(pointer: coarse)').matches;
 let kbT = 0;
 document.addEventListener('focusin', e => {
-  const t = e.target; if (!toque || !t.matches || !t.matches('input:not([type=checkbox]):not([type=file]):not([type=radio]), textarea, select')) return;
+  const t = e.target; if (!toque || !t.matches || !t.matches('input:not([type=checkbox]):not([type=file]):not([type=radio]):not([type=range]), textarea')) return;
   clearTimeout(kbT); document.body.classList.add('kb');
   if (t.closest('.sr, .eh-r, .sp-r')) setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) { } }, 320);
 });
-document.addEventListener('focusout', () => { clearTimeout(kbT); kbT = setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches('input, textarea, select')) document.body.classList.remove('kb'); }, 120); });
+document.addEventListener('focusout', () => { clearTimeout(kbT); kbT = setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches('input, textarea')) document.body.classList.remove('kb'); }, 120); });
 if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && ui.view !== 'login') { ui.view = 'login'; render(); } });
 
 boot();
