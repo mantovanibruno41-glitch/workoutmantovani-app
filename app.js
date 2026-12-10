@@ -2,6 +2,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY, NOME_TREINADOR } from './config.js';
 import { GL } from './exercicios.js';
 import { makeExtras } from './extras.js';
+import { makeMedidas } from './medidas.js';
 import { makeChat } from './chat.js';
 import { makeCardio } from './cardio.js';
 
@@ -112,10 +113,11 @@ const ok = async p => { const { data, error } = await p; if (error) throw error;
 const ME = { user: null, role: null, aluno: null, treinador: null };
 let S = { plans: [], goal: 4, notes: {}, history: [], active: null };     // aluno
 const T = { alunos: [], res: {}, cur: null };                              // treinador
-const ui = { view: 'loading', hm: 'list', exSel: null, pts: [], open: {}, atab: 'treinos', aid: null, pid: null, saving: '', cmp: {}, nova: null, anamDraft: {}, anamEdit: false, anamVer: null };
+const ui = { view: 'loading', hm: 'list', exSel: null, pts: [], open: {}, atab: 'treinos', aid: null, pid: null, saving: '', cmp: {}, nova: null, anamDraft: {}, anamEdit: false, anamVer: null, ftab: 'fotos', md: null };
 const CD = makeCardio({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, ui, uuid, S: () => S, T: () => T, aluno: () => ME.aluno, savePlanos: () => savePlanos(), render: () => render(), keepRender: () => keepRender() });
 const CH = makeChat({ esc, sb, ok, toast, sheet, closeSheet, uuid, ui, uid: () => ME.user && ME.user.id, role: () => ME.role, aluno: () => ME.aluno, nomeAluno: id => ((T.alunos.find(a => a.id === id) || {}).nome) || (ME.aluno && ME.aluno.id === id ? ME.aluno.nome : ''), render: () => render(), rerenderChat: () => { if (['chat', 'duvidas'].includes(ui.view)) render(); else keepRender(); }, openAluno: id => openAluno(id) });
-const X = makeExtras({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), uuid, ui, S: () => S, aluno: () => ME.aluno, evoSeg: a => evoSeg(a) });
+const X = makeExtras({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), uuid, ui, S: () => S, aluno: () => ME.aluno, evoSeg: a => evoSeg(a), fotoSeg: () => fotoSeg() });
+const M = makeMedidas({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), ui, cur: () => T.cur, loadAnam: id => X.loadAnam(id) });
 let rest = null, ac = null, pending = [];
 
 const LK = () => 'mt:' + (ME.user ? ME.user.id : 'x');
@@ -434,6 +436,8 @@ function edHSheet(keep) {
   if (sc) $('.panel').scrollTop = sc;
 }
 function calcPRs(H) { const best = {}; H.slice().sort((a, b) => a.start - b.start).forEach(h => { let n = 0, top = null; h.ex.forEach(e => { const k = gk(e.name), m = Math.max(0, ...e.sets.map(s => num(s.kg))); if (k in best && m > best[k]) { n++; const d = m - best[k]; if (!top || d / Math.max(1, best[k]) > top.r) top = { n: e.name, kg: m, r: d / Math.max(1, best[k]) }; } if (!(k in best) || m > best[k]) best[k] = m; }); h.prs = n; h.prTop = top; }); }
+function fotoSeg() { const b = (v, l) => `<button class="${ui.ftab === v ? 'on' : ''}" aria-pressed="${ui.ftab === v}" data-act="ftab" data-v="${v}">${l}</button>`; return `<div class="seg" role="group" aria-label="Fotos ou medidas">${b('fotos', 'Fotos')}${b('medidas', 'Medidas')}</div>`; }
+function vMedAluno() { return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Evolução</h1></header>${evoSeg('fotos')}${fotoSeg()}` + M.vAluno(S, ui); }
 function evoSeg(at) { const b = (v, l, act) => `<button class="${at === v ? 'on' : ''}" aria-pressed="${at === v}" data-act="${act}" data-v="${v}">${l}</button>`; return `<div class="seg s3" role="group" aria-label="Evolução">${b('list', 'Sessões', 'evo')}${b('prog', 'Cargas', 'evo')}${b('fotos', 'Fotos', 'evo')}</div>`; }
 function histView(H, canDel, aluno) {
   calcPRs(H);
@@ -478,7 +482,7 @@ function vAluno() {
   <h1 class="h1s" style="margin-bottom:4px">${esc(a.nome)}</h1><p class="muted sm" style="margin:0 0 16px">${esc(a.objetivo || a.email)}</p>
   <div class="seg s6">${[['treinos', 'Treinos'], ['cardio', 'Cardio'], ['hist', 'Histórico'], ['fotos', 'Fotos'], ['anam', 'Anamnese'], ['dados', 'Dados']].map(([k, l]) => `<button class="${ui.atab === k ? 'on' : ''}" data-act="atab" data-v="${k}">${l}</button>`).join('')}</div>`;
   if (ui.atab === 'cardio') return head + CD.vTreinador(c);
-  if (ui.atab === 'fotos') return head + X.vFotosTreinador(c, ui);
+  if (ui.atab === 'fotos') return head + (ui.ftab === 'medidas' ? (ui.md ? '' : fotoSeg()) + M.vTreinador(c, ui) : fotoSeg() + X.vFotosTreinador(c, ui));
   if (ui.atab === 'anam') return head + X.vAnamTreinador(c, ui);
   if (c.loading) return head + `<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-seg"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>`;
   if (ui.atab === 'hist') {
@@ -591,7 +595,7 @@ async function libGravar(extra) {
 const chartRO = new ResizeObserver(() => drawChart());
 function render() {
   const v = ui.view, M = $('#main');
-  const map = { config: vConfig, login: vLogin, setup: vSetup, senha: vSenha, virar: vVirar, home: vHome, workout: vWorkout, hist: vHist, perfil: vPerfil, fotos: () => X.vFotosAluno(S, ui), anamnese: () => X.vAnamAluno(S, ui), duvidas: () => CH.vAluno(), biblio: vBiblio, cardio: () => CD.vAluno(S), chat: () => CH.vTreinador(), inbox: () => CH.vInbox(T.alunos), alunos: vAlunos, aluno: vAluno,
+  const map = { config: vConfig, login: vLogin, setup: vSetup, senha: vSenha, virar: vVirar, home: vHome, workout: vWorkout, hist: vHist, perfil: vPerfil, fotos: () => ui.ftab === 'medidas' && !ui.nova ? vMedAluno() : X.vFotosAluno(S, ui), anamnese: () => X.vAnamAluno(S, ui), duvidas: () => CH.vAluno(), biblio: vBiblio, cardio: () => CD.vAluno(S), chat: () => CH.vTreinador(), inbox: () => CH.vInbox(T.alunos), alunos: vAlunos, aluno: vAluno,
     semacesso: () => vMsg('Sem acesso', 'Esta conta ainda não está ligada a um treinador. Fale com o seu treinador.'),
     pausado: () => vMsg('Acesso pausado', 'Seu acesso está pausado no momento. Fale com o seu treinador.'),
     loading: () => `<div class="splash" aria-busy="true" aria-label="Carregando"><img class="sp-logo" src="logo.png" alt=""><i class="sp-fita"></i></div>` };
@@ -848,7 +852,7 @@ const A = {
       sheet(`<h2>Confira seu e-mail</h2><p class="muted">Se <b>${esc(em)}</b> estiver cadastrado, a senha nova chega em instantes, enviada por contato@workoutmantovani.com.br. Veja também a caixa de spam e a aba Promoções.</p><div class="stack"><button class="btn pri" data-act="close">Entendi</button></div>`);
     } catch (e) { if (btn) { btn.disabled = false; btn.textContent = 'Enviar nova senha'; } if (er) er.textContent = 'Não consegui enviar agora. Confira a internet ou fale com seu treinador pelo WhatsApp.'; }
   },
-  logout: async () => { CH.stop(); try { localStorage.removeItem('mt:snap'); } catch (e) { } try { await sb.auth.signOut(); } catch (e) { } ME.user = null; ME.role = null; S = { plans: [], goal: 4, notes: {}, history: [], active: null }; ui.view = 'login'; ui.err = ''; ui.nova = null; ui.anamEdit = false; ui.anamDraft = {}; ui.cmp = {}; render(); },
+  logout: async () => { CH.stop(); try { localStorage.removeItem('mt:snap'); } catch (e) { } try { await sb.auth.signOut(); } catch (e) { } ME.user = null; ME.role = null; S = { plans: [], goal: 4, notes: {}, history: [], active: null }; ui.view = 'login'; ui.err = ''; ui.nova = null; ui.anamEdit = false; ui.anamDraft = {}; ui.cmp = {}; ui.md = null; ui.ftab = 'fotos'; render(); },
   reload: async () => { try { if (ME.role === 'aluno') { await loadAluno(); toast('Treinos atualizados.'); } render(); } catch (e) { toast(errMsg(e)); } },
   virar: async () => { try { const r = await ok(sb.rpc('virar_treinador', { p_nome: NOME_TREINADOR })); if (!r) throw new Error('Já existe um treinador neste app.'); await enter(ME.user); } catch (e) { const el = $('#vErr'); if (el) el.textContent = errMsg(e); } },
   chPass: () => { ui.view = 'senha'; render(); },
@@ -928,8 +932,20 @@ const A = {
   // ---- treinador
   openAluno: d => openAluno(d.id),
   backAlunos: async () => { ui.view = 'alunos'; T.cur = null; render(); try { await loadAlunos(); render(); } catch (e) { } },
+  ftab: async d => {
+    ui.ftab = d.v; ui.md = null; render(); if (d.v !== 'medidas') return;
+    if (ME.role === 'aluno') {
+      if (S.medidas !== undefined || S.medidasLoading) return;
+      S.medidasLoading = true; render();
+      try { S.medidas = await M.load(ME.aluno.id); } catch (e) { S.medidas = []; toast('Não consegui carregar as medidas.'); }
+      S.medidasLoading = false; render(); return;
+    }
+    const c = T.cur; if (!c || c.medidas != null) return;
+    try { c.medidas = await M.load(c.aluno.id); } catch (e) { c.medidas = []; toast('Não consegui carregar: ' + errMsg(e)); }
+    if (T.cur === c) render();
+  },
   atab: async d => {
-    ui.atab = d.v; ui.anamVer = null; render(); const c = T.cur; if (!c) return;
+    ui.atab = d.v; ui.anamVer = null; ui.md = null; render(); const c = T.cur; if (!c) return;
     if (d.v === 'cardio' && c.cardioLogs === undefined) { CD.loadLogs(c.aluno.id).then(l => { c.cardioLogs = l; if (ui.atab === 'cardio') keepRender(); }).catch(() => { c.cardioLogs = []; }); }
     try { if (d.v === 'fotos' && c.fotos == null) { c.fotos = await X.loadFotos(c.aluno.id); render(); } if (d.v === 'anam' && c.anam == null) { c.anam = await X.loadAnam(c.aluno.id); render(); } }
     catch (e) { if (d.v === 'fotos') c.fotos = []; else c.anam = []; toast('Não consegui carregar: ' + errMsg(e)); render(); }
@@ -998,7 +1014,7 @@ const A = {
   copyFromOk: async d => { try { const src = await ok(sb.from('planos').select('dados').eq('aluno_id', d.id).maybeSingle()); const dados = src && src.dados ? JSON.parse(JSON.stringify(src.dados)) : { planos: [], meta: 4 }; dados.planos.forEach(p => p.ex.forEach(e => e.id = rid())); T.cur.dados = dados; savePlanos(); closeSheet(); render(); toast('Treinos copiados.'); } catch (e) { toast(errMsg(e)); } },
 };
 
-Object.assign(A, X.actions, CH.actions, CD.actions);
+Object.assign(A, X.actions, CH.actions, CD.actions, M.actions);
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; const f = A[b.dataset.act]; if (f) { e.preventDefault(); f(b.dataset, b); } });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
@@ -1027,7 +1043,7 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
-  if (CH.onInput(t) || X.onInput(t) || CD.onInput(t)) return;
+  if (CH.onInput(t) || X.onInput(t) || CD.onInput(t) || M.onInput(t)) return;
   if (d.lb && ui.lb) { ui.lb[d.lb] = t.value; return; }
   if (t.id === 'bq') { ui.bq = t.value; const pos = t.selectionStart; render(); const n = $('#bq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } return; }
   if (t.id === 'bg') { ui.bg = t.value; render(); return; }
@@ -1044,7 +1060,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target;
-  if (CH.onChange(t) || X.onChange(t)) return;
+  if (CH.onChange(t) || X.onChange(t) || M.onChange(t)) return;
   if (t.dataset && t.dataset.libup && t.files && t.files[0] && ui.lb) {
     const f = t.files[0]; if (f.size > 25 * 1024 * 1024) return toast('Arquivo muito grande (máx. 25 MB).');
     const ext = (f.name.split('.').pop() || 'gif').toLowerCase().replace(/[^a-z0-9]/g, '') || 'gif', path = 'biblioteca/' + Date.now() + '-' + rid() + '.' + ext;

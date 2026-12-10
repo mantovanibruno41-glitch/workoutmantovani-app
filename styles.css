@@ -783,3 +783,28 @@ body.kb .cmp-bar{bottom:calc(env(safe-area-inset-bottom) + 8px)}
 .stats.s3 .big small{margin-left:3px}
 .stats.s3 .sub{font-size:12px}
 @media(max-width:380px){.stats.s3 .stat{padding:14px 10px}.stats.s3 .big{font-size:20px}.stats.s3 .sub{white-space:normal}}
+
+/* ---- avaliação física (perimetria e adipometria) ---- */
+.g3f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.md-g{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+.md-g .f small,.fields .f small.muted{font-weight:400}
+.md-res{margin:0 0 8px}
+.md-res .stat:nth-child(n+3){border-top:1px solid var(--line)}
+.md-res .big small{font:400 13px var(--body);color:var(--mut);margin-left:3px}
+.md-tw{overflow-x:auto;margin:0 -4px}
+.md-t{width:100%;border-collapse:collapse;font-size:14px}
+.md-t th,.md-t td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.md-t thead th{color:var(--mut);font-weight:500;font-size:12px}
+.md-t th[scope=row],.md-t thead th:first-child{text-align:left;font-weight:500;color:var(--sec);white-space:normal}
+.md-t tr:last-child th,.md-t tr:last-child td{border-bottom:0}
+.md-t .df{color:var(--ink)}.md-t .df.bom{color:var(--green)}.md-t .df.ruim{color:var(--neg)}
+.md-tg{all:unset;cursor:pointer;flex:1;min-width:0;min-height:44px}
+.md-tg:focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:6px}
+.md-ac{display:flex;gap:8px;align-items:center;flex:none}
+.md-h4{font:500 13px var(--body);color:var(--mut);margin:16px 0 8px}
+.md-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.md-kv div{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.md-kv span{color:var(--sec)}.md-kv b{font-weight:500;white-space:nowrap}
+@media(max-width:380px){.md-kv{grid-template-columns:1fr}.g3f{grid-template-columns:1fr 1fr}}
+.g2f input,.g3f input,.md-g input{width:100%;min-width:0}
+.md-t th[scope=row] small{color:var(--mut);font-weight:400;font-size:12px}
