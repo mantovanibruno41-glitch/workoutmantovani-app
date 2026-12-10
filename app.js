@@ -68,9 +68,31 @@ function volCard(hist,plans,meta){
  <p class="note">Meta = séries válidas da ficha × ${meta||4} treinos por semana, dividido entre os treinos. Aquecimento e reconhecimento não contam. A semana vai de segunda até hoje.</p>`}
 const grupoOpts=(name,cur)=>`<option value=""${!cur?' selected':''}>${esc(grupoDe(name,''))} (auto)</option>`+GRUPOS.map(g=>`<option${g===cur?' selected':''}>${g}</option>`).join('');
 
-function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
-function sheet(h) { $('#sheetC').innerHTML = h; $('#sheet').hidden = false; }
-function closeSheet() { $('#sheet').hidden = true; $('#sheetC').innerHTML = ''; }
+const calmo = matchMedia('(prefers-reduced-motion: reduce)');
+function toast(msg) { document.querySelectorAll('.toast').forEach(o => o.remove()); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.classList.add('out'), 3000); setTimeout(() => t.remove(), 3260); }
+/* folha: entra deslizando de baixo, sai do mesmo jeito; arrastar para baixo fecha */
+let sheetT = 0;
+function sheet(h) { clearTimeout(sheetT); const s = $('#sheet'), p = s.querySelector('.panel'); s.classList.remove('closing'); p.style.transform = ''; $('#sheetC').innerHTML = h; if (s.hidden) { s.hidden = false; p.scrollTop = 0; } }
+function closeSheet() {
+  const s = $('#sheet'); if (s.hidden || s.classList.contains('closing')) return;
+  const fim = () => { s.hidden = true; s.classList.remove('closing'); s.querySelector('.panel').style.transform = ''; $('#sheetC').innerHTML = ''; };
+  if (calmo.matches) return fim();
+  s.classList.add('closing'); sheetT = setTimeout(fim, 220);
+}
+(function arrastaFolha() {
+  const s = $('#sheet'), p = s.querySelector('.panel'), sc = s.querySelector('.scrim'); let g = null;
+  p.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest('input,textarea,select,.sug,.pk-l')) { g = null; return; } g = { y: e.touches[0].clientY, t: Date.now(), dy: 0, on: false }; }, { passive: true });
+  p.addEventListener('touchmove', e => {
+    if (!g) return; const dy = e.touches[0].clientY - g.y;
+    if (!g.on) { if (dy > 6 && p.scrollTop <= 0) { g.on = true; g.y += dy; p.style.transition = 'none'; } else if (Math.abs(dy) > 6) { g = null; return; } else return; }
+    e.preventDefault(); g.dy = Math.max(0, e.touches[0].clientY - g.y); p.style.transform = `translateY(${g.dy}px)`; sc.style.opacity = String(Math.max(.3, 1 - g.dy / 480));
+  }, { passive: false });
+  const solta = () => { if (!g) return; const d = g; g = null; if (!d.on) return; const v = d.dy / Math.max(1, Date.now() - d.t); p.style.transition = ''; sc.style.opacity = ''; if (d.dy > 110 || v > .7) closeSheet(); else p.style.transform = ''; };
+  p.addEventListener('touchend', solta); p.addEventListener('touchcancel', solta);
+})();
+/* números que mudam a cada segundo: cada dígito com largura fixa (a Oswald não tem algarismos tabulares) */
+const tnum = s => esc(s).replace(/\d/g, d => `<i class="dg">${d}</i>`);
+function setTn(el, s) { if (el.classList.contains('tn')) el.innerHTML = tnum(s); else el.textContent = s; }
 const errMsg = e => { const m = (e && (e.message || e.error_description)) || String(e); if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/already registered|already been registered/i.test(m)) return 'Esse e-mail já tem uma conta.'; if (/fetch|network/i.test(m)) return 'Sem conexão com a internet.'; if (/password.*(6|short)/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.'; return m; };
 
 /* ================= Supabase ================= */
@@ -303,12 +325,12 @@ function vHome() {
   else { const np = nextPlan(); hero = np ? `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow">Treino de hoje</div><h2>${esc(np.name)}</h2><p>${esc(np.focus || '')}${np.focus ? ' · ' : ''}${np.ex.length} exercícios · ${totalSets(np)} séries</p><button class="btn pri" data-act="start" data-id="${esc(np.id)}">Iniciar treino</button></div>${rg}${cap}</section>`
     : `<section class="hero solo"><div><div class="eyebrow">Aguardando treino</div><h2>Ficha em montagem</h2><p>Seu treinador está montando seu treino. Assim que ele publicar, aparece aqui.</p><button class="btn ghost" data-act="reload">Atualizar</button></div></section>`; }
   return `<header class="hello"><img class="logo-h" src="logo.png" alt="Bruno Mantovani"><div class="hello-r"><div class="hello-t cen"><div class="date">${esc(date)}</div><h1>${g}, ${esc(U((ME.aluno.nome || '').split(' ')[0]))}</h1></div><button class="pf-btn" data-act="tab" data-v="perfil" aria-label="Perfil"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5 7-5s5.8 1.4 7 5"/></svg><span>Perfil</span></button></div></header>${ui.offline ? `<p class="net">Sem internet: mostrando seus treinos salvos no aparelho. O que você registrar é enviado quando a conexão voltar.</p>` : ''}${pending.length ? `<p class="net">${pending.length} treino(s) aguardando internet para enviar ao treinador</p>` : ''}${hero}
-  <div class="grid">
-   <div class="card stat"><div class="lb">Treinos na semana</div><div class="big">${wk.length}<small>de ${S.goal}</small></div><div class="sub">meta da ficha</div></div>
-   <div class="card stat"><div class="lb">Último treino</div><div class="big">${last ? esc(U(ago(last.start))) : '—'}</div><div class="sub">${last ? esc(last.name) + ' · ' + dur(last.end - last.start) : 'Nenhum ainda'}</div></div>
-   <div class="card stat"><div class="lb">Volume na semana</div><div class="big">${fmt(wv)}<small>kg</small></div><div class="sub">carga × repetições</div></div>
-   <div class="card stat"><div class="lb">Séries na semana</div><div class="big">${wsets}</div><div class="sub">todas as séries</div></div>
-  </div>
+  <section class="card stats" aria-label="Resumo da semana">
+   <div class="stat"><div class="lb">Treinos na semana</div><div class="big">${wk.length}<small>de ${S.goal}</small></div><div class="sub">meta da ficha</div></div>
+   <div class="stat"><div class="lb">Último treino</div><div class="big">${last ? esc(U(ago(last.start))) : '—'}</div><div class="sub">${last ? esc(last.name) + ' · ' + dur(last.end - last.start) : 'Nenhum ainda'}</div></div>
+   <div class="stat"><div class="lb">Volume na semana</div><div class="big">${fmt(wv)}<small>kg</small></div><div class="sub">carga × repetições</div></div>
+   <div class="stat"><div class="lb">Séries na semana</div><div class="big">${wsets}</div><div class="sub">todas as séries</div></div>
+  </section>
   ${S.anam && !S.anam.length ? `<div class="card cta-an"><div><h3>Anamnese pendente</h3><p class="muted sm">Seu treinador usa essas informações para ajustar o treino com segurança.</p></div><button class="btn pri small" data-act="tab" data-v="anamnese">Preencher</button></div>` : ''}
   ${CD.painelHome(S)}
   ${volCard(S.history, S.plans, S.goal)}
@@ -322,8 +344,10 @@ function vWorkout() {
   const a = S.active;
   if (!a) return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Treinar</h1></header>${S.plans.length ? `<p class="muted" style="margin:-8px 0 20px">Escolha o treino de hoje</p>${planList()}` : `<div class="card empty">Seu treinador ainda não publicou seus treinos.</div>`}`;
   const { d, t } = prog(a); CUR = null; a.ex.some((e, ei) => { if (e.pulado) return false; const si = e.sets.findIndex(x => !x.done); if (si >= 0) { CUR = ei + ':' + si; return true; } return false; }); const v = a.ex.reduce((x, e) => x + e.sets.filter(s => s.done).reduce((y, s) => y + num(s.kg) * num(s.reps), 0), 0);
-  return `<header class="wk-head"><div><div class="date">Em andamento</div><h1 class="h1s">${esc(a.name)}</h1></div><div class="clock" data-clock>${clock(Date.now() - a.start)}</div></header>
-  <div class="bar wk-bar"><i style="width:${t ? d / t * 100 : 0}%"></i></div><p class="muted sm" style="margin-top:8px">${d} de ${t} séries · volume ${fmt(v)} kg</p>
+  const pc = (t ? d / t * 100 : 0).toFixed(1), ck = clock(Date.now() - a.start);
+  return `<div class="wk-mini" aria-hidden="true"><div class="wk-mi"><b>${esc(a.name)}</b><span class="wk-mc">${d}/${t}</span><span class="clock tn" data-clock>${tnum(ck)}</span></div><div class="bar"><i data-k="wkm" style="width:${pc}%"></i></div></div>
+  <header class="wk-head"><div><div class="date">Em andamento</div><h1 class="h1s">${esc(a.name)}</h1></div><div class="clock tn" data-clock>${tnum(ck)}</div></header>
+  <div class="bar wk-bar"><i data-k="wk" style="width:${pc}%"></i></div><p class="muted sm" style="margin-top:8px">${d} de ${t} séries · volume ${fmt(v)} kg</p>
   ${a.ex.map(exCard).join('')}
   <div class="row2"><button class="btn danger" data-act="cancel">Descartar</button><button class="btn ok" data-act="finish">Finalizar treino</button></div>`;
 }
@@ -340,7 +364,7 @@ let CUR = null;
 function exCard(e, ei) {
   if (e.pulado) return `<section class="card ex pulado"><div class="ex-h" style="margin-bottom:0"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">Pulado neste treino</p></div><button class="btn ghost small" data-act="exVoltar" data-ei="${ei}">Desfazer</button></div></section>`;
   const prev = prevFor(e.name, S.history), all = e.sets.length && e.sets.every(s => s.done);
-  return `<section class="card ex${all ? ' complete' : ''}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps · descanso ${num(e.rest)}s</p></div></div>
+  return `<section class="card ex${all ? ' complete' : ''}" data-exi="${ei}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps · descanso ${num(e.rest)}s</p></div></div>
   ${gifBlock(e)}${notesBox(e)}
   <div class="sr hd"><span>Série</span><span>Anterior</span><span>kg</span><span>Reps</span><span></span></div>
   ${e.sets.map((s, si) => { const p = prev && prev[si]; return `<div class="sr${s.done ? ' done' : ''}${CUR === ei + ':' + si ? ' cur' : ''}">${s.m && s.m !== 'normal' ? `<button class="n hasm" data-act="mInfo" data-ei="${ei}" data-si="${si}" aria-label="Ver método da série ${si + 1}">${si + 1}</button>` : `<span class="n">${si + 1}</span>`}<span class="prev">${p ? fmt(num(p.kg)) + ' × ' + num(p.reps) : '—'}${s.meta ? `<small class="meta">meta ${esc(s.meta)} reps</small>` : ''}</span><input inputmode="decimal" value="${esc(s.kg)}" data-f="kg" data-ei="${ei}" data-si="${si}" aria-label="Carga da série ${si + 1}"><input inputmode="numeric" value="${esc(s.reps)}" placeholder="0" data-f="reps" data-ei="${ei}" data-si="${si}" aria-label="Repetições da série ${si + 1}"><button class="chk" data-act="chk" data-ei="${ei}" data-si="${si}" aria-label="Concluir série ${si + 1}">${CHECK}</button></div>${s.m && s.m !== 'normal' ? `<div class="mtag"><b>${esc(s.m === 'outro' && s.md ? 'Outro' : mName(s.m))}</b>${s.md ? `<span>${esc(s.md)}</span>` : ''}</div>` : ''}`; }).join('')}
@@ -407,7 +431,7 @@ function vAluno() {
   if (ui.atab === 'cardio') return head + CD.vTreinador(c);
   if (ui.atab === 'fotos') return head + X.vFotosTreinador(c, ui);
   if (ui.atab === 'anam') return head + X.vAnamTreinador(c, ui);
-  if (c.loading) return head + `<div class="card empty">Carregando…</div>`;
+  if (c.loading) return head + `<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-seg"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>`;
   if (ui.atab === 'hist') {
     const notas = Object.entries(c.notas || {}).filter(([, n]) => n && (n.ajuste || n.obs));
     return head + (c.ativo ? `<div class="card" style="margin-bottom:16px"><span class="dot on"></span>Treinando agora: <b>${esc(c.ativo.name || '')}</b></div>` : '') + volCard(c.hist, c.dados.planos, c.dados.meta) + '<div style="height:24px"></div>' + histView(c.hist, true) +
@@ -521,8 +545,14 @@ function render() {
   const map = { config: vConfig, login: vLogin, setup: vSetup, senha: vSenha, virar: vVirar, home: vHome, workout: vWorkout, hist: vHist, perfil: vPerfil, fotos: () => X.vFotosAluno(S, ui), anamnese: () => X.vAnamAluno(S, ui), duvidas: () => CH.vAluno(), biblio: vBiblio, cardio: () => CD.vAluno(S), chat: () => CH.vTreinador(), inbox: () => CH.vInbox(T.alunos), alunos: vAlunos, aluno: vAluno,
     semacesso: () => vMsg('Sem acesso', 'Esta conta ainda não está ligada a um treinador. Fale com o seu treinador.'),
     pausado: () => vMsg('Acesso pausado', 'Seu acesso está pausado no momento. Fale com o seu treinador.'),
-    loading: () => `<div class="auth"><img class="logo" src="logo.png" alt=""><p class="lead">Carregando…</p></div>` };
+    loading: () => `<div class="auth" aria-busy="true"><img class="logo" src="logo.png" alt=""><div class="ld-line" role="progressbar" aria-label="Carregando"></div></div>` };
+  /* entrada só quando muda de tela: salvar uma série não faz a página "piscar" de novo */
+  const key = v + '|' + (v === 'aluno' ? ui.aid : ''), entra = key !== lastKey; lastKey = key;
+  M.classList.remove('enter');
   M.innerHTML = (map[v] || map.loading)();
+  if (entra) { void M.offsetWidth; M.classList.add('enter'); }
+  document.body.classList.toggle('wk-on', v === 'workout' && !!S.active);
+  depoisDoRender(entra);
   document.body.classList.toggle('wide', ME.role === 'treinador' && ['alunos', 'aluno', 'inbox', 'chat', 'biblio'].includes(v));
   document.body.classList.toggle('in-chat', ['chat', 'duvidas', 'cardio'].includes(v));
   const sv = ['inbox', 'chat'].includes(v) ? 'inbox' : v === 'biblio' ? 'biblio' : 'alunos'; document.querySelectorAll('#side [data-sv]').forEach(b => b.classList.toggle('on', b.dataset.sv === sv));
@@ -539,6 +569,39 @@ function fitText(){document.querySelectorAll('.fit').forEach(el=>{const W=el.par
 window.addEventListener('resize',()=>fitText());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitText());
 
 function keepRender() { const y = scrollY; render(); scrollTo(0, y); }
+
+/* ================= movimento ================= */
+let lastKey = '';
+const barW = new Map();
+let miniIO = null;
+function depoisDoRender(entra) {
+  const anima = !calmo.matches;
+  /* barras: na entrada enchem do zero; nas atualizações saem do valor anterior */
+  document.querySelectorAll('.bar>i, .cd-segs').forEach(el => {
+    if (el.classList.contains('cd-segs')) { if (entra && anima) el.classList.add('fill'); return; }
+    const alvo = el.style.width, k = el.dataset.k, antes = k ? barW.get(k) : null;
+    if (k) barW.set(k, alvo);
+    if (!anima || el.id === 'restBar') return;
+    const de = entra ? '0%' : antes; if (de == null || de === alvo) return;
+    el.style.transition = 'none'; el.style.width = de; void el.offsetWidth; el.style.transition = ''; el.style.width = alvo;
+  });
+  /* anel da meta desenha até o valor */
+  if (entra && anima) document.querySelectorAll('.ring svg circle:nth-of-type(2)').forEach(c => {
+    const alvo = c.getAttribute('stroke-dashoffset'), cheio = c.getAttribute('stroke-dasharray');
+    c.style.strokeDashoffset = cheio; void c.getBoundingClientRect(); requestAnimationFrame(() => { c.style.transition = 'stroke-dashoffset .9s cubic-bezier(.22,1,.36,1) .12s'; c.style.strokeDashoffset = alvo; });
+  });
+  /* GIFs: brilho de carregamento até a imagem chegar */
+  document.querySelectorAll('.gif img, .pv-i img, .lib-m, .mini-gif img').forEach(img => {
+    if (img.tagName !== 'IMG' || img.complete) return;
+    const box = img.closest('.gif') || img; box.classList.add('ld');
+    const ok = () => box.classList.remove('ld'); img.addEventListener('load', ok, { once: true }); img.addEventListener('error', ok, { once: true });
+  });
+  /* barra compacta do treino aparece quando o cabeçalho sai da tela */
+  if (miniIO) { miniIO.disconnect(); miniIO = null; }
+  const wh = $('.wk-head');
+  if (!wh) { document.body.classList.remove('wk-mini-on'); return; }
+  if ('IntersectionObserver' in window) { miniIO = new IntersectionObserver(([en]) => document.body.classList.toggle('wk-mini-on', !en.isIntersecting && en.boundingClientRect.top < 0), { threshold: 0 }); miniIO.observe(wh); }
+}
 function drawChart() { drawSvg($('#chart'), ui.pts); drawBars($('#chart2'), ui.pts2 || []); }
 const dd = t => { const d = new Date(t); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };
 const TX = 'fill="#85858b" font-size="11" font-family="Barlow,sans-serif" style="font-variant-numeric:tabular-nums"';
@@ -579,7 +642,7 @@ function bip() { try { if (!ac) return; tom(1046, 0, .09, .35); } catch (e) { } 
 function beep() { try { if (!ac) return; ac.resume && ac.resume(); tom(880, 0, .18, .7); tom(1175, .2, .18, .7); tom(1568, .4, .45, .8); } catch (e) { } try { if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 400]); } catch (e) { } }
 let restFim = 0, restBip = 0;
 function tick() {
-  if (S.active) document.querySelectorAll('[data-clock]').forEach(el => el.textContent = clock(Date.now() - S.active.start));
+  if (S.active) { const c = clock(Date.now() - S.active.start); document.querySelectorAll('[data-clock]').forEach(el => setTn(el, c)); }
   const el = $('#rest');
   if (restFim) { if (Date.now() < restFim && ui.view === 'workout') return; restFim = 0; el.classList.remove('fim'); }
   if (!rest || ui.view !== 'workout') { el.hidden = true; if (!rest) return; }
@@ -591,7 +654,7 @@ function tick() {
     return;
   }
   const sec = Math.ceil(left / 1000); if (sec <= 3 && sec !== restBip) { restBip = sec; bip(); }
-  if (ui.view === 'workout') { el.hidden = false; $('#restT').textContent = clock(left + 999); $('#restBar').style.width = Math.min(100, left / (rest.total * 1000) * 100) + '%'; }
+  if (ui.view === 'workout') { el.hidden = false; setTn($('#restT'), clock(left + 999)); $('#restBar').style.width = Math.min(100, left / (rest.total * 1000) * 100) + '%'; }
 }
 setInterval(tick, 250);
 
@@ -659,6 +722,11 @@ const A = {
     s.done = !s.done;
     if (s.done) { const nxt = e.sets.slice(+d.si + 1).some(x => !x.done) || S.active.ex.slice(+d.ei + 1).length; if (nxt && s.m !== 'biset' && s.m !== 'drop') { rest = { end: Date.now() + e.rest * 1000, total: e.rest }; restFim = 0; restBip = 0; $('#rest').classList.remove('fim'); } }
     saveEstado(); keepRender();
+    if (s.done) { /* confirmação: o check "estala", o celular vibra de leve e, se fechou o exercício, o número acende */
+      const b = document.querySelector(`.chk[data-ei="${d.ei}"][data-si="${d.si}"]`); if (b) b.classList.add('pop');
+      if (e.sets.every(x => x.done)) { const c = document.querySelector(`.ex[data-exi="${d.ei}"]`); if (c) c.classList.add('just'); }
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (x) { }
+    }
   },
   addSet: d => { const e = S.active.ex[d.ei], l = e.sets[e.sets.length - 1] || { kg: '0', reps: '10' }; e.sets.push({ kg: l.kg, reps: l.reps, done: false, m: 'normal', md: '' }); saveEstado(); keepRender(); },
   delSet: d => { S.active.ex[d.ei].sets.pop(); saveEstado(); keepRender(); },

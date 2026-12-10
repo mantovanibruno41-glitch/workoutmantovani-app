@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -27,10 +27,10 @@
   </nav>
   <div class="sfoot"><span class="who" id="sideWho"></span><nav><button data-act="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>Sair</button></nav></div>
 </aside>
-<main class="wrap" id="main"><div class="auth"><img class="logo" src="logo.png" alt="Bruno Mantovani"><p class="lead">Carregando…</p></div></main>
+<main class="wrap" id="main"><div class="auth" aria-busy="true"><img class="logo" src="logo.png" alt="Bruno Mantovani"><div class="ld-line" role="progressbar" aria-label="Carregando"></div></div></main>
 
 <div id="rest" hidden>
-  <div class="r1"><div><div class="eyebrow">Descanso</div><div id="restT">1:30</div></div>
+  <div class="r1"><div><div class="eyebrow">Descanso</div><div id="restT" class="tn">1:30</div></div>
   <button class="btn small" data-act="restAdd" data-v="-15">−15s</button><button class="btn small" data-act="restAdd" data-v="15">+15s</button><button class="btn small" data-act="restSkip">Pular</button></div>
   <div class="bar"><i id="restBar" style="width:100%"></i></div>
 </div>
