@@ -762,10 +762,10 @@ async function gerarStory(F) {
     g.fillStyle = '#121213'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#ffde00'; g.fillRect(0, 0, 14, H);
     const logo = await carregaImg('logo.png').catch(() => null);
-    if (logo) g.drawImage(logo, 96, 250, 520, 520 * logo.height / logo.width);
+    if (logo) { const lw = 760, lh = lw * logo.height / logo.width; g.drawImage(logo, (W - lw) / 2, 200, lw, lh); }
     const txt = (t, x, y, font, cor, al = 'left') => { g.font = font; g.fillStyle = cor; g.textAlign = al; g.fillText(t, x, y); };
     const cabe = (t, font, max) => { let s = parseInt(font.match(/(\d+)px/)[1]); const f = n => font.replace(/\d+px/, n + 'px'); g.font = f(s); while (g.measureText(t).width > max && s > 40) { s -= 4; g.font = f(s); } return f(s); };
-    let y = 600;
+    let y = 660;
     txt('TREINO CONCLUÍDO', 96, y, `600 38px ${BA}`, '#ffde00');
     const nome = U(h.name); y += 170; txt(nome, 96, y, cabe(nome, `500 170px ${OS}`, 888), '#ededed');
     y += 70; txt(new Date(h.start).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }), 96, y, `400 40px ${BA}`, '#939399');
@@ -782,17 +782,20 @@ async function gerarStory(F) {
     }
     /* exercícios do dia: preenche o espaço até o rodapé com a melhor série de cada um */
     const lista = h.ex.filter(e => e.sets.length); y += 96;
-    if (y + 70 <= 1520 && lista.length) {
+    if (y + 70 <= 1500 && lista.length) {
       txt('EXERCÍCIOS', 96, y, `600 32px ${BA}`, '#939399');
       for (const e of lista) {
-        if (y + 66 > 1520) { txt(`+ ${lista.length - lista.indexOf(e)} exercício${lista.length - lista.indexOf(e) > 1 ? 's' : ''}`, 96, y + 70, `400 34px ${BA}`, '#939399'); break; }
+        if (y + 66 > 1500) { txt(`+ ${lista.length - lista.indexOf(e)} exercício${lista.length - lista.indexOf(e) > 1 ? 's' : ''}`, 96, y + 70, `400 34px ${BA}`, '#939399'); break; }
         y += 64; const mx = e.sets.reduce((m, x) => num(x.kg) > num(m.kg) ? x : m, e.sets[0]);
         const dir = `${e.sets.length}× · ${fmt(num(mx.kg))} kg × ${num(mx.reps)}`; g.font = `400 36px ${BA}`; const wd = g.measureText(dir).width;
         txt(dir, 984, y, `400 36px ${BA}`, '#adadb2', 'right'); txt(U(e.name), 96, y, cabe(U(e.name), `500 44px ${OS}`, 888 - wd - 40), '#ededed');
       }
     }
-    txt('@workoutmantovani', 96, 1680, `600 46px ${BA}`, '#ffde00');
-    txt('Assessoria Bruno Mantovani', 96, 1736, `400 36px ${BA}`, '#939399');
+    /* rodapé: @ na fonte dos títulos do app, em bloco amarelo como a fita do logo */
+    g.font = `500 76px ${OS}`; g.textAlign = 'center'; const at = '@workoutmantovani', aw = g.measureText(at).width;
+    g.fillStyle = '#ffde00'; g.fillRect((W - aw) / 2 - 32, 1596, aw + 64, 104);
+    g.fillStyle = '#141415'; g.textBaseline = 'middle'; g.fillText(at, W / 2, 1650); g.textBaseline = 'alphabetic';
+    txt('Assessoria Bruno Mantovani', W / 2, 1764, `400 38px ${BA}`, '#adadb2', 'center');
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
     return blob ? new File([blob], 'treino-mantovani.png', { type: 'image/png' }) : null;
   } catch (e) { return null; }
