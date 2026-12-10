@@ -112,7 +112,7 @@ h3{font:500 18px/1.2 var(--head);text-transform:uppercase;letter-spacing:.02em;m
 .logo-h{width:100%;max-width:520px;height:auto;display:block;margin:0 0 16px}
 .hello-t{max-width:520px;text-align:left}
 .hello-t.cen .date{display:block;font:500 14px/20px var(--body);color:var(--sec);margin:0 0 4px;white-space:nowrap}
-.hello-t.cen h1{font:500 30px/1.1 var(--head);text-transform:none;color:var(--ink);letter-spacing:.01em;margin:0}
+.hello-t.cen h1{font:500 20px/1.2 var(--head);text-transform:uppercase;color:#d4d4d8;letter-spacing:.28em;margin:0}
 .hello-r{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;max-width:520px}
 .hello-r .hello-t{min-width:0}
 /* perfil: pílula com toque de amarelo */
