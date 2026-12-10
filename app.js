@@ -791,11 +791,9 @@ async function gerarStory(F) {
         txt(dir, 984, y, `400 36px ${BA}`, '#adadb2', 'right'); txt(U(e.name), 96, y, cabe(U(e.name), `500 44px ${OS}`, 888 - wd - 40), '#ededed');
       }
     }
-    /* rodapé: @ na fonte dos títulos do app, em bloco amarelo como a fita do logo */
-    g.font = `500 76px ${OS}`; g.textAlign = 'center'; const at = '@workoutmantovani', aw = g.measureText(at).width;
-    g.fillStyle = '#ffde00'; g.fillRect((W - aw) / 2 - 32, 1596, aw + 64, 104);
-    g.fillStyle = '#141415'; g.textBaseline = 'middle'; g.fillText(at, W / 2, 1650); g.textBaseline = 'alphabetic';
-    txt('Assessoria Bruno Mantovani', W / 2, 1764, `400 38px ${BA}`, '#adadb2', 'center');
+    /* rodapé: @ em amarelo, na fonte e no tamanho dos nomes dos exercícios */
+    txt('@workoutmantovani', W / 2, 1660, `500 44px ${OS}`, '#ffde00', 'center');
+    txt('Assessoria Bruno Mantovani', W / 2, 1714, `400 34px ${BA}`, '#adadb2', 'center');
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
     return blob ? new File([blob], 'treino-mantovani.png', { type: 'image/png' }) : null;
   } catch (e) { return null; }
