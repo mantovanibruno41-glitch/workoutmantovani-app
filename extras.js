@@ -83,10 +83,10 @@ export function makeExtras(ctx) {
   function vFotosAluno(S, ui) {
     if (ui.nova) return vNova(ui.nova);
     const list = S.fotos || [];
-    return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Fotos</h1></header>
+    return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Evolução</h1></header>${ctx.evoSeg ? ctx.evoSeg('fotos') : ''}
       <button class="btn pri wide" data-act="fotoNova">Nova avaliação de fotos</button>
       <p class="note" style="margin-bottom:24px">Suas fotos são privadas: só você e seu treinador conseguem ver.</p>
-      ${S.fotosLoading ? '<div class="card empty">Carregando…</div>' : list.length ? comparador(list, ui.cmp) + listaAval(list, true) : `<div class="card empty" style="margin-top:16px">Registre as fotos de hoje para acompanhar sua evolução. Repita a cada 4 a 8 semanas, sempre no mesmo lugar e com a mesma luz.</div>`}`;
+      ${S.fotosLoading ? '<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>' : list.length ? comparador(list, ui.cmp) + listaAval(list, true) : `<div class="card empty" style="margin-top:16px">Registre as fotos de hoje para acompanhar sua evolução. Repita a cada 4 a 8 semanas, sempre no mesmo lugar e com a mesma luz.</div>`}`;
   }
   function vNova(n) {
     return `<div class="savebar"><button class="link" style="padding:0" data-act="fotoCancel">‹ Fotos</button><span class="st">Nova avaliação</span></div>
@@ -100,8 +100,8 @@ export function makeExtras(ctx) {
       <button class="btn pri wide" data-act="fotoSalvar"${n.busy ? ' disabled' : ''}>${n.busy ? 'Enviando fotos…' : 'Salvar avaliação'}</button>`;
   }
   function vFotosTreinador(c, ui) {
-    if (c.fotos == null) return '<div class="card empty">Carregando…</div>';
-    if (!c.fotos.length) return '<div class="card empty">O aluno ainda não enviou fotos. Ele faz isso pela aba Fotos do app.</div>';
+    if (c.fotos == null) return '<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>';
+    if (!c.fotos.length) return '<div class="card empty">O aluno ainda não enviou fotos. Ele faz isso em Evolução > Fotos, no app.</div>';
     return comparador(c.fotos, ui.cmp) + listaAval(c.fotos, false);
   }
 
@@ -117,7 +117,7 @@ export function makeExtras(ctx) {
   function alertas(d) {
     const out = [];
     const sim = PARQ.filter(([k]) => d[k] === 'Sim');
-    if (sim.length) out.push(`<b>PAR-Q: ${sim.length} resposta(s) “Sim”.</b> Recomende avaliação e liberação médica antes de intensificar o treino.<ul>${sim.map(([, l]) => `<li>${esc(l)}</li>`).join('')}</ul>`);
+    if (sim.length) out.push(`<b>PAR-Q: ${sim.length === 1 ? '1 resposta “Sim”' : sim.length + ' respostas “Sim”'}.</b> Recomende avaliação e liberação médica antes de intensificar o treino.<ul>${sim.map(([, l]) => `<li>${esc(l)}</li>`).join('')}</ul>`);
     if (d.dores && d.dores.trim()) out.push(`<b>Dor relatada:</b> ${esc(d.dores)}`);
     if (d.lesoes && d.lesoes.trim()) out.push(`<b>Lesões:</b> ${esc(d.lesoes)}`);
     if (d.gestante && /Sim/.test(d.gestante)) out.push(`<b>${esc(d.gestante)}.</b> Ajuste o treino e peça liberação médica.`);
@@ -127,7 +127,7 @@ export function makeExtras(ctx) {
     const d = row.dados || {}; const id = idade(d.nasc), alt = num(d.altura), pe = num(d.peso); const imc = alt && pe ? pe / ((alt / 100) ** 2) : 0;
     const al = alertas(d);
     return `${al.length ? `<div class="card alerta">${al.map(x => `<div>${x}</div>`).join('')}</div>` : `<div class="card ok-card">PAR-Q sem respostas “Sim”.</div>`}
-      <div class="kpis">${[['Idade', id != null ? id + ' anos' : '—'], ['IMC', imc ? fmt(Math.round(imc * 10) / 10) : '—'], ['Objetivo', d.objetivo || '—']].map(([l, v]) => `<div class="card stat"><div class="lb">${l}</div><div class="big" style="font-size:18px">${esc(v)}</div></div>`).join('')}</div>
+      <div class="card stats s3 kp">${[['Idade', id != null ? id + ' anos' : '—'], ['IMC', imc ? fmt(Math.round(imc * 10) / 10) : '—'], ['Objetivo', d.objetivo || '—']].map(([l, v]) => `<div class="stat"><div class="lb">${l}</div><div class="big" style="font-size:18px">${esc(v)}</div></div>`).join('')}</div>
       ${ANAM.map(s => { const rows = s.f.map(f => [f, valTxt(f, d[f[0]])]).filter(([, v]) => v); if (!rows.length) return ''; return `<div class="sec" style="margin-top:16px"><h2 style="font-size:20px">${esc(s.sec)}</h2></div><div class="card sess-b an-ro" style="padding-top:4px">${rows.map(([f, v]) => `<div class="exr"><span>${esc(f[1])}</span><span>${esc(v)}</span></div>`).join('')}</div>`; }).join('')}`;
   }
   function form(draft, busy) {
@@ -150,15 +150,15 @@ export function makeExtras(ctx) {
   }
   function vAnamAluno(S, ui) {
     const list = S.anam || [];
-    const head = `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Anamnese</h1></header>`;
-    if (S.anamLoading) return head + '<div class="card empty">Carregando…</div>';
+    const head = `<button class="voltar" data-act="tab" data-v="perfil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>Perfil</button><header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Anamnese</h1></header>`;
+    if (S.anamLoading) return head + '<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>';
     if (ui.anamEdit || !list.length) return head + `<p class="muted" style="margin:-8px 0 0">Essas informações ajudam seu treinador a montar um treino seguro e certo para você. Leva uns 5 minutos.</p>` + form(ui.anamDraft, ui.anamBusy);
     const cur = list.find(r => r.id === ui.anamVer) || list[0];
     return head + `<p class="muted sm" style="margin:-10px 0 12px">Atualizada em ${new Date(list[0].criado_em).toLocaleDateString('pt-BR')}</p>${versoes(list, cur.id)}<button class="btn ghost wide" data-act="anEditar">Atualizar anamnese</button><div style="height:16px"></div>` + resumo(cur);
   }
   function vAnamTreinador(c, ui) {
-    if (c.anam == null) return '<div class="card empty">Carregando…</div>';
-    if (!c.anam.length) return '<div class="card empty">O aluno ainda não preencheu a anamnese. Ela fica na aba Anamnese do app dele.</div>';
+    if (c.anam == null) return '<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>';
+    if (!c.anam.length) return '<div class="card empty">O aluno ainda não preencheu a anamnese. Ela fica no Perfil do app dele.</div>';
     const cur = c.anam.find(r => r.id === ui.anamVer) || c.anam[0];
     return `<p class="muted sm" style="margin:0 0 8px">Preenchida em ${new Date(c.anam[0].criado_em).toLocaleDateString('pt-BR')} · ${c.anam.length} versão(ões)</p>${versoes(c.anam, cur.id)}` + resumo(cur);
   }
@@ -213,7 +213,7 @@ export function makeExtras(ctx) {
       const S = ctx.S(), al = ctx.aluno(), dr = ctx.ui.anamDraft; const err = m => { const e = document.getElementById('anErr'); if (e) e.textContent = m; };
       if (!document.getElementById('anOk').checked) return err('Marque a declaração para salvar.');
       if (!dr.objetivo) return err('Escolha o objetivo principal.');
-      const faltam = PARQ.filter(([k]) => !dr[k]).length; if (faltam) return err(`Responda as ${faltam} pergunta(s) do PAR-Q que faltam.`);
+      const faltam = PARQ.filter(([k]) => !dr[k]).length; if (faltam) return err(faltam === 1 ? 'Falta responder 1 pergunta do PAR-Q.' : `Faltam ${faltam} perguntas do PAR-Q para responder.`);
       ctx.ui.anamBusy = true; keepRender();
       try {
         const dados = { ...dr }; delete dados._ok;

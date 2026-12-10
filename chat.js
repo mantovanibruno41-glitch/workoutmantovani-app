@@ -162,7 +162,7 @@ export function makeChat(ctx) {
     return `<div class="cmp-bar"><div class="cmp-in">
       ${a ? `<div class="anx">${a.tipo === 'video' ? '<span class="anx-v">Vídeo</span>' : `<img src="${esc(a.prev)}" alt="">`}<span class="anx-n">${esc(a.nome)}</span><button class="icon" data-act="chatTiraAnexo" aria-label="Remover anexo">✕</button></div>` : ''}
       <div class="cmp-row"><label class="clip" aria-label="Anexar foto ou vídeo"><input type="file" id="chatFile" accept="image/*,video/*"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L10.2 17.7a1.7 1.7 0 0 1-2.4-2.4L15.5 7.6"/></svg></label>
-      <textarea id="chatTxt" rows="1" placeholder="Escreva sua mensagem…" maxlength="4000">${esc(ui.chatDraft || '')}</textarea>
+      <textarea id="chatTxt" rows="1" placeholder="Mensagem" maxlength="4000">${esc(ui.chatDraft || '')}</textarea>
       <button class="send" data-act="chatEnviar" aria-label="Enviar"${C.sending ? ' disabled' : ''}><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.6 2-12.6 2z"/></svg></button></div></div></div>`;
   }
   function vAluno() {

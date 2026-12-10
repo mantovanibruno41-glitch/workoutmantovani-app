@@ -91,6 +91,7 @@ function closeSheet() {
   p.addEventListener('touchend', solta); p.addEventListener('touchcancel', solta);
 })();
 /* números que mudam a cada segundo: cada dígito com largura fixa (a Oswald não tem algarismos tabulares) */
+const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const tnum = s => esc(s).replace(/\d/g, d => `<i class="dg">${d}</i>`);
 function setTn(el, s) { if (el.classList.contains('tn')) el.innerHTML = tnum(s); else el.textContent = s; }
 const errMsg = e => { const m = (e && (e.message || e.error_description)) || String(e); if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/already registered|already been registered/i.test(m)) return 'Esse e-mail já tem uma conta.'; if (/fetch|network/i.test(m)) return 'Sem conexão com a internet.'; if (/password.*(6|short)/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.'; return m; };
@@ -114,7 +115,7 @@ const T = { alunos: [], res: {}, cur: null };                              // tr
 const ui = { view: 'loading', hm: 'list', exSel: null, pts: [], open: {}, atab: 'treinos', aid: null, pid: null, saving: '', cmp: {}, nova: null, anamDraft: {}, anamEdit: false, anamVer: null };
 const CD = makeCardio({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, ui, uuid, S: () => S, T: () => T, aluno: () => ME.aluno, savePlanos: () => savePlanos(), render: () => render(), keepRender: () => keepRender() });
 const CH = makeChat({ esc, sb, ok, toast, sheet, closeSheet, uuid, ui, uid: () => ME.user && ME.user.id, role: () => ME.role, aluno: () => ME.aluno, nomeAluno: id => ((T.alunos.find(a => a.id === id) || {}).nome) || (ME.aluno && ME.aluno.id === id ? ME.aluno.nome : ''), render: () => render(), rerenderChat: () => { if (['chat', 'duvidas'].includes(ui.view)) render(); else keepRender(); }, openAluno: id => openAluno(id) });
-const X = makeExtras({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), uuid, ui, S: () => S, aluno: () => ME.aluno });
+const X = makeExtras({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), uuid, ui, S: () => S, aluno: () => ME.aluno, evoSeg: a => evoSeg(a) });
 let rest = null, ac = null, pending = [];
 
 const LK = () => 'mt:' + (ME.user ? ME.user.id : 'x');
@@ -328,10 +329,12 @@ function constancia() {
   const feitos = S.history.filter(x => day0(x.start) >= conta && day0(x.start) <= fimM).length;
   const pct = Math.min(100, Math.round(feitos / meta * 100));
   /* grade do mês, semana começando na segunda */
-  const off = (new Date(ini).getDay() + 6) % 7, cel = [];
+  const off = (new Date(ini).getDay() + 6) % 7; let cel = [];
   for (let k = 0; k < off; k++) cel.push('<i class="vz"></i>');
   const d = new Date(ini);
   while (d.getTime() <= fimM) { const t = d.getTime(), on = dias.has(t), antes = t < prim; cel.push(`<i class="${on ? 'on' : ''}${antes ? ' fora' : ''}${t === hoje ? ' hj' : ''}${t > hoje ? ' fut' : ''}">${d.getDate()}</i>`); d.setDate(d.getDate() + 1); }
+  /* fechado: só a semana de hoje; um toque abre o mês inteiro */
+  if (!ui.cstMes) { const ih = off + new Date(hoje).getDate() - 1, r0 = ih - (ih % 7); cel = cel.slice(r0, r0 + 7); }
   /* semanas seguidas na meta, só desde o primeiro treino (a primeira semana conta proporcional) */
   let seq = 0; const ws = weekStart();
   for (let k = 0; k < 104; k++) { const a = new Date(ws); a.setDate(a.getDate() - 7 * k); const b = new Date(a); b.setDate(b.getDate() + 7); if (b.getTime() <= prim) break; const dd = Math.round((b.getTime() - Math.max(a.getTime(), prim)) / 864e5); const alvo = Math.max(1, Math.round(metaS * dd / 7)); const c = S.history.filter(x => x.start >= a.getTime() && x.start < b.getTime()).length; if (c >= alvo) seq++; else if (k > 0) break; }
@@ -342,7 +345,7 @@ function constancia() {
     <div class="bar cst-bar"><i style="width:${pct}%"></i></div>
     <div class="cst-dw" aria-hidden="true">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div>
     <div class="cst-g" role="img" aria-label="${feitos} treinos de ${meta} em ${esc(nomeMes)}">${cel.join('')}</div>
-    <div class="cst-m"><span>${seq ? `<b>${seq}</b> semana${seq > 1 ? 's' : ''} seguida${seq > 1 ? 's' : ''} na meta` : 'Cumpra a meta da semana para começar uma sequência'}</span><span class="cst-lg"><i class="on"></i>treino</span></div>
+    <div class="cst-m"><span>${seq ? `<b>${seq}</b> semana${seq > 1 ? 's' : ''} seguida${seq > 1 ? 's' : ''} na meta` : 'Cumpra a meta da semana para começar uma sequência'}</span><button class="link mute cst-tg" data-act="cstMes" aria-expanded="${!!ui.cstMes}">${ui.cstMes ? 'Recolher' : 'Ver o mês'}</button></div>
   </section>`;
 }
 function vHome() {
@@ -350,18 +353,17 @@ function vHome() {
   const h = new Date().getHours(), g = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   const ws = weekStart(), wk = S.history.filter(x => x.start >= ws), wv = wk.reduce((a, x) => a + vol(x), 0), wsets = wk.reduce((a, x) => a + nSets(x), 0), last = S.history[0];
   const md = metaData(S.history, S.plans, S.goal);
-  const rg = md.tA ? ring(md.pct, md.pct + '%', 'da meta') : '';
+  const rg = md.tA ? ring(md.pct, md.pct + '%', 'das séries') : '';
   const cap = md.tA ? `<div class="ring-cap"><span>Séries da semana <b>${md.tD} de ${md.tA}</b></span><span>${md.okN} de ${md.nA} grupos</span></div>` : '';
   let hero;
   if (S.active) { const { d, t } = prog(S.active); hero = `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow">Treino em andamento</div><h2>${esc(S.active.name)}</h2><p>${d} de ${t} séries · <span data-clock>${clock(Date.now() - S.active.start)}</span></p><button class="btn pri" data-act="tab" data-v="workout">Continuar treino</button></div>${rg}${cap}</section>`; }
   else { const np = nextPlan(); hero = np ? `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow">Treino de hoje</div><h2>${esc(np.name)}</h2><p>${esc(np.focus || '')}${np.focus ? ' · ' : ''}${np.ex.length} exercícios · ${totalSets(np)} séries</p><button class="btn pri" data-act="start" data-id="${esc(np.id)}">Iniciar treino</button></div>${rg}${cap}</section>`
     : `<section class="hero solo"><div><div class="eyebrow">Aguardando treino</div><h2>Ficha em montagem</h2><p>Seu treinador está montando seu treino. Assim que ele publicar, aparece aqui.</p><button class="btn ghost" data-act="reload">Atualizar</button></div></section>`; }
-  return `<header class="hello"><img class="logo-h" src="logo.png" alt="Bruno Mantovani"><div class="hello-r"><div class="hello-t cen"><div class="date">${esc(date)}</div><h1>${g}, ${esc(U((ME.aluno.nome || '').split(' ')[0]))}</h1></div><button class="pf-btn" data-act="tab" data-v="perfil" aria-label="Perfil"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5 7-5s5.8 1.4 7 5"/></svg><span>Perfil</span></button></div></header>${ui.offline ? `<p class="net">Sem internet: mostrando seus treinos salvos no aparelho. O que você registrar é enviado quando a conexão voltar.</p>` : ''}${pending.length ? `<p class="net">${pending.length} treino(s) aguardando internet para enviar ao treinador</p>` : ''}${hero}
-  <section class="card stats" aria-label="Resumo da semana">
-   <div class="stat"><div class="lb">Treinos na semana</div><div class="big">${wk.length}<small>de ${S.goal}</small></div><div class="sub">meta da ficha</div></div>
+  return `<header class="hello"><img class="logo-h" src="logo.png" alt="Bruno Mantovani"><div class="hello-r"><div class="hello-t cen"><div class="date">${esc(date.charAt(0).toUpperCase() + date.slice(1))}</div><h1>${g}, ${esc(((ME.aluno.nome || '').split(' ')[0] || '').replace(/^./, c => c.toUpperCase()))}</h1></div><button class="pf-btn" data-act="tab" data-v="perfil" aria-label="Perfil"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5 7-5s5.8 1.4 7 5"/></svg><span>Perfil</span></button></div></header>${ui.offline ? `<p class="net">Sem internet: mostrando seus treinos salvos no aparelho. O que você registrar é enviado quando a conexão voltar.</p>` : ''}${pending.length ? `<p class="net">${pending.length} treino(s) aguardando internet para enviar ao treinador</p>` : ''}${hero}
+  <section class="card stats s3" aria-label="Resumo da semana">
    <div class="stat"><div class="lb">Último treino</div><div class="big">${last ? esc(U(ago(last.start))) : '—'}</div><div class="sub">${last ? esc(last.name) + ' · ' + dur(last.end - last.start) : 'Nenhum ainda'}</div></div>
-   <div class="stat"><div class="lb">Volume na semana</div><div class="big">${fmt(wv)}<small>kg</small></div><div class="sub">carga × repetições</div></div>
-   <div class="stat"><div class="lb">Séries na semana</div><div class="big">${wsets}</div><div class="sub">todas as séries</div></div>
+   <div class="stat"><div class="lb">Volume</div><div class="big">${fmt(wv)}<small>kg</small></div><div class="sub">nesta semana</div></div>
+   <div class="stat"><div class="lb">Séries</div><div class="big">${wsets}</div><div class="sub">nesta semana</div></div>
   </section>
   ${constancia()}
   ${S.anam && !S.anam.length ? `<div class="card cta-an"><div><h3>Anamnese pendente</h3><p class="muted sm">Seu treinador usa essas informações para ajustar o treino com segurança.</p></div><button class="btn pri small" data-act="tab" data-v="anamnese">Preencher</button></div>` : ''}
@@ -416,8 +418,11 @@ function exCard(e, ei) {
 }
 function vPerfil() {
   const a = ME.aluno;
-  return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Perfil</h1></header>
+  const an = S.anam && S.anam[0], anTx = an ? 'Atualizada em ' + new Date(an.criado_em).toLocaleDateString('pt-BR') : 'Ainda não preenchida';
+  return `<button class="voltar" data-act="tab" data-v="home"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>Início</button>
+  <header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Perfil</h1></header>
   <div class="card"><h3>${esc(a.nome)}</h3><p class="muted sm">${esc(a.email)}</p>${a.objetivo ? `<p style="margin:12px 0 0"><span class="muted">Objetivo:</span> ${esc(a.objetivo)}</p>` : ''}</div>
+  <button class="card pf-row" data-act="tab" data-v="anamnese"><span><h3>Anamnese</h3><span class="muted sm">${esc(anTx)}</span></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
   <div class="card" style="margin-top:16px"><h3>Seu treinador</h3><p class="muted sm">${esc(NOME_TREINADOR)} · Mantovani Team</p></div>
   <div class="list" style="margin-top:16px"><button class="btn ghost wide" data-act="chPass">Trocar senha</button><button class="btn ghost wide" data-act="reload">Atualizar treinos</button><button class="btn danger wide" data-act="logout">Sair</button></div>`;
 }
@@ -428,12 +433,13 @@ function edHSheet(keep) {
   sheet(`<h2>Editar treino</h2><p class="muted sm">Corrija nome, grupos, carga e repetições. Séries com 0 repetições são removidas ao salvar.</p><label class="f" style="margin-top:16px">Nome do treino<input value="${esc(E.nome || '')}" data-ehn="1" maxlength="60"></label>${E.ex.map((e, ei) => `<div class="eh-x"><div class="eh-n"><span><i class="exn">${ei + 1}</i>${esc(U(e.name))}</span><span class="eh-xa"><button class="link mute" data-act="pkOpen" data-mode="edh" data-i="${ei}">Substituir</button><button class="link mute" data-act="edHRmEx" data-ei="${ei}">Excluir</button></span></div><div class="g2f"><label class="f">Grupo muscular<select data-ehg="g" data-ei="${ei}">${GRUPOS.map(g => `<option${g === e.g ? ' selected' : ''}>${g}</option>`).join('')}</select></label><label class="f">2º grupo (opcional)<select data-ehg="g2" data-ei="${ei}">${g2Opts(e.g2)}</select></label></div><div class="eh-h"><span>Série</span><span>kg</span><span>Reps</span><span></span></div>${e.sets.map((s, si) => `<div class="eh-r"><b>${si + 1}</b><input inputmode="decimal" value="${esc(s.kg)}" data-eh="kg" data-ei="${ei}" data-si="${si}" aria-label="Carga série ${si + 1}"><input inputmode="numeric" value="${esc(s.reps)}" data-eh="reps" data-ei="${ei}" data-si="${si}" aria-label="Repetições série ${si + 1}"><button class="icon" data-act="edHDel" data-ei="${ei}" data-si="${si}" aria-label="Remover série">×</button></div>`).join('')}<button class="link mute" data-act="edHAdd" data-ei="${ei}">Adicionar série</button></div>`).join('')}<div class="stack"><button class="btn pri" data-act="edHSave">Salvar alterações</button><button class="btn ghost" data-act="close">Cancelar</button></div>`);
   if (sc) $('.panel').scrollTop = sc;
 }
-function calcPRs(H) { const best = {}; H.slice().sort((a, b) => a.start - b.start).forEach(h => { let n = 0; h.ex.forEach(e => { const k = gk(e.name), m = Math.max(0, ...e.sets.map(s => num(s.kg))); if (k in best && m > best[k]) n++; if (!(k in best) || m > best[k]) best[k] = m; }); h.prs = n; }); }
-function histView(H, canDel) {
+function calcPRs(H) { const best = {}; H.slice().sort((a, b) => a.start - b.start).forEach(h => { let n = 0, top = null; h.ex.forEach(e => { const k = gk(e.name), m = Math.max(0, ...e.sets.map(s => num(s.kg))); if (k in best && m > best[k]) { n++; const d = m - best[k]; if (!top || d / Math.max(1, best[k]) > top.r) top = { n: e.name, kg: m, r: d / Math.max(1, best[k]) }; } if (!(k in best) || m > best[k]) best[k] = m; }); h.prs = n; h.prTop = top; }); }
+function evoSeg(at) { const b = (v, l, act) => `<button class="${at === v ? 'on' : ''}" aria-pressed="${at === v}" data-act="${act}" data-v="${v}">${l}</button>`; return `<div class="seg s3" role="group" aria-label="Evolução">${b('list', 'Sessões', 'evo')}${b('prog', 'Cargas', 'evo')}${b('fotos', 'Fotos', 'evo')}</div>`; }
+function histView(H, canDel, aluno) {
   calcPRs(H);
-  const seg = `<div class="seg"><button class="${ui.hm === 'list' ? 'on' : ''}" data-act="hm" data-v="list">Sessões</button><button class="${ui.hm === 'prog' ? 'on' : ''}" data-act="hm" data-v="prog">Cargas</button></div>`;
+  const seg = aluno ? evoSeg(ui.hm) : `<div class="seg" role="group"><button class="${ui.hm === 'list' ? 'on' : ''}" aria-pressed="${ui.hm === 'list'}" data-act="hm" data-v="list">Sessões</button><button class="${ui.hm === 'prog' ? 'on' : ''}" aria-pressed="${ui.hm === 'prog'}" data-act="hm" data-v="prog">Cargas</button></div>`;
   if (!H.length) return seg + `<div class="card empty">Nenhum treino registrado ainda.</div>`;
-  if (ui.hm === 'list') return seg + `<div class="list">${H.map(h => `<details class="card"><summary><div><h3>${esc(h.name)}${h.prs ? `<span class="chip">${h.prs} recorde${h.prs > 1 ? 's' : ''}</span>` : ''}</h3><div class="muted sm">${esc(dshort(h.start))} · ${dur(h.end - h.start)} · ${fmt(vol(h))} kg</div></div><span class="chev">›</span></summary><div class="sess-b">${h.ex.map((e, i) => `<div class="exr"><span><i class="exn">${i + 1}</i>${esc(U(e.name))}</span><span>${e.sets.map(s => fmt(num(s.kg)) + '×' + num(s.reps) + (s.m ? ' (' + esc(s.m === 'outro' && s.md ? s.md : mName(s.m)) + ')' : '')).join(' · ')}</span></div>`).join('')}${canDel ? `<div class="sess-a"><button class="btn ghost small" data-act="editHist" data-id="${esc(h.id)}">Editar treino</button><button class="link mute" data-act="delHist" data-id="${esc(h.id)}">Excluir registro</button></div>` : ''}</div></details>`).join('')}</div>`;
+  if (ui.hm === 'list') return seg + `<div class="list">${H.map(h => `<details class="card"><summary><div><h3>${esc(h.name)}</h3>${h.prTop ? `<div class="chip pr1"><span>Recorde · ${esc(h.prTop.n)} ${fmt(h.prTop.kg)} kg</span>${h.prs > 1 ? `<small>+${h.prs - 1} ${h.prs - 1 === 1 ? 'recorde' : 'recordes'}</small>` : ''}</div>` : ''}<div class="muted sm">${esc(dshort(h.start))} · ${dur(h.end - h.start)} · ${fmt(vol(h))} kg</div></div><span class="chev">›</span></summary><div class="sess-b">${h.ex.map((e, i) => `<div class="exr"><span><i class="exn">${i + 1}</i>${esc(U(e.name))}</span><span>${e.sets.map(s => fmt(num(s.kg)) + '×' + num(s.reps) + (s.m ? ' (' + esc(s.m === 'outro' && s.md ? s.md : mName(s.m)) + ')' : '')).join(' · ')}</span></div>`).join('')}${canDel ? `<div class="sess-a"><button class="btn ghost small" data-act="editHist" data-id="${esc(h.id)}">Editar treino</button><button class="link mute" data-act="delHist" data-id="${esc(h.id)}">Excluir registro</button></div>` : ''}</div></details>`).join('')}</div>`;
   const trs = []; H.forEach(h => { if (h.planId && !trs.some(t => t[0] === h.planId)) trs.push([h.planId, h.name]); }); trs.sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'pt', { numeric: true }));
   if (ui.trSel && !trs.some(t => t[0] === ui.trSel)) ui.trSel = '';
   const HH = ui.trSel ? H.filter(h => h.planId === ui.trSel) : H;
@@ -446,12 +452,12 @@ function histView(H, canDel) {
   let best = 0, rm = 0; rows.forEach(r => r.sets.forEach(s => { best = Math.max(best, num(s.kg)); rm = Math.max(rm, num(s.kg) * (1 + num(s.reps) / 30)); }));
   return seg + `<div class="g2f ev-sel"><label class="f">Treino<select id="trSel"><option value="">Todos os treinos</option>${trs.map(t => `<option value="${esc(t[0])}"${t[0] === ui.trSel ? ' selected' : ''}>${esc(t[1])}</option>`).join('')}</select></label><label class="f">Exercício<select id="exSel" aria-label="Exercício">${names.map(n => `<option${n === ui.exSel ? ' selected' : ''}>${esc(U(n))}</option>`).join('')}</select></label></div>
   <div class="card"><div class="chart-h"><div><div class="t">Maior carga por sessão</div><h3 style="margin-top:4px">${esc(U(ui.exSel || ''))}</h3></div><div class="v">${ui.pts.length ? fmt(ui.pts[ui.pts.length - 1].y) : '—'}<small>kg</small></div></div><div class="fig"><svg id="chart" role="img" aria-label="Gráfico de evolução de carga"></svg></div></div>
-  <div class="kpis"><div class="card stat"><div class="lb">Recorde</div><div class="big">${fmt(best)}<small>kg</small></div></div><div class="card stat"><div class="lb">1RM estimado</div><div class="big">${fmt(Math.round(rm))}<small>kg</small></div></div><div class="card stat"><div class="lb">Sessões</div><div class="big">${rows.length}</div></div></div>
+  <div class="card stats s3 kp"><div class="stat"><div class="lb">Recorde</div><div class="big">${fmt(best)}<small>kg</small></div></div><div class="stat"><div class="lb">1RM estimado</div><div class="big">${fmt(Math.round(rm))}<small>kg</small></div></div><div class="stat"><div class="lb">Sessões</div><div class="big">${rows.length}</div></div></div>
   <div class="card sess-b cg" style="padding-top:4px;margin-top:8px">${rows.slice().reverse().slice(0, 8).map(r => `<div class="exr"><span>${esc(dshort(r.t))}</span><span>${r.sets.map(s => fmt(num(s.kg)) + '×' + num(s.reps)).join(' · ')}</span></div>`).join('')}</div>
   <div class="card" style="margin-top:8px"><div class="chart-h"><div class="t">${ui.trSel ? 'Volume por sessão · ' + esc((trs.find(t => t[0] === ui.trSel) || [])[1] || '') : 'Volume por semana · todos os treinos'}</div><div class="t">kg × reps</div></div><div class="fig sm"><svg id="chart2" role="img" aria-label="Gráfico de volume"></svg></div></div>
   <p class="note">1RM estimado pela fórmula de Epley: carga × (1 + reps/30).</p>`;
 }
-const vHist = () => `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Evolução</h1></header>` + histView(S.history, true);
+const vHist = () => `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Evolução</h1></header>` + histView(S.history, true, true);
 
 /* ================= treinador: telas ================= */
 function vAlunos() {
@@ -459,7 +465,7 @@ function vAlunos() {
   const ativos = T.alunos.filter(a => a.ativo).length, semana = T.alunos.filter(a => T.res[a.id] && T.res[a.id].treinos_7d > 0).length;
   return `<header class="top tr-top" style="justify-content:flex-end"><div class="hd-acts"><button class="btn ghost small ib-btn" data-act="abrirInbox">Dúvidas<span class="bd2" data-badge="total" hidden></span></button><button class="btn ghost small" data-act="abrirBiblio">Exercícios</button><button class="btn ghost small" data-act="logout">Sair</button></div></header>
   <header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Alunos</h1></header>
-  <div class="grid tr-stats"><div class="card stat"><div class="lb">Alunos ativos</div><div class="big">${ativos}</div><div class="sub">${T.alunos.length - ativos ? (T.alunos.length - ativos) + ' pausado(s)' : 'nenhum pausado'}</div></div><div class="card stat"><div class="lb">Treinaram em 7 dias</div><div class="big">${semana}<small>de ${ativos}</small></div><div class="sub">alunos ativos</div></div></div>
+  <section class="card stats tr-stats" aria-label="Resumo dos alunos"><div class="stat"><div class="lb">Alunos ativos</div><div class="big">${ativos}</div><div class="sub">${T.alunos.length - ativos ? pl(T.alunos.length - ativos, 'pausado', 'pausados') : 'nenhum pausado'}</div></div><div class="stat"><div class="lb">Treinaram em 7 dias</div><div class="big">${semana}<small>de ${ativos}</small></div><div class="sub">alunos ativos</div></div></section>
   <button class="btn pri wide na-btn" style="margin-top:16px" data-act="novoAluno">Novo aluno</button>
   ${T.alunos.length > 5 ? `<label class="f" style="margin-top:16px"><input id="qAl" placeholder="Buscar aluno" value="${esc(ui.q || '')}"></label>` : ''}
   <div class="list alist" style="margin-top:16px">${list.map(a => { const r = T.res[a.id] || {}; const lt = r.ultimo_treino ? Date.parse(r.ultimo_treino) : 0; const on = lt && Date.now() - lt < 7 * 864e5;
@@ -535,7 +541,7 @@ function vPlanEdit() {
     <div class="spt"><div class="sp-h"><span>Série</span><span>Reps</span><span>kg</span><span>Método</span></div>
     ${spOf(e).map((x, si) => `<div class="sp-r"><b>${si + 1}</b><input value="${esc(x.reps)}" data-ps="reps" data-xi="${xi}" data-si="${si}" aria-label="Reps da série ${si + 1}" placeholder="10"><input inputmode="decimal" value="${esc(x.kg || '')}" data-ps="kg" data-xi="${xi}" data-si="${si}" aria-label="Carga da série ${si + 1}" placeholder="—"><select data-ps="m" data-xi="${xi}" data-si="${si}" aria-label="Método da série ${si + 1}">${methodOpts(x.m)}</select>${x.m && x.m !== 'normal' ? `<input class="sp-md" value="${esc(x.md || '')}" data-ps="md" data-xi="${xi}" data-si="${si}" placeholder="Detalhe do método (ex.: 2 drops de 20%)">` : ''}</div>`).join('')}
     <div class="ex-f"><button class="link" data-act="spAdd" data-xi="${xi}">Adicionar série</button>${spOf(e).length > 1 ? `<button class="link mute" data-act="spDel" data-xi="${xi}">Remover série</button>` : ''}</div></div>
-    <label class="f">Descanso entre séries (s)<input inputmode="numeric" value="${esc(e.rest)}" data-pe="rest" data-xi="${xi}"></label>
+    <label class="f">Descanso entre séries (segundos)<input inputmode="numeric" value="${esc(e.rest)}" data-pe="rest" data-xi="${xi}"></label>
     <div class="g2f"><label class="f">Grupo muscular<select data-pe="g" data-xi="${xi}">${grupoOpts(e.name, e.g)}</select></label><label class="f">2º grupo (opcional)<select data-pe="g2" data-xi="${xi}">${g2Opts(e.g2)}</select></label></div>
     <label class="f">Orientações para o aluno<textarea data-pe="ori" data-xi="${xi}" rows="2" placeholder="Ex.: escápulas encaixadas, descer em 3s">${esc(e.ori || '')}</textarea></label>
     <div class="exe-a"><button class="icon" data-act="mv" data-xi="${xi}" data-v="-1" aria-label="Subir">↑</button><button class="icon" data-act="mv" data-xi="${xi}" data-v="1" aria-label="Descer">↓</button><span style="flex:1"></span><button class="btn ghost small" data-act="pkOpen" data-mode="plan" data-i="${xi}">Substituir</button><button class="btn danger small" data-act="rmExAsk" data-xi="${xi}">Excluir</button></div></div>`; }).join('')}</div>
@@ -590,7 +596,7 @@ function render() {
     pausado: () => vMsg('Acesso pausado', 'Seu acesso está pausado no momento. Fale com o seu treinador.'),
     loading: () => `<div class="splash" aria-busy="true" aria-label="Carregando"><img class="sp-logo" src="logo.png" alt=""><i class="sp-fita"></i></div>` };
   /* entrada só quando muda de tela: salvar uma série não faz a página "piscar" de novo */
-  const key = v + '|' + (v === 'aluno' ? ui.aid : ''), entra = key !== lastKey; lastKey = key;
+  const key = (v === 'fotos' ? 'hist' : v) + '|' + (v === 'aluno' ? ui.aid : ''), entra = key !== lastKey; lastKey = key;
   M.classList.remove('enter');
   M.innerHTML = (map[v] || map.loading)();
   if (entra) { void M.offsetWidth; M.classList.add('enter'); }
@@ -604,7 +610,8 @@ function render() {
   const sw = $('#sideWho'); if (sw) sw.textContent = (ME.treinador && ME.treinador.nome) || NOME_TREINADOR;
   const alunoTabs = ['home', 'workout', 'hist', 'fotos', 'anamnese', 'perfil', 'duvidas', 'cardio'].includes(v);
   $('#tabs').hidden = !alunoTabs;
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  const tabV = { fotos: 'hist', perfil: 'home', anamnese: 'home' }[v] || v;
+  document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.v === tabV; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   chartRO.disconnect(); ['#chart', '#chart2'].forEach(q => { const c = $(q); if (c) chartRO.observe(c); });
   fitText(); spreadText(); X.hydrate(); CH.paintBadges(); if (['chat', 'duvidas'].includes(v)) CH.afterRender();
 }
@@ -635,6 +642,8 @@ function depoisDoRender(entra) {
     const alvo = c.getAttribute('stroke-dashoffset'), cheio = c.getAttribute('stroke-dasharray');
     c.style.strokeDashoffset = cheio; void c.getBoundingClientRect(); requestAnimationFrame(() => { c.style.transition = 'stroke-dashoffset .9s cubic-bezier(.22,1,.36,1) .12s'; c.style.strokeDashoffset = alvo; });
   });
+  /* opções selecionadas anunciadas para leitores de tela */
+  document.querySelectorAll('#main .seg button').forEach(b => b.setAttribute('aria-pressed', b.classList.contains('on')));
   /* GIFs: brilho de carregamento até a imagem chegar */
   document.querySelectorAll('.gif img, .pv-i img, .lib-m, .mini-gif img').forEach(img => {
     if (img.tagName !== 'IMG' || img.complete) return;
@@ -888,6 +897,8 @@ const A = {
   restAdd: d => { if (!rest) return; rest.end += +d.v * 1000; rest.total = Math.max(rest.total + +d.v, 1); tick(); },
   restSkip: () => { rest = null; tick(); },
   hm: d => { ui.hm = d.v; render(); },
+  cstMes: () => { ui.cstMes = !ui.cstMes; keepRender(); },
+  evo: d => { if (d.v === 'fotos') return A.tab({ v: 'fotos' }); ui.hm = d.v; if (ui.view !== 'hist') A.tab({ v: 'hist' }); else render(); },
   editHist: d => { const H = ME.role === 'aluno' ? S.history : T.cur.hist, h = H.find(x => x.id === d.id); if (!h) return; ui.edH = { id: h.id, nome: h.name, ex: h.ex.map(e => ({ ...e, g: grupoDe(e.name, e.g), g2: e.g2 || '', sets: e.sets.map(s => ({ ...s, kg: String(num(s.kg)).replace('.', ','), reps: String(num(s.reps)) })) })) }; edHSheet(); },
   edHAdd: d => { const e = ui.edH.ex[+d.ei], l = e.sets[e.sets.length - 1] || { kg: '0', reps: '0' }; e.sets.push({ kg: l.kg, reps: l.reps }); edHSheet(true); },
   edHDel: d => { ui.edH.ex[+d.ei].sets.splice(+d.si, 1); edHSheet(true); },

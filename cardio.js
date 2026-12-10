@@ -104,7 +104,7 @@ export function makeCardio(ctx) {
     const head = `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Cardio</h1></header>`;
     const P = S.cardio;
     if (!P || !P.sessoes || !P.sessoes.length) return head + `<div class="card empty"><h3>Cardio em montagem</h3><p class="muted sm">Seu treinador ainda não montou seu planejamento de cardio. Assim que ele publicar, aparece aqui.</p></div>${zonasCard(S.anam)}`;
-    if (S.cardioLogs === undefined) return head + '<div class="card empty">Carregando…</div>';
+    if (S.cardioLogs === undefined) return head + '<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>';
     const r = resumoSemana(P, S.cardioLogs), pct = r.alvo ? Math.min(100, Math.round(r.feitas / r.alvo * 100)) : 0, M = MODELOS[P.modelo] || MODELOS.livre;
     const rr = 44, c = 2 * Math.PI * rr, o = c * (1 - pct / 100);
     const prox = r.prox;
@@ -150,7 +150,7 @@ export function makeCardio(ctx) {
       <div class="exe-a"><button class="icon" data-act="cdMv" data-ci="${i}" data-v="-1" aria-label="Subir">↑</button><button class="icon" data-act="cdMv" data-ci="${i}" data-v="1" aria-label="Descer">↓</button><span style="flex:1"></span><button class="btn ghost small" data-act="cdDupS" data-ci="${i}">Duplicar</button><button class="btn danger small" data-act="cdDelS" data-ci="${i}">Excluir</button></div></div>`).join('')}</div>
     <button class="btn ghost wide" style="margin-top:16px" data-act="cdAddS">Adicionar sessão</button>
     <div class="sec"><h2>Registros do aluno</h2></div>
-    ${logs === undefined ? '<div class="card empty">Carregando…</div>' : logs.length ? `<div class="card sess-b" style="padding-top:4px">${logs.slice(0, 20).map(l => logRow(l, true)).join('')}</div>` : '<div class="card empty">O aluno ainda não registrou cardio.</div>'}
+    ${logs === undefined ? '<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>' : logs.length ? `<div class="card sess-b" style="padding-top:4px">${logs.slice(0, 20).map(l => logRow(l, true)).join('')}</div>` : '<div class="card empty">O aluno ainda não registrou cardio.</div>'}
     <button class="link mute" style="margin-top:16px" data-act="cdRemover">Remover planejamento de cardio</button>`;
   }
 
@@ -205,7 +205,7 @@ export function makeCardio(ctx) {
     return `<div class="sec"><h2>Cardio</h2><button class="link mute" data-act="tab" data-v="cardio">Ver tudo</button></div>
     <div class="card cd-home"><div class="cd-hh"><div><div class="eyebrow">${esc(M.nome)}</div><div class="cd-big">${r.feitas}<small> de ${r.alvo} sessões</small></div><div class="muted sm" style="margin:2px 0 0">${fmt(r.min)} min nesta semana${P.passos ? ` · meta de ${fmt(P.passos)} passos por dia` : ''}</div></div><span class="cd-pct">${pct}%</span></div>
     <div class="cd-segs">${segs}</div>
-    ${r.prox ? `<div class="cd-next"><div><span class="muted sm" style="margin:0">Próxima</span><b>${esc(r.prox.nome)}</b><small>${esc(r.prox.mod)} · ${num(r.prox.min)} min · ${esc(r.prox.zona || '')}</small></div><button class="btn pri small" data-act="cdLog" data-id="${esc(r.prox.id)}">Registrar</button></div>` : `<div class="cd-next"><div><b>Cardio da semana completo</b><small>Todas as sessões registradas</small></div><button class="btn ghost small" data-act="cdLog" data-id="">Registrar avulso</button></div>`}</div>`;
+    ${r.prox ? `<div class="cd-next"><div><span class="muted sm" style="margin:0">Próxima</span><b>${esc(r.prox.nome)}</b><small>${esc(r.prox.mod)} · ${num(r.prox.min)} min · ${esc(r.prox.zona || '')}</small></div><button class="btn ghost small" data-act="cdLog" data-id="${esc(r.prox.id)}">Registrar</button></div>` : `<div class="cd-next"><div><b>Cardio da semana completo</b><small>Todas as sessões registradas</small></div><button class="btn ghost small" data-act="cdLog" data-id="">Registrar avulso</button></div>`}</div>`;
   }
   return { MODELOS, loadLogs, vAluno, vTreinador, onInput, actions, painelHome };
 }
