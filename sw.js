@@ -1,7 +1,7 @@
 /* Mantovani Team · service worker
    - abre o app sem internet (guarda as telas, estilos, GIFs e bibliotecas)
    - recebe as notificações do chat "Dúvidas" com o app fechado */
-const V = 'mt-v24';
+const V = 'mt-v25';
 const SHELL = ['./', 'index.html', 'app.js', 'chat.js', 'cardio.js', 'extras.js', 'medidas.js', 'exercicios.js', 'config.js', 'styles.css', 'logo.png', 'mark.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 const MEDIA = 'mt-media';
 const LIBS = 'mt-libs';
@@ -40,9 +40,11 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const u = new URL(req.url);
+  /* vídeos vão direto para a rede: o Safari pede o arquivo em pedaços (Range) e não toca vídeo servido pelo cache */
+  if (req.headers.has('range') || /\.(mp4|mov|m4v|webm)$/i.test(u.pathname)) return;
   if (u.hostname.endsWith('supabase.co')) { if (u.pathname.includes('/storage/v1/object/public/midia/')) return e.respondWith(cacheFirst(req, MEDIA)); return; } // dados sempre ao vivo; GIFs enviados ficam guardados
   if (u.origin === self.location.origin) {
-    if (/\.(gif|png|jpe?g|webp|mp4)$/i.test(u.pathname) && !/icon-|logo|mark/.test(u.pathname)) return e.respondWith(cacheFirst(req, MEDIA));
+    if (/\.(gif|png|jpe?g|webp)$/i.test(u.pathname) && !/icon-|logo|mark/.test(u.pathname)) return e.respondWith(cacheFirst(req, MEDIA));
     return e.respondWith(networkFirst(req));
   }
   if (/(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname)) return e.respondWith(cacheFirst(req, LIBS));

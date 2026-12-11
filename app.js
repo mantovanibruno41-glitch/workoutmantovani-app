@@ -430,7 +430,7 @@ function notesBox(e) {
   <label>Ajuste do aparelho<textarea data-note="${esc(e.name)}" data-nf="ajuste" rows="2" placeholder="Ex.: banco no furo 4, encosto a 45°">${esc(n.ajuste || '')}</textarea></label>
   <label>Observações<textarea data-note="${esc(e.name)}" data-nf="obs" rows="2" placeholder="Ex.: senti o ombro, subir carga na próxima">${esc(n.obs || '')}</textarea></label></div></details>`;
 }
-function gifBlock(ex) { const src = gifSrc(ex); if (!src) return ''; return `<div class="gif">${isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline></video>` : `<img src="${esc(src)}" alt="Execução de ${esc(ex.name)}" loading="lazy">`}</div>`; }
+function gifBlock(ex) { const src = gifSrc(ex); if (!src) return ''; return `<div class="gif">${isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline preload="auto" aria-label="Execução de ${esc(ex.name)}"></video>` : `<img src="${esc(src)}" alt="Execução de ${esc(ex.name)}" loading="lazy">`}</div>`; }
 let CUR = null;
 function exCard(e, ei) {
   if (e.pulado) return `<section class="card ex pulado"><div class="ex-h" style="margin-bottom:0"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">Pulado neste treino</p></div><button class="btn ghost small" data-act="exVoltar" data-ei="${ei}">Desfazer</button></div></section>`;
@@ -566,7 +566,7 @@ function vPlanEdit() {
   <div class="fields"><label class="f">Nome do treino<input value="${esc(p.name)}" data-pp="name"></label><label class="f">Grupos musculares<input value="${esc(p.focus || '')}" data-pp="focus" placeholder="Ex.: peito e tríceps"></label></div>
   <div class="list">${p.ex.map((e, xi) => { const src = gifSrc(e);
     return `<div class="card exe"><div class="ac"><label class="f">Exercício ${xi + 1}<input class="ex-name" autocomplete="off" value="${esc(e.name)}" data-pe="name" data-xi="${xi}" placeholder="Digite para buscar"></label><div class="sug" id="sug${xi}" hidden></div></div>
-    <div class="mini-gif">${src ? (isVid(src) ? `<video src="${esc(src)}" muted playsinline autoplay loop></video>` : `<img src="${esc(src)}" alt="">`) : `<div class="ph">sem GIF</div>`}<div class="acts"><label class="btn ghost small" style="display:grid;place-items:center;position:relative">${okUrl(e.gif) ? 'Trocar GIF' : 'Enviar GIF'}<input type="file" accept="image/gif,image/*,video/mp4" data-up="${xi}" style="position:absolute;opacity:0;width:1px;height:1px"></label>${okUrl(e.gif) ? `<button class="btn ghost small" data-act="gifReset" data-xi="${xi}">Usar padrão</button>` : ''}</div></div>
+    <div class="mini-gif">${src ? (isVid(src) ? `<video src="${esc(src)}" muted playsinline autoplay loop></video>` : `<img src="${esc(src)}" alt="">`) : `<div class="ph">sem GIF</div>`}<div class="acts"><label class="btn ghost small" style="display:grid;place-items:center;position:relative">${okUrl(e.gif) ? 'Trocar GIF ou vídeo' : 'Enviar GIF ou vídeo'}<input type="file" accept="image/gif,image/*,video/mp4,video/quicktime" data-up="${xi}" style="position:absolute;opacity:0;width:1px;height:1px"></label>${okUrl(e.gif) ? `<button class="btn ghost small" data-act="gifReset" data-xi="${xi}">Usar padrão</button>` : ''}</div></div>
     <div class="spt"><div class="sp-h"><span>Série</span><span>Reps</span><span>kg</span><span>Método</span></div>
     ${spOf(e).map((x, si) => `<div class="sp-r"><b>${si + 1}</b><input value="${esc(x.reps)}" data-ps="reps" data-xi="${xi}" data-si="${si}" aria-label="Reps da série ${si + 1}" placeholder="10"><input inputmode="decimal" value="${esc(x.kg || '')}" data-ps="kg" data-xi="${xi}" data-si="${si}" aria-label="Carga da série ${si + 1}" placeholder="—"><select data-ps="m" data-xi="${xi}" data-si="${si}" aria-label="Método da série ${si + 1}">${methodOpts(x.m)}</select>${x.m && x.m !== 'normal' ? `<input class="sp-md" value="${esc(x.md || '')}" data-ps="md" data-xi="${xi}" data-si="${si}" placeholder="Detalhe do método (ex.: 2 drops de 20%)">` : ''}</div>`).join('')}
     <div class="ex-f"><button class="link" data-act="spAdd" data-xi="${xi}">Adicionar série</button>${spOf(e).length > 1 ? `<button class="link mute" data-act="spDel" data-xi="${xi}">Remover série</button>` : ''}</div></div>
@@ -673,6 +673,12 @@ function depoisDoRender(entra) {
   });
   /* opções selecionadas anunciadas para leitores de tela */
   document.querySelectorAll('#main .seg button').forEach(b => b.setAttribute('aria-pressed', b.classList.contains('on')));
+  /* vídeos de execução: garante o mudo (exigência do iPhone para tocar sozinho) e avisa se o formato não abre no aparelho */
+  document.querySelectorAll('#main video, #sheet video').forEach(v => {
+    if (v.dataset.ok) return; v.dataset.ok = '1'; v.muted = true; v.defaultMuted = true; v.setAttribute('playsinline', '');
+    const p = v.play && v.play(); if (p && p.catch) p.catch(() => { });
+    v.addEventListener('error', () => { const d = document.createElement('div'); d.className = (v.className || '') + ' vid-err'; d.textContent = 'Este vídeo não abre neste aparelho. Envie em MP4 ou grave no iPhone em “Mais compatível”.'; v.replaceWith(d); }, { once: true });
+  });
   /* GIFs: brilho de carregamento até a imagem chegar */
   document.querySelectorAll('.gif img, .pv-i img, .lib-m, .mini-gif img').forEach(img => {
     if (img.tagName !== 'IMG' || img.complete) return;
@@ -1100,11 +1106,11 @@ document.addEventListener('change', async e => {
   if (t.id === 'exSel') { const names = []; (ME.role === 'aluno' ? S.history : T.cur.hist).forEach(h => h.ex.forEach(x => { if (!names.includes(x.name)) names.push(x.name); })); ui.exSel = names.find(n => U(n) === t.value) || t.value; render(); }
   else if (t.dataset && t.dataset.up != null && t.files && t.files[0]) {
     const f = t.files[0], xi = +t.dataset.up, p = curPlan(); if (!p) return;
-    if (f.size > 15 * 1024 * 1024) return toast('Arquivo muito grande (máx. 15 MB).');
+    if (f.size > 25 * 1024 * 1024) return toast('Arquivo muito grande (máx. 25 MB). Corte o vídeo para poucos segundos.');
     const ext = (f.name.split('.').pop() || 'gif').toLowerCase().replace(/[^a-z0-9]/g, '');
     const path = T.cur.aluno.id + '/' + Date.now() + '-' + rid() + '.' + ext;
-    toast('Enviando GIF…');
-    try { await ok(sb.storage.from('midia').upload(path, f, { contentType: f.type || 'image/gif', upsert: false })); const { data } = sb.storage.from('midia').getPublicUrl(path); p.ex[xi].gif = data.publicUrl; savePlanos(); keepRender(); toast('GIF enviado.'); agendaSinc(); }
+    const vid = /^video\//.test(f.type) || /^(mp4|mov|m4v|webm)$/.test(ext); toast(vid ? 'Enviando vídeo…' : 'Enviando GIF…');
+    try { await ok(sb.storage.from('midia').upload(path, f, { contentType: f.type || 'image/gif', upsert: false })); const { data } = sb.storage.from('midia').getPublicUrl(path); p.ex[xi].gif = data.publicUrl; savePlanos(); keepRender(); toast(vid ? 'Vídeo enviado.' : 'GIF enviado.'); agendaSinc(); }
     catch (err) { toast('Falha no envio: ' + errMsg(err)); }
   }
 });
