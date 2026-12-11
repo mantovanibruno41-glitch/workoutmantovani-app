@@ -186,7 +186,14 @@ function abrirDeLink(h) {
 }
 try {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !window.SUPA_LIB) {
-    navigator.serviceWorker.register('sw.js').catch(() => { });
+    const tinhaSW = !!navigator.serviceWorker.controller; let recarregou = false;
+    /* versão nova publicada: recarrega uma vez para já usar o código novo (o treino em andamento fica salvo) */
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!tinhaSW || recarregou) return;
+      const vai = () => { if (document.body.classList.contains('kb') || !$('#sheet').hidden || rest) return setTimeout(vai, 2000); recarregou = true; location.reload(); };
+      vai();
+    });
+    navigator.serviceWorker.register('sw.js').then(r => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => { }); }); }).catch(() => { });
     navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && ev.data.abrir) abrirDeLink(new URL(ev.data.abrir).hash); });
   }
 } catch (e) { }
@@ -206,31 +213,64 @@ async function enter(user) {
   ui.view = temTr ? 'semacesso' : 'virar'; render();
 }
 
-/* ================= aluno: treino atualizado pelo treinador =================
-   Quando o treinador salva a ficha, o app do aluno recebe na hora (tempo real) e também confere
-   ao voltar para a tela. Treinos, meta da semana, meta de séries e cardio são recalculados. */
-let planoCh = null, planoJson = '', planoT = 0;
+/* ================= sincronização entre aparelhos =================
+   Ficha (planos) e treinos registrados (sessoes) chegam em tempo real e são conferidos ao voltar
+   para o app. Vale para o aluno (o que o treinador mudou) e para o treinador (o que mudou em outro
+   aparelho ou o que o aluno registrou). Metas da semana, volume e gráficos são recalculados. */
+let syncCh = null, planoJson = '', sessJson = '', syncT = 0, syncAid = null, escritaLocal = 0;
 const planoChave = d => JSON.stringify([((d && d.planos) || []).slice().sort(byName), (d && d.meta) || 4, (d && d.cardio) || null]);
-async function recarregaPlano() {
-  if (ME.role !== 'aluno' || !ME.aluno || !navigator.onLine) return;
-  try {
-    const pl = await ok(sb.from('planos').select('dados').eq('aluno_id', ME.aluno.id).maybeSingle());
-    const d = (pl && pl.dados) || {}, j = planoChave(d);
-    if (!planoJson) planoJson = planoChave({ planos: S.plans, meta: S.goal, cardio: S.cardio });
-    if (j === planoJson) return; planoJson = j;
-    S.plans = (d.planos || []).slice().sort(byName); S.goal = d.meta || 4; S.cardio = d.cardio || null;
-    saveSnap();
-    const aplica = () => { if (document.body.classList.contains('kb')) return setTimeout(aplica, 1500); keepRender(); toast('Seu treinador atualizou seu treino.'); };
-    aplica();
-  } catch (e) { }
+const sessChave = rows => JSON.stringify((rows || []).map(r => [r.id, r.nome, r.inicio, r.fim, r.exercicios]));
+function aplicaQuandoLivre(fn) { if (document.body.classList.contains('kb') || !$('#sheet').hidden) return setTimeout(() => aplicaQuandoLivre(fn), 1500); fn(); }
+async function recarrega() {
+  if (!navigator.onLine || window.SUPA_LIB && !window.__syncDemo) return;
+  if (ME.role === 'aluno' && ME.aluno) {
+    try {
+      const [pl, ses] = await Promise.all([
+        ok(sb.from('planos').select('dados').eq('aluno_id', ME.aluno.id).maybeSingle()),
+        ok(sb.from('sessoes').select('*').eq('aluno_id', ME.aluno.id).order('inicio', { ascending: false }).limit(300))
+      ]);
+      const d = (pl && pl.dados) || {}, jp = planoChave(d), js = sessChave(ses);
+      if (!planoJson) planoJson = planoChave({ planos: S.plans, meta: S.goal, cardio: S.cardio });
+      const mudouP = jp !== planoJson, mudouS = sessJson && js !== sessJson; planoJson = jp; sessJson = js;
+      if (!mudouP && !mudouS) return;
+      if (mudouP) { S.plans = (d.planos || []).slice().sort(byName); S.goal = d.meta || 4; S.cardio = d.cardio || null; }
+      if (mudouS) { const ids = new Set(ses.map(r => r.id)); S.history = pending.filter(p => !ids.has(p.id)).map(rowToHist).concat(ses.map(rowToHist)).sort((x, y) => y.start - x.start); }
+      saveSnap();
+      const meu = !mudouP && Date.now() - escritaLocal < 15000; /* mudança feita neste aparelho: atualiza sem aviso */
+      aplicaQuandoLivre(() => { keepRender(); if (!meu) toast(mudouP ? 'Seu treinador atualizou seu treino.' : 'Seu treinador ajustou um treino registrado.'); });
+    } catch (e) { }
+    return;
+  }
+  if (ME.role === 'treinador' && T.cur && !T.cur.loading) {
+    const c = T.cur, id = c.aluno.id;
+    try {
+      const [pl, ses] = await Promise.all([
+        ok(sb.from('planos').select('dados').eq('aluno_id', id).maybeSingle()),
+        ok(sb.from('sessoes').select('*').eq('aluno_id', id).order('inicio', { ascending: false }).limit(300))
+      ]);
+      if (T.cur !== c) return;
+      const js = sessChave(ses), mudouS = js !== c.sessJson; c.sessJson = js;
+      /* a ficha só é trocada se não houver edição sua esperando para salvar */
+      const livre = !plT || ui.saving !== 'Salvando…', jp = planoChave(pl && pl.dados), mudouP = livre && pl && pl.dados && jp !== planoChave(c.dados);
+      if (mudouS) c.hist = (ses || []).map(rowToHist);
+      if (mudouP) { c.dados = pl.dados; if (!Array.isArray(c.dados.planos)) c.dados.planos = []; c.dados.planos.sort(byName); }
+      if (mudouS || mudouP) aplicaQuandoLivre(() => { if (T.cur === c) keepRender(); });
+    } catch (e) { }
+  }
 }
-function ouvePlano() {
-  if (ME.role !== 'aluno' || !ME.aluno || window.SUPA_LIB) return;
-  recarregaPlano();
-  try { if (planoCh) sb.removeChannel(planoCh); } catch (e) { }
-  planoCh = sb.channel('plano-' + ME.aluno.id).on('postgres_changes', { event: '*', schema: 'public', table: 'planos', filter: 'aluno_id=eq.' + ME.aluno.id }, () => { clearTimeout(planoT); planoT = setTimeout(recarregaPlano, 600); }).subscribe();
+function ouveSync() {
+  if (window.SUPA_LIB) return;
+  const aid = ME.role === 'aluno' ? ME.aluno && ME.aluno.id : T.cur && T.cur.aluno.id;
+  if (!aid || aid === syncAid) return; syncAid = aid;
+  try { if (syncCh) sb.removeChannel(syncCh); } catch (e) { }
+  const bate = () => { clearTimeout(syncT); syncT = setTimeout(recarrega, 700); };
+  syncCh = sb.channel('sync-' + aid)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'planos', filter: 'aluno_id=eq.' + aid }, bate)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sessoes', filter: 'aluno_id=eq.' + aid }, bate)
+    .subscribe();
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recarregaPlano(); });
+const ouvePlano = () => ouveSync();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recarrega(); });
 
 /* ================= aluno: dados ================= */
 const rowToHist = r => ({ id: r.id, planId: r.plano_id, name: r.nome, start: Date.parse(r.inicio), end: Date.parse(r.fim), ex: r.exercicios || [], prs: r.recordes || 0 });
@@ -241,7 +281,7 @@ async function loadAluno() {
     ok(sb.from('aluno_estado').select('notas,ativo').eq('aluno_id', a.id).maybeSingle()),
     ok(sb.from('sessoes').select('*').eq('aluno_id', a.id).order('inicio', { ascending: false }).limit(300))
   ]);
-  planoJson = planoChave((pl && pl.dados) || {});
+  planoJson = planoChave((pl && pl.dados) || {}); sessJson = sessChave(ses);
   S.plans = ((pl && pl.dados && pl.dados.planos) || []).slice().sort(byName); S.goal = (pl && pl.dados && pl.dados.meta) || 4; S.cardio = (pl && pl.dados && pl.dados.cardio) || null; S.cardioLogs = undefined; if (S.cardio) CD.loadLogs(a.id).then(l => { S.cardioLogs = l; if (['home', 'cardio'].includes(ui.view)) keepRender(); }).catch(() => { S.cardioLogs = []; });
   S.notes = (est && est.notas) || local.notes || {};
   const la = local.active, ra = est && est.ativo;
@@ -264,7 +304,7 @@ async function pushEstado() {
 async function flushPending() {
   if (!pending.length) return;
   const left = [];
-  for (const p of pending) { try { await ok(sb.from('sessoes').upsert(p)); } catch (e) { left.push(p); } }
+  for (const p of pending) { try { escritaLocal = Date.now(); await ok(sb.from('sessoes').upsert(p)); } catch (e) { left.push(p); } }
   pending = left; writeLocal(); if (!left.length) toast('Treinos pendentes enviados ao treinador.');
 }
 window.addEventListener('online', () => { if (ui.offline) { if (!sb) { location.reload(); return; } ui.offline = false; boot(); return; } if (ME.role === 'aluno') { flushPending(); pushEstado(); } });
@@ -285,9 +325,9 @@ async function openAluno(id) {
       ok(sb.from('aluno_estado').select('notas,ativo').eq('aluno_id', id).maybeSingle())
     ]);
     T.cur.dados = (pl && pl.dados) || { planos: [], meta: 4 }; if (!Array.isArray(T.cur.dados.planos)) T.cur.dados.planos = []; T.cur.dados.planos.sort(byName);
-    T.cur.hist = (ses || []).map(rowToHist); T.cur.notas = (est && est.notas) || {}; T.cur.ativo = est && est.ativo;
+    T.cur.hist = (ses || []).map(rowToHist); T.cur.sessJson = sessChave(ses); T.cur.notas = (est && est.notas) || {}; T.cur.ativo = est && est.ativo;
   } catch (e) { toast(errMsg(e)); }
-  T.cur.loading = false; render(); agendaSinc(2500);
+  T.cur.loading = false; render(); agendaSinc(2500); ouveSync();
 }
 let plT = null, plBusy = false, plAgain = false;
 function savePlanos() { ui.saving = 'Salvando…'; setSaveSt(); clearTimeout(plT); plT = setTimeout(pushPlanos, 800); }
@@ -816,7 +856,7 @@ async function finish() {
   const row = { id: uuid(), aluno_id: ME.aluno.id, plano_id: a.planId, nome: a.name, inicio: new Date(a.start).toISOString(), fim: new Date().toISOString(), exercicios: ex, volume: 0, recordes: prs.length };
   const h = rowToHist(row); row.volume = Math.round(vol(h));
   S.history.unshift(h); S.active = null; rest = null; saveSnap();
-  let sent = true; try { await ok(sb.from('sessoes').insert(row)); } catch (e) { sent = false; pending.push(row); }
+  let sent = true; try { escritaLocal = Date.now(); await ok(sb.from('sessoes').insert(row)); } catch (e) { sent = false; pending.push(row); }
   saveEstado(); ui.view = 'home'; render(); scrollTo(0, 0);
   telaConcluido(h, prs, ant, sent);
 }
@@ -971,7 +1011,7 @@ const A = {
     const nh = { ...h, ex, name: nome }, volume = Math.round(vol(nh)), pend = isAluno && pending.find(p => p.id === E.id);
     try {
       if (pend) { pend.exercicios = ex; pend.volume = volume; pend.nome = nome; }
-      else await ok(sb.from('sessoes').update({ nome, exercicios: ex, volume }).eq('id', E.id));
+      else { escritaLocal = Date.now(); await ok(sb.from('sessoes').update({ nome, exercicios: ex, volume }).eq('id', E.id)); }
       h.ex = ex; h.name = nome; if (isAluno) { writeLocal(); saveSnap(); } ui.edH = null; closeSheet(); keepRender(); toast('Treino atualizado.');
     } catch (e) { toast(errMsg(e)); }
   },
@@ -979,7 +1019,7 @@ const A = {
   delHistOk: async d => {
     const isAluno = ME.role === 'aluno', pend = isAluno && pending.some(p => p.id === d.id);
     try {
-      if (!pend) await ok(sb.from('sessoes').delete().eq('id', d.id));
+      if (!pend) { escritaLocal = Date.now(); await ok(sb.from('sessoes').delete().eq('id', d.id)); }
       if (isAluno) { S.history = S.history.filter(h => h.id !== d.id); pending = pending.filter(p => p.id !== d.id); writeLocal(); }
       else T.cur.hist = T.cur.hist.filter(h => h.id !== d.id);
       closeSheet(); keepRender(); toast('Treino excluído.');
