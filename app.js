@@ -200,11 +200,37 @@ async function enter(user) {
     ME.role = 'aluno'; ME.aluno = al;
     if (!al.ativo) { ui.view = 'pausado'; return render(); }
     if (al.trocar_senha) { ui.view = 'senha'; return render(); }
-    await loadAluno(); ui.view = 'home'; CH.start(); return render();
+    await loadAluno(); ui.view = 'home'; CH.start(); ouvePlano(); return render();
   }
   const temTr = await ok(sb.rpc('tem_treinador'));
   ui.view = temTr ? 'semacesso' : 'virar'; render();
 }
+
+/* ================= aluno: treino atualizado pelo treinador =================
+   Quando o treinador salva a ficha, o app do aluno recebe na hora (tempo real) e também confere
+   ao voltar para a tela. Treinos, meta da semana, meta de séries e cardio são recalculados. */
+let planoCh = null, planoJson = '', planoT = 0;
+const planoChave = d => JSON.stringify([((d && d.planos) || []).slice().sort(byName), (d && d.meta) || 4, (d && d.cardio) || null]);
+async function recarregaPlano() {
+  if (ME.role !== 'aluno' || !ME.aluno || !navigator.onLine) return;
+  try {
+    const pl = await ok(sb.from('planos').select('dados').eq('aluno_id', ME.aluno.id).maybeSingle());
+    const d = (pl && pl.dados) || {}, j = planoChave(d);
+    if (!planoJson) planoJson = planoChave({ planos: S.plans, meta: S.goal, cardio: S.cardio });
+    if (j === planoJson) return; planoJson = j;
+    S.plans = (d.planos || []).slice().sort(byName); S.goal = d.meta || 4; S.cardio = d.cardio || null;
+    saveSnap();
+    const aplica = () => { if (document.body.classList.contains('kb')) return setTimeout(aplica, 1500); keepRender(); toast('Seu treinador atualizou seu treino.'); };
+    aplica();
+  } catch (e) { }
+}
+function ouvePlano() {
+  if (ME.role !== 'aluno' || !ME.aluno || window.SUPA_LIB) return;
+  recarregaPlano();
+  try { if (planoCh) sb.removeChannel(planoCh); } catch (e) { }
+  planoCh = sb.channel('plano-' + ME.aluno.id).on('postgres_changes', { event: '*', schema: 'public', table: 'planos', filter: 'aluno_id=eq.' + ME.aluno.id }, () => { clearTimeout(planoT); planoT = setTimeout(recarregaPlano, 600); }).subscribe();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recarregaPlano(); });
 
 /* ================= aluno: dados ================= */
 const rowToHist = r => ({ id: r.id, planId: r.plano_id, name: r.nome, start: Date.parse(r.inicio), end: Date.parse(r.fim), ex: r.exercicios || [], prs: r.recordes || 0 });
@@ -215,6 +241,7 @@ async function loadAluno() {
     ok(sb.from('aluno_estado').select('notas,ativo').eq('aluno_id', a.id).maybeSingle()),
     ok(sb.from('sessoes').select('*').eq('aluno_id', a.id).order('inicio', { ascending: false }).limit(300))
   ]);
+  planoJson = planoChave((pl && pl.dados) || {});
   S.plans = ((pl && pl.dados && pl.dados.planos) || []).slice().sort(byName); S.goal = (pl && pl.dados && pl.dados.meta) || 4; S.cardio = (pl && pl.dados && pl.dados.cardio) || null; S.cardioLogs = undefined; if (S.cardio) CD.loadLogs(a.id).then(l => { S.cardioLogs = l; if (['home', 'cardio'].includes(ui.view)) keepRender(); }).catch(() => { S.cardioLogs = []; });
   S.notes = (est && est.notas) || local.notes || {};
   const la = local.active, ra = est && est.ativo;
