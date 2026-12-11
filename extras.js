@@ -83,7 +83,7 @@ export function makeExtras(ctx) {
   function vFotosAluno(S, ui) {
     if (ui.nova) return vNova(ui.nova);
     const list = S.fotos || [];
-    return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Evolução</h1></header>${ctx.evoSeg ? ctx.evoSeg('fotos') : ''}${ctx.fotoSeg ? ctx.fotoSeg() : ''}
+    return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Evolução</h1></header>${ctx.evoSeg ? ctx.evoSeg('fotos') : ''}
       <button class="btn pri wide" data-act="fotoNova">Nova avaliação de fotos</button>
       <p class="note" style="margin-bottom:24px">Suas fotos são privadas: só você e seu treinador conseguem ver.</p>
       ${S.fotosLoading ? '<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>' : list.length ? comparador(list, ui.cmp) + listaAval(list, true) : `<div class="card empty" style="margin-top:16px">Registre as fotos de hoje para acompanhar sua evolução. Repita a cada 4 a 8 semanas, sempre no mesmo lugar e com a mesma luz.</div>`}`;

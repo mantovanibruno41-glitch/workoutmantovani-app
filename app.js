@@ -37,12 +37,36 @@ const libBase = f => f ? LIBX.find(x => x.base === f) || null : null;
 function libEntrada(name) { const c = libPorNome(name); if (c) return c; const f = libGif(name); return libBase(f) || (f ? { base: f } : null); }
 function gifSrc(ex) { if (ex && okUrl(ex.gif)) return ex.gif; if (!ex) return null; const c = libPorNome(ex.name); if (c && okUrl(c.midia)) return c.midia; const f = libGif(ex.name), o = libBase(f); if (o && okUrl(o.midia)) return o.midia; return f ? 'gifs/' + f + '.gif' : null; }
 async function loadLib() { try { LIBX = (await ok(sb.from('exercicios_lib').select('*'))) || []; } catch (e) { } }
+/* exercício novo num treino entra sozinho no banco de exercícios do treinador, com o GIF que tiver */
+const libPend = new Set(); let libSincT = 0;
+/* já está no banco padrão com esse nome exato (nome ou apelido), ou num ajuste do treinador */
+const libExato = k => GL.some(([f, pt, al]) => norm(pt) === k || al.some(a => norm(a) === k)) || LIBX.some(x => x.base && norm(x.nome) === k);
+const agendaSinc = (ms = 1500) => { clearTimeout(libSincT); libSincT = setTimeout(sincLib, ms); };
+async function sincLib() {
+  if (ME.role !== 'treinador' || !T.cur || T.cur.loading) return;
+  const novos = [];
+  for (const p of T.cur.dados.planos || []) for (const e of p.ex || []) {
+    const nm = String(e.name || '').trim(), k = norm(nm), meu = nm && libPorNome(nm);
+    if (meu && !okUrl(meu.midia) && okUrl(e.gif) && !libPend.has('m:' + meu.id)) { libPend.add('m:' + meu.id); ok(sb.from('exercicios_lib').update({ midia: e.gif, atualizado_em: new Date().toISOString() }).eq('id', meu.id)).then(() => { meu.midia = e.gif; }).catch(() => libPend.delete('m:' + meu.id)); }
+    if (nm.length < 4 || libPend.has(k) || meu || libExato(k) || AQUEC.some(a => k.includes(a))) continue;
+    if (LIBX.some(x => (x.apelidos || '').split(',').some(a => a.trim() && norm(a) === k))) continue;
+    if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.pe === 'name' && norm(document.activeElement.value) === k) continue;
+    libPend.add(k); const g = grupoDe(nm, e.g || '');
+    novos.push({ nome: nm, grupo: g !== 'Outros' ? g : null, grupo2: e.g2 && GRUPOS.includes(e.g2) && e.g2 !== g ? e.g2 : null, midia: okUrl(e.gif) ? e.gif : null, oculto: false, atualizado_em: new Date().toISOString() });
+  }
+  if (!novos.length) return;
+  try {
+    const r = await ok(sb.from('exercicios_lib').insert(novos).select()); LIBX = LIBX.concat(r || []); Object.keys(libCache).forEach(k => delete libCache[k]);
+    toast(novos.length === 1 ? `“${novos[0].nome}” entrou no seu banco de exercícios` : `${novos.length} exercícios novos entraram no seu banco`);
+    if (ui.view === 'biblio') render();
+  } catch (e) { novos.forEach(n => libPend.delete(norm(n.nome))); }
+}
 
 const METHODS = [['normal', 'Normal', 'Série convencional'], ['aquec', 'Aquecimento', 'Série leve de preparação'], ['reconh', 'Reconhecimento', 'Teste da carga antes das válidas'], ['drop', 'Drop-set', 'Reduza a carga e siga sem descanso'], ['rest', 'Rest-pause', 'Pausa de 10–20s e mais reps'], ['biset', 'Bi-set', 'Emende com o próximo exercício'], ['cluster', 'Cluster', 'Mini pausas dentro da série'], ['falha', 'Até a falha', 'Reps até a falha concêntrica'], ['negativa', 'Negativa', 'Excêntrica lenta, 3–5s'], ['isometria', 'Isometria', 'Pausa segurando na contração'], ['parcial', 'Parciais', 'Reps parciais no fim da série'], ['outro', 'Outro', 'Escreva o método no detalhe']];
 const mName = id => (METHODS.find(m => m[0] === id) || [0, ''])[1];
 
 /* ---------- volume semanal por grupo muscular ---------- */
-const GMAP={"supino-inclinado-halter": "Peito", "supino-declinado": "Peito", "supino-halter": "Peito", "supino-fechado": "Tríceps", "supino-maquina": "Peito", "supino-reto": "Peito", "crucifixo-inclinado": "Peito", "crossover": "Peito", "crucifixo-maquina": "Peito", "crucifixo": "Peito", "flexao": "Peito", "paralelas": "Peito", "arnold": "Ombros", "desenvolvimento-barra": "Ombros", "desenvolvimento": "Ombros", "elevacao-frontal": "Ombros", "elevacao-lateral": "Ombros", "crucifixo-invertido": "Ombros", "face-pull": "Ombros", "remada-alta": "Ombros", "encolhimento": "Trapézio", "triceps-corda": "Tríceps", "triceps-frances": "Tríceps", "triceps-testa": "Tríceps", "triceps-coice": "Tríceps", "triceps-banco": "Tríceps", "triceps-polia": "Tríceps", "puxada-supinada": "Costas", "puxada-triangulo": "Costas", "pulldown": "Costas", "puxada": "Costas", "barra-fixa": "Costas", "remada-unilateral": "Costas", "remada-baixa": "Costas", "remada-cavalinho": "Costas", "remada-curvada": "Costas", "levantamento-terra": "Lombar", "hiperextensao": "Lombar", "rosca-martelo": "Bíceps", "rosca-scott": "Bíceps", "rosca-concentrada": "Bíceps", "rosca-inclinada": "Bíceps", "rosca-alternada": "Bíceps", "rosca-polia": "Bíceps", "rosca-direta": "Bíceps", "agachamento-hack": "Quadríceps", "agachamento-bulgaro": "Quadríceps", "agachamento-goblet": "Quadríceps", "agachamento-sumo": "Quadríceps", "agachamento-smith": "Quadríceps", "agachamento": "Quadríceps", "leg-press": "Quadríceps", "afundo": "Quadríceps", "cadeira-extensora": "Quadríceps", "mesa-flexora": "Posteriores", "cadeira-flexora": "Posteriores", "stiff": "Posteriores", "rdl": "Posteriores", "elevacao-pelvica": "Glúteos", "ponte-gluteo": "Glúteos", "gluteo-cabo": "Glúteos", "cadeira-abdutora": "Abdutores", "cadeira-adutora": "Adutores", "panturrilha-sentado": "Panturrilha", "panturrilha-leg": "Panturrilha", "panturrilha": "Panturrilha", "abdominal-polia": "Abdômen", "elevacao-pernas": "Abdômen", "prancha": "Abdômen", "abdominal": "Abdômen", "supino-articulado": "Peito", "supino-inclinado-smith": "Peito", "supino-inclinado-articulado": "Peito", "crucifixo-polia-baixa": "Peito", "elevacao-lateral-polia": "Ombros", "remada-articulada": "Costas", "remada-supinada": "Costas", "triceps-unilateral": "Tríceps"};
+const GMAP={"supino-inclinado-barra": "Peito", "supino-declinado-halter": "Peito", "supino-pegada-neutra": "Peito", "supino-inclinado-neutro": "Peito", "crucifixo-declinado": "Peito", "pullover": "Peito", "flexao-pes-elevados": "Peito", "desenvolvimento-maquina": "Ombros", "desenvolvimento-smith": "Ombros", "elevacao-frontal-anilha": "Ombros", "elevacao-frontal-polia": "Ombros", "elevacao-lateral-unilateral": "Ombros", "crucifixo-invertido-maquina": "Ombros", "crucifixo-invertido-polia": "Ombros", "remada-alta-polia": "Ombros", "encolhimento-halter": "Trapézio", "triceps-supinado": "Tríceps", "triceps-barra-v": "Tríceps", "triceps-testa-halter": "Tríceps", "triceps-frances-unilateral": "Tríceps", "rosca-inversa": "Antebraço", "rosca-barra-w": "Bíceps", "rosca-martelo-corda": "Bíceps", "rosca-spider": "Bíceps", "rosca-scott-martelo": "Bíceps", "rosca-punho": "Antebraço", "barra-fixa-supinada": "Costas", "remada-invertida": "Costas", "remada-curvada-halteres": "Costas", "good-morning": "Posteriores", "agachamento-frontal": "Quadríceps", "agachamento-halteres": "Quadríceps", "agachamento-peso-corporal": "Quadríceps", "avanco-caminhando": "Quadríceps", "afundo-halteres": "Quadríceps", "agachamento-split": "Quadríceps", "subida-banco": "Quadríceps", "flexora-em-pe": "Posteriores", "terra-sumo": "Posteriores", "gluteo-quatro-apoios": "Glúteos", "aducao-polia": "Adutores", "panturrilha-smith": "Panturrilha", "panturrilha-halter": "Panturrilha", "abdominal-obliquo": "Abdômen", "abdominal-infra": "Abdômen", "giro-russo": "Abdômen", "abdominal-bicicleta": "Abdômen", "roda-abdominal": "Abdômen", "elevacao-pernas-barra": "Abdômen", "escalador": "Abdômen", "abdominal-canivete": "Abdômen", "prancha-lateral": "Abdômen", "caminhada-fazendeiro": "Antebraço", "kettlebell-swing": "Glúteos", "pular-corda": "Outros", "salto-caixa": "Quadríceps", "agachamento-salto": "Quadríceps", "supino-inclinado-halter": "Peito", "supino-declinado": "Peito", "supino-halter": "Peito", "supino-fechado": "Tríceps", "supino-maquina": "Peito", "supino-reto": "Peito", "crucifixo-inclinado": "Peito", "crossover": "Peito", "crucifixo-maquina": "Peito", "crucifixo": "Peito", "flexao": "Peito", "paralelas": "Peito", "arnold": "Ombros", "desenvolvimento-barra": "Ombros", "desenvolvimento": "Ombros", "elevacao-frontal": "Ombros", "elevacao-lateral": "Ombros", "crucifixo-invertido": "Ombros", "face-pull": "Ombros", "remada-alta": "Ombros", "encolhimento": "Trapézio", "triceps-corda": "Tríceps", "triceps-frances": "Tríceps", "triceps-testa": "Tríceps", "triceps-coice": "Tríceps", "triceps-banco": "Tríceps", "triceps-polia": "Tríceps", "puxada-supinada": "Costas", "puxada-triangulo": "Costas", "pulldown": "Costas", "puxada": "Costas", "barra-fixa": "Costas", "remada-unilateral": "Costas", "remada-baixa": "Costas", "remada-cavalinho": "Costas", "remada-curvada": "Costas", "levantamento-terra": "Lombar", "hiperextensao": "Lombar", "rosca-martelo": "Bíceps", "rosca-scott": "Bíceps", "rosca-concentrada": "Bíceps", "rosca-inclinada": "Bíceps", "rosca-alternada": "Bíceps", "rosca-polia": "Bíceps", "rosca-direta": "Bíceps", "agachamento-hack": "Quadríceps", "agachamento-bulgaro": "Quadríceps", "agachamento-goblet": "Quadríceps", "agachamento-sumo": "Quadríceps", "agachamento-smith": "Quadríceps", "agachamento": "Quadríceps", "leg-press": "Quadríceps", "afundo": "Quadríceps", "cadeira-extensora": "Quadríceps", "mesa-flexora": "Posteriores", "cadeira-flexora": "Posteriores", "stiff": "Posteriores", "rdl": "Posteriores", "elevacao-pelvica": "Glúteos", "ponte-gluteo": "Glúteos", "gluteo-cabo": "Glúteos", "cadeira-abdutora": "Abdutores", "cadeira-adutora": "Adutores", "panturrilha-sentado": "Panturrilha", "panturrilha-leg": "Panturrilha", "panturrilha": "Panturrilha", "abdominal-polia": "Abdômen", "elevacao-pernas": "Abdômen", "prancha": "Abdômen", "abdominal": "Abdômen", "supino-articulado": "Peito", "supino-inclinado-smith": "Peito", "supino-inclinado-articulado": "Peito", "crucifixo-polia-baixa": "Peito", "elevacao-lateral-polia": "Ombros", "remada-articulada": "Costas", "remada-supinada": "Costas", "triceps-unilateral": "Tríceps"};
 const GRUPOS=['Peito','Costas','Ombros','Trapézio','Bíceps','Tríceps','Antebraço','Quadríceps','Posteriores','Glúteos','Adutores','Abdutores','Panturrilha','Abdômen','Lombar','Outros'];
 const GKW=[['peit','Peito'],['supino','Peito'],['crucifixo','Peito'],['costa','Costas'],['dorsal','Costas'],['remada','Costas'],['puxada','Costas'],['ombro','Ombros'],['deltoid','Ombros'],['desenvolvimento','Ombros'],['trapezio','Trapézio'],['tricep','Tríceps'],['bicep','Bíceps'],['rosca','Bíceps'],['antebraco','Antebraço'],['punho','Antebraço'],['quadricep','Quadríceps'],['agachamento','Quadríceps'],['extensora','Quadríceps'],['posterior','Posteriores'],['flexora','Posteriores'],['stiff','Posteriores'],['banco romano','Posteriores'],['extensao de quadril','Posteriores'],['good morning','Posteriores'],['levantamento terra','Posteriores'],['glute','Glúteos'],['pelvica','Glúteos'],['abdut','Abdutores'],['adut','Adutores'],['pantur','Panturrilha'],['gemeo','Panturrilha'],['abdom','Abdômen'],['prancha','Abdômen'],['lombar','Lombar']];
 function grupoDe(name,g){if(g&&GRUPOS.includes(g))return g;{const c=libEntrada(name);if(c&&c.grupo&&GRUPOS.includes(c.grupo))return c.grupo;}const f=libGif(name);if(f&&GMAP[f])return GMAP[f];const n=norm(name);for(const[k,v]of GKW)if(n.includes(k))return v;return 'Outros'}
@@ -236,7 +260,7 @@ async function openAluno(id) {
     T.cur.dados = (pl && pl.dados) || { planos: [], meta: 4 }; if (!Array.isArray(T.cur.dados.planos)) T.cur.dados.planos = []; T.cur.dados.planos.sort(byName);
     T.cur.hist = (ses || []).map(rowToHist); T.cur.notas = (est && est.notas) || {}; T.cur.ativo = est && est.ativo;
   } catch (e) { toast(errMsg(e)); }
-  T.cur.loading = false; render();
+  T.cur.loading = false; render(); agendaSinc(2500);
 }
 let plT = null, plBusy = false, plAgain = false;
 function savePlanos() { ui.saving = 'Salvando…'; setSaveSt(); clearTimeout(plT); plT = setTimeout(pushPlanos, 800); }
@@ -437,8 +461,8 @@ function edHSheet(keep) {
 }
 function calcPRs(H) { const best = {}; H.slice().sort((a, b) => a.start - b.start).forEach(h => { let n = 0, top = null; h.ex.forEach(e => { const k = gk(e.name), m = Math.max(0, ...e.sets.map(s => num(s.kg))); if (k in best && m > best[k]) { n++; const d = m - best[k]; if (!top || d / Math.max(1, best[k]) > top.r) top = { n: e.name, kg: m, r: d / Math.max(1, best[k]) }; } if (!(k in best) || m > best[k]) best[k] = m; }); h.prs = n; h.prTop = top; }); }
 function fotoSeg() { const b = (v, l) => `<button class="${ui.ftab === v ? 'on' : ''}" aria-pressed="${ui.ftab === v}" data-act="ftab" data-v="${v}">${l}</button>`; return `<div class="seg" role="group" aria-label="Fotos ou medidas">${b('fotos', 'Fotos')}${b('medidas', 'Medidas')}</div>`; }
-function vMedAluno() { return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Evolução</h1></header>${evoSeg('fotos')}${fotoSeg()}` + M.vAluno(S, ui); }
-function evoSeg(at) { const b = (v, l, act) => `<button class="${at === v ? 'on' : ''}" aria-pressed="${at === v}" data-act="${act}" data-v="${v}">${l}</button>`; return `<div class="seg s3" role="group" aria-label="Evolução">${b('list', 'Sessões', 'evo')}${b('prog', 'Cargas', 'evo')}${b('fotos', 'Fotos', 'evo')}</div>`; }
+function vMedAluno() { return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Evolução</h1></header>${evoSeg('medidas')}` + M.vAluno(S, ui); }
+function evoSeg(at) { const b = (v, l, act) => `<button class="${at === v ? 'on' : ''}" aria-pressed="${at === v}" data-act="${act}" data-v="${v}">${l}</button>`; return `<div class="seg s4" role="group" aria-label="Evolução">${b('list', 'Sessões', 'evo')}${b('prog', 'Cargas', 'evo')}${b('fotos', 'Fotos', 'evo')}${b('medidas', 'Medidas', 'evo')}</div>`; }
 function histView(H, canDel, aluno) {
   calcPRs(H);
   const seg = aluno ? evoSeg(ui.hm) : `<div class="seg" role="group"><button class="${ui.hm === 'list' ? 'on' : ''}" aria-pressed="${ui.hm === 'list'}" data-act="hm" data-v="list">Sessões</button><button class="${ui.hm === 'prog' ? 'on' : ''}" aria-pressed="${ui.hm === 'prog'}" data-act="hm" data-v="prog">Cargas</button></div>`;
@@ -480,9 +504,10 @@ function vAluno() {
   if (ui.pid) return vPlanEdit();
   const head = `<header class="top"><button class="link" style="padding:0" data-act="backAlunos">‹ Alunos</button><div class="hd-acts"><span class="muted sm" id="saveSt" style="margin:0">${esc(ui.saving)}</span><button class="btn ghost small ib-btn" data-act="chatAbrir" data-id="${esc(a.id)}">Conversa<span class="bd2" data-badge="${esc(a.id)}" hidden></span></button></div></header>
   <h1 class="h1s" style="margin-bottom:4px">${esc(a.nome)}</h1><p class="muted sm" style="margin:0 0 16px">${esc(a.objetivo || a.email)}</p>
-  <div class="seg s6">${[['treinos', 'Treinos'], ['cardio', 'Cardio'], ['hist', 'Histórico'], ['fotos', 'Fotos'], ['anam', 'Anamnese'], ['dados', 'Dados']].map(([k, l]) => `<button class="${ui.atab === k ? 'on' : ''}" data-act="atab" data-v="${k}">${l}</button>`).join('')}</div>`;
+  <div class="seg s6 s7">${[['treinos', 'Treinos'], ['cardio', 'Cardio'], ['hist', 'Histórico'], ['fotos', 'Fotos'], ['medidas', 'Medidas'], ['anam', 'Anamnese'], ['dados', 'Dados']].map(([k, l]) => `<button class="${ui.atab === k ? 'on' : ''}" data-act="atab" data-v="${k}">${l}</button>`).join('')}</div>`;
   if (ui.atab === 'cardio') return head + CD.vTreinador(c);
-  if (ui.atab === 'fotos') return head + (ui.ftab === 'medidas' ? (ui.md ? '' : fotoSeg()) + M.vTreinador(c, ui) : fotoSeg() + X.vFotosTreinador(c, ui));
+  if (ui.atab === 'fotos') return head + X.vFotosTreinador(c, ui);
+  if (ui.atab === 'medidas') return head + M.vTreinador(c, ui);
   if (ui.atab === 'anam') return head + X.vAnamTreinador(c, ui);
   if (c.loading) return head + `<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-seg"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>`;
   if (ui.atab === 'hist') {
@@ -556,7 +581,7 @@ function vPlanEdit() {
 /* ================= treinador: biblioteca de exercícios ================= */
 function libItens() {
   const L = GL.map(([f, pt]) => { const o = libBase(f); const nome = (o && o.nome) || pt; return { key: 'b:' + f, base: f, row: o, nome, grupo: (o && o.grupo) || GMAP[f] || grupoDe(pt, ''), grupo2: (o && o.grupo2) || '', img: (o && okUrl(o.midia)) ? o.midia : 'gifs/' + f + '.gif', proprio: false, editado: !!o, oculto: !!(o && o.oculto) }; });
-  LIBX.filter(x => !x.base).forEach(x => L.push({ key: 'c:' + x.id, base: null, row: x, nome: x.nome, grupo: x.grupo || grupoDe(x.nome, ''), grupo2: x.grupo2 || '', img: okUrl(x.midia) ? x.midia : null, proprio: true, editado: false, oculto: !!x.oculto }));
+  LIBX.filter(x => !x.base).forEach(x => L.push({ key: 'c:' + x.id, base: null, row: x, nome: x.nome, grupo: x.grupo || grupoDe(x.nome, ''), grupo2: x.grupo2 || '', img: okUrl(x.midia) ? x.midia : (libGif(x.nome) ? 'gifs/' + libGif(x.nome) + '.gif' : null), proprio: true, editado: false, oculto: !!x.oculto }));
   return L.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 }
 const midiaTag = (src, cls) => src ? (isVid(src) ? `<video class="${cls || ''}" src="${esc(src)}" muted playsinline loop autoplay preload="metadata"></video>` : `<img class="${cls || ''}" src="${esc(src)}" alt="" loading="lazy">`) : `<div class="${cls || ''} ph">sem mídia</div>`;
@@ -902,7 +927,7 @@ const A = {
   restSkip: () => { rest = null; tick(); },
   hm: d => { ui.hm = d.v; render(); },
   cstMes: () => { ui.cstMes = !ui.cstMes; keepRender(); },
-  evo: d => { if (d.v === 'fotos') return A.tab({ v: 'fotos' }); ui.hm = d.v; if (ui.view !== 'hist') A.tab({ v: 'hist' }); else render(); },
+  evo: async d => { if (d.v === 'fotos' || d.v === 'medidas') { ui.ftab = d.v; ui.md = null; await A.tab({ v: 'fotos' }); if (d.v === 'medidas') A.ftab({ v: 'medidas' }); return; } ui.hm = d.v; if (ui.view !== 'hist') A.tab({ v: 'hist' }); else render(); },
   editHist: d => { const H = ME.role === 'aluno' ? S.history : T.cur.hist, h = H.find(x => x.id === d.id); if (!h) return; ui.edH = { id: h.id, nome: h.name, ex: h.ex.map(e => ({ ...e, g: grupoDe(e.name, e.g), g2: e.g2 || '', sets: e.sets.map(s => ({ ...s, kg: String(num(s.kg)).replace('.', ','), reps: String(num(s.reps)) })) })) }; edHSheet(); },
   edHAdd: d => { const e = ui.edH.ex[+d.ei], l = e.sets[e.sets.length - 1] || { kg: '0', reps: '0' }; e.sets.push({ kg: l.kg, reps: l.reps }); edHSheet(true); },
   edHDel: d => { ui.edH.ex[+d.ei].sets.splice(+d.si, 1); edHSheet(true); },
@@ -946,6 +971,7 @@ const A = {
   },
   atab: async d => {
     ui.atab = d.v; ui.anamVer = null; ui.md = null; render(); const c = T.cur; if (!c) return;
+    if (d.v === 'medidas') return A.ftab({ v: 'medidas' });
     if (d.v === 'cardio' && c.cardioLogs === undefined) { CD.loadLogs(c.aluno.id).then(l => { c.cardioLogs = l; if (ui.atab === 'cardio') keepRender(); }).catch(() => { c.cardioLogs = []; }); }
     try { if (d.v === 'fotos' && c.fotos == null) { c.fotos = await X.loadFotos(c.aluno.id); render(); } if (d.v === 'anam' && c.anam == null) { c.anam = await X.loadAnam(c.aluno.id); render(); } }
     catch (e) { if (d.v === 'fotos') c.fotos = []; else c.anam = []; toast('Não consegui carregar: ' + errMsg(e)); render(); }
@@ -1002,7 +1028,7 @@ const A = {
   pkOpen: d => { ui.pk = { mode: d.mode, i: +d.i, q: '' }; pkSheet(); setTimeout(() => { const q = $('#pkQ'); if (q) q.focus(); }, 60); },
   pkPick: d => {
     const P = ui.pk; if (!P) return; const n = d.n;
-    if (P.mode === 'plan') { const ex = curPlan().ex[P.i]; ex.name = n; ex.gif = ''; ex.g = ''; const le = libEntrada(n); ex.g2 = (le && le.grupo2) || ''; savePlanos(); ui.pk = null; closeSheet(); keepRender(); toast('Exercício substituído. Séries, cargas e descanso foram mantidos.'); }
+    if (P.mode === 'plan') { const ex = curPlan().ex[P.i]; ex.name = n; ex.gif = ''; ex.g = ''; const le = libEntrada(n); ex.g2 = (le && le.grupo2) || ''; savePlanos(); ui.pk = null; closeSheet(); keepRender(); toast('Exercício substituído. Séries, cargas e descanso foram mantidos.'); agendaSinc(); }
     else { const e = ui.edH.ex[P.i]; e.name = n; e.g = grupoDe(n, ''); e.g2 = ''; ui.pk = null; edHSheet(); }
   },
   pkCancel: () => { const P = ui.pk; ui.pk = null; if (P && P.mode === 'edh') edHSheet(); else closeSheet(); },
@@ -1061,6 +1087,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (CH.onChange(t) || X.onChange(t) || M.onChange(t)) return;
+  if (t.dataset && t.dataset.pe === 'name') agendaSinc(900);
   if (t.dataset && t.dataset.libup && t.files && t.files[0] && ui.lb) {
     const f = t.files[0]; if (f.size > 25 * 1024 * 1024) return toast('Arquivo muito grande (máx. 25 MB).');
     const ext = (f.name.split('.').pop() || 'gif').toLowerCase().replace(/[^a-z0-9]/g, '') || 'gif', path = 'biblioteca/' + Date.now() + '-' + rid() + '.' + ext;
@@ -1077,7 +1104,7 @@ document.addEventListener('change', async e => {
     const ext = (f.name.split('.').pop() || 'gif').toLowerCase().replace(/[^a-z0-9]/g, '');
     const path = T.cur.aluno.id + '/' + Date.now() + '-' + rid() + '.' + ext;
     toast('Enviando GIF…');
-    try { await ok(sb.storage.from('midia').upload(path, f, { contentType: f.type || 'image/gif', upsert: false })); const { data } = sb.storage.from('midia').getPublicUrl(path); p.ex[xi].gif = data.publicUrl; savePlanos(); keepRender(); toast('GIF enviado.'); }
+    try { await ok(sb.storage.from('midia').upload(path, f, { contentType: f.type || 'image/gif', upsert: false })); const { data } = sb.storage.from('midia').getPublicUrl(path); p.ex[xi].gif = data.publicUrl; savePlanos(); keepRender(); toast('GIF enviado.'); agendaSinc(); }
     catch (err) { toast('Falha no envio: ' + errMsg(err)); }
   }
 });

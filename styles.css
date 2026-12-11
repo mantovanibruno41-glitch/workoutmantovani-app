@@ -808,3 +808,9 @@ body.kb .cmp-bar{bottom:calc(env(safe-area-inset-bottom) + 8px)}
 @media(max-width:380px){.md-kv{grid-template-columns:1fr}.g3f{grid-template-columns:1fr 1fr}}
 .g2f input,.g3f input,.md-g input{width:100%;min-width:0}
 .md-t th[scope=row] small{color:var(--mut);font-weight:400;font-size:12px}
+
+/* Evolução com 4 opções e painel do aluno com 7 abas */
+.seg.s4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.seg.s4 button{padding:0 2px;font-size:14px}
+.seg.s7{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(min-width:1024px){body.wide .seg.s7{grid-template-columns:repeat(7,minmax(0,1fr))}}
