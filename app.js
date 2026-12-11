@@ -181,6 +181,7 @@ function guardarGifs() {
 function abrirDeLink(h) {
   h = h || location.hash; if (!h) return;
   if (h.startsWith('#treino')) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } if (ME.role === 'aluno') A.tab({ v: 'workout' }); return; }
+  if (h.startsWith('#sessao')) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } const id = h.split(':')[1]; if (ME.role === 'treinador' && id && T.alunos.some(a => a.id === id)) openAluno(id, 'hist'); return; }
   if (!h.startsWith('#duvidas')) return;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
   if (ME.role === 'aluno') A.tab({ v: 'duvidas' });
@@ -316,9 +317,9 @@ async function loadAlunos() {
   const [rows, res] = await Promise.all([ok(sb.from('alunos').select('*').order('nome')), ok(sb.rpc('resumo_alunos'))]);
   T.alunos = rows || []; T.res = Object.fromEntries((res || []).map(r => [r.aluno_id, r]));
 }
-async function openAluno(id) {
+async function openAluno(id, tab) {
   const a = T.alunos.find(x => x.id === id); if (!a) return;
-  ui.aid = id; ui.atab = 'treinos'; ui.pid = null; ui.view = 'aluno'; ui.hm = 'list'; ui.exSel = null;
+  ui.aid = id; ui.atab = tab || 'treinos'; ui.pid = null; ui.view = 'aluno'; ui.hm = 'list'; ui.exSel = null;
   T.cur = { aluno: a, dados: { planos: [], meta: 4 }, hist: [], notas: {}, loading: true }; render();
   try {
     const [pl, ses, est] = await Promise.all([
