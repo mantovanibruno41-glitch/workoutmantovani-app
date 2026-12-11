@@ -65,7 +65,8 @@ async function sincLib() {
 const METHODS_BASE = [['normal', 'Normal', 'Série convencional'], ['aquec', 'Aquecimento', 'Série leve de preparação'], ['reconh', 'Reconhecimento', 'Teste da carga antes das válidas'], ['drop', 'Drop-set', 'Reduza a carga e siga sem descanso'], ['rest', 'Rest-pause', 'Pausa de 10–20s e mais reps'], ['biset', 'Bi-set', 'Emende com o próximo exercício'], ['cluster', 'Cluster', 'Mini pausas dentro da série'], ['falha', 'Até a falha', 'Reps até a falha concêntrica'], ['negativa', 'Negativa', 'Excêntrica lenta, 3–5s'], ['isometria', 'Isometria', 'Pausa segurando na contração'], ['parcial', 'Parciais', 'Reps parciais no fim da série'], ['outro', 'Outro', 'Escreva o método no detalhe']];
 /* métodos criados pelo treinador (tabela metodos_lib): entram na lista antes de "Outro" */
 let MX = [], METHODS = METHODS_BASE.slice();
-function aplicaMetodos() { const outro = METHODS_BASE.find(m => m[0] === 'outro'); METHODS = METHODS_BASE.filter(m => m[0] !== 'outro').concat(MX.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(x => ['c_' + x.id, x.nome, x.descricao || '']), [outro]); }
+const mxBase = id => MX.find(x => x.base === id);
+function aplicaMetodos() { const ed = m => { const o = mxBase(m[0]); return o ? [m[0], o.nome || m[1], o.descricao != null ? o.descricao : m[2]] : m; }; const outro = METHODS_BASE.find(m => m[0] === 'outro'); METHODS = METHODS_BASE.filter(m => m[0] !== 'outro').map(ed).concat(MX.filter(x => !x.base).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(x => ['c_' + x.id, x.nome, x.descricao || '']), [ed(outro)]); }
 async function loadMetodos() { try { MX = (await ok(sb.from('metodos_lib').select('*'))) || []; } catch (e) { } aplicaMetodos(); }
 const mNome = s => METHODS.some(m => m[0] === s.m) ? mName(s.m) : (s.mn || mName(s.m));
 const mName = id => (METHODS.find(m => m[0] === id) || [0, String(id || '').startsWith('c_') ? 'Método' : ''])[1];
@@ -673,7 +674,7 @@ function vBiblio() {
 }
 const bibSeg = at => `<div class="seg" style="margin-bottom:16px">${[['ex', 'Exercícios'], ['metodos', 'Métodos']].map(([k, l]) => `<button class="${k === at ? 'on' : ''}" data-act="bibTab" data-v="${k}" aria-pressed="${k === at}">${l}</button>`).join('')}</div>`;
 function vMetodos() {
-  const pad = METHODS_BASE.filter(m => m[0] !== 'outro'), meus = MX.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+  const pad = METHODS.filter(m => !String(m[0]).startsWith('c_')), meus = MX.filter(x => !x.base).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
   const linha = (nome, desc, extra) => `<span class="mx-t"><b>${esc(nome)}</b>${desc ? `<small>${esc(desc)}</small>` : ''}</span>${extra || ''}`;
   return `<header class="top tr-top" style="justify-content:space-between"><button class="link" style="padding:0" data-act="backAlunos">‹ Alunos</button><button class="btn pri small" data-act="mxNovo">Novo método</button></header>
   <header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Métodos</h1></header>
@@ -682,15 +683,16 @@ function vMetodos() {
   <h3 class="mx-h">Seus métodos</h3>
   ${meus.length ? `<div class="card mx-l">${meus.map(x => `<button class="mx-i" data-act="mxEdit" data-id="${esc(x.id)}">${linha(x.nome, x.descricao, '<span class="chev">›</span>')}</button>`).join('')}</div>` : `<div class="card empty">Nenhum método criado ainda.<div style="margin-top:12px"><button class="btn pri small" data-act="mxNovo">Criar método</button></div></div>`}
   <h3 class="mx-h">Métodos padrão</h3>
-  <div class="card mx-l">${pad.map(m => `<div class="mx-i">${linha(m[1], m[2])}</div>`).join('')}</div>`;
+  <p class="muted sm" style="margin:0 0 8px">Toque em um método para mudar o nome ou a descrição.</p><div class="card mx-l">${pad.map(m => `<button class="mx-i" data-act="mxEditBase" data-id="${esc(m[0])}">${linha(m[1], m[2], `${mxBase(m[0]) ? '<i class="lib-b">Editado</i>' : ''}<span class="chev">›</span>`)}</button>`).join('')}</div>`;
 }
 function mxSheet() {
   const D = ui.mxEd || { nome: '', descricao: '' };
-  sheet(`<h2>${D.id ? 'Editar método' : 'Novo método'}</h2>
+  const orig = D.base ? METHODS_BASE.find(m => m[0] === D.base) : null;
+  sheet(`<h2>${D.id || D.base ? 'Editar método' : 'Novo método'}</h2>${orig ? `<p class="muted sm">Método padrão${D.row ? ` (original: ${esc(orig[1])})` : ''}. A mudança vale para todas as fichas e aparece para os alunos.</p>` : ''}
   <label class="f">Nome do método<input id="mxNome" maxlength="40" value="${esc(D.nome)}" placeholder="Ex.: FST-7, Pico de contração"></label>
   <label class="f">Descrição<textarea id="mxDesc" rows="4" maxlength="400" placeholder="Como o aluno deve executar. Ex.: 7 séries de 10 a 12 reps com 30 a 45 s de descanso">${esc(D.descricao || '')}</textarea></label>
-  <div class="stack"><button class="btn pri" data-act="mxSalvar">Salvar</button>${D.id ? '<button class="btn ghost" data-act="mxExcluir">Excluir método</button>' : ''}<button class="link mute" data-act="close">Cancelar</button></div>`);
-  setTimeout(() => { const i = $('#mxNome'); if (i && !D.id) i.focus(); }, 60);
+  <div class="stack"><button class="btn pri" data-act="mxSalvar">Salvar</button>${D.base ? (D.row ? '<button class="btn ghost" data-act="mxRestaurar">Voltar ao original</button>' : '') : D.id ? '<button class="btn ghost" data-act="mxExcluir">Excluir método</button>' : ''}<button class="link mute" data-act="close">Cancelar</button></div>`);
+  setTimeout(() => { const i = $('#mxNome'); if (i && !D.id && !D.base) i.focus(); }, 60);
 }
 function libSheet() {
   const D = ui.lb, padrao = !!D.base, gl = padrao ? GL.find(x => x[0] === D.base) : null;
@@ -1101,20 +1103,22 @@ const A = {
   abrirBiblio: () => { ui.view = 'biblio'; render(); scrollTo(0, 0); },
   bibTab: d => { ui.bt = d.v; render(); scrollTo(0, 0); },
   mxNovo: () => { ui.mxAlvo = null; ui.mxEd = { nome: '', descricao: '' }; mxSheet(); },
+  mxEditBase: d => { const m = METHODS.find(x => x[0] === d.id); if (!m) return; const r = mxBase(d.id); ui.mxAlvo = null; ui.mxEd = { base: d.id, id: r && r.id, row: r || null, nome: m[1], descricao: m[2] || '' }; mxSheet(); },
+  mxRestaurar: async () => { const D = ui.mxEd; if (!D || !D.row) return; try { await ok(sb.from('metodos_lib').delete().eq('id', D.row.id)); MX = MX.filter(x => x.id !== D.row.id); aplicaMetodos(); ui.mxEd = null; closeSheet(); render(); toast('Método voltou ao original.'); } catch (e) { toast('Não consegui restaurar: ' + errMsg(e)); } },
   mxEdit: d => { const x = MX.find(m => m.id === d.id); if (!x) return; ui.mxAlvo = null; ui.mxEd = { id: x.id, nome: x.nome, descricao: x.descricao || '' }; mxSheet(); },
   mxSalvar: async () => {
     const D = ui.mxEd; if (!D || D.busy) return; const nome = ($('#mxNome').value || '').trim(), descricao = ($('#mxDesc').value || '').trim();
     if (!nome) { toast('Dê um nome ao método.'); $('#mxNome').focus(); return; }
-    if (METHODS.some(m => norm(m[1]) === norm(nome) && m[0] !== 'c_' + D.id)) { toast('Já existe um método com esse nome.'); return; }
+    if (METHODS.some(m => norm(m[1]) === norm(nome) && m[0] !== (D.base || 'c_' + D.id))) { toast('Já existe um método com esse nome.'); return; }
     D.busy = true;
     try {
-      const row = { nome, descricao: descricao || null, atualizado_em: new Date().toISOString() };
+      const row = { nome, descricao: descricao || null, atualizado_em: new Date().toISOString() }; if (D.base) row.base = D.base;
       const r = D.id ? await ok(sb.from('metodos_lib').update(row).eq('id', D.id).select().single()) : await ok(sb.from('metodos_lib').insert(row).select().single());
       MX = MX.filter(x => x.id !== r.id).concat([r]); aplicaMetodos();
       const alvo = ui.mxAlvo; ui.mxAlvo = null; ui.mxEd = null; closeSheet();
       if (alvo) { const p = curPlan(), ex = p && p.ex[alvo.xi]; if (ex) { if (!Array.isArray(ex.sp) || !ex.sp.length) ex.sp = spOf(ex).map(x => ({ ...x })); const rw = ex.sp[alvo.si]; if (rw) { rw.m = 'c_' + r.id; syncSp(ex); savePlanos(); } } keepRender(); }
       else render();
-      toast(D.id ? 'Método atualizado.' : `“${nome}” criado. Já aparece na escolha de método da ficha.`);
+      toast(D.id || D.base ? 'Método atualizado.' : `“${nome}” criado. Já aparece na escolha de método da ficha.`);
     } catch (e) { D.busy = false; toast('Não consegui salvar: ' + errMsg(e)); }
   },
   mxExcluir: () => { const D = ui.mxEd; if (!D) return; sheet(`<h2>Excluir método</h2><p class="muted">“${esc(D.nome)}” sai da lista. Os treinos já registrados continuam mostrando o nome dele; nas fichas que usam esse método, troque por outro.</p><div class="stack"><button class="btn danger" data-act="mxExcluirOk">Excluir</button><button class="btn ghost" data-act="close">Cancelar</button></div>`); },
