@@ -613,7 +613,7 @@ function syncSp(ex) { const sp = ex.sp; ex.sets = sp.length; const r = sp.map(x 
 const methodOpts = cur => METHODS.map(m => `<option value="${m[0]}"${m[0] === (cur || 'normal') ? ' selected' : ''}>${esc(m[1])}</option>`).join('') + (ME.role === 'treinador' ? '<option value="__novo">+ Criar método…</option>' : '');
 /* ---------- busca de exercícios (biblioteca + nomes já usados) ---------- */
 function exLib() {
-  const m = new Map(); GL.forEach(([f, pt, al]) => { const o = libBase(f); if (o && o.oculto) return; const n = (o && o.nome) || pt; m.set(norm(n), { n, f, img: gifSrc({ name: n }) || 'gifs/' + f + '.gif', al: al.map(norm).concat(o && o.apelidos ? o.apelidos.split(',').map(norm) : []) }); });
+  const m = new Map(); GL.forEach(([f, pt, al]) => { const o = libBase(f); if (o && (o.oculto || o.excluido)) return; const n = (o && o.nome) || pt; m.set(norm(n), { n, f, img: gifSrc({ name: n }) || 'gifs/' + f + '.gif', al: al.map(norm).concat(o && o.apelidos ? o.apelidos.split(',').map(norm) : []) }); });
   LIBX.filter(x => !x.base && !x.oculto).forEach(x => m.set(norm(x.nome), { n: x.nome, f: null, img: okUrl(x.midia) ? x.midia : null, al: x.apelidos ? x.apelidos.split(',').map(norm) : [] }));
   const P = (T.cur && T.cur.dados && T.cur.dados.planos) || S.plans || [];
   P.forEach(p => (p.ex || []).forEach(e => { const k = norm(e.name); if (e.name && e.name.trim() && !m.has(k)) m.set(k, { n: e.name.trim(), f: libGif(e.name), img: gifSrc(e), al: [] }); }));
@@ -661,8 +661,9 @@ function vPlanEdit() {
 function libItens() {
   const L = GL.map(([f, pt]) => { const o = libBase(f); const nome = (o && o.nome) || pt; return { key: 'b:' + f, base: f, row: o, nome, grupo: (o && o.grupo) || GMAP[f] || grupoDe(pt, ''), grupo2: (o && o.grupo2) || '', img: (o && okUrl(o.midia)) ? o.midia : 'gifs/' + f + '.gif', proprio: false, editado: !!o, oculto: !!(o && o.oculto) }; });
   LIBX.filter(x => !x.base).forEach(x => L.push({ key: 'c:' + x.id, base: null, row: x, nome: x.nome, grupo: x.grupo || grupoDe(x.nome, ''), grupo2: x.grupo2 || '', img: okUrl(x.midia) ? x.midia : (libGif(x.nome) ? 'gifs/' + libGif(x.nome) + '.gif' : null), proprio: true, editado: false, oculto: !!x.oculto }));
-  return L.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
+  return L.filter(x => !(x.row && x.row.excluido)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 }
+const libExcluidos = () => LIBX.filter(x => x.base && x.excluido).map(x => ({ id: x.id, base: x.base, nome: x.nome || ((GL.find(g => g[0] === x.base) || [])[1]) || x.base })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 const midiaTag = (src, cls) => src ? (isVid(src) ? `<video class="${cls || ''}" src="${esc(src)}" muted playsinline loop autoplay preload="metadata"></video>` : `<img class="${cls || ''}" src="${esc(src)}" alt="" loading="lazy">`) : `<div class="${cls || ''} ph">sem mídia</div>`;
 function vBiblio() {
   if (ui.bt === 'metodos') return vMetodos();
@@ -673,7 +674,7 @@ function vBiblio() {
   <header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Exercícios</h1></header>
   ${bibSeg('ex')}<div class="lib-bar"><label class="f lib-q">Buscar<input id="bq" autocomplete="off" value="${esc(ui.bq || '')}" placeholder="Nome do exercício"></label><label class="f">Grupo<select id="bg"><option value="">Todos</option>${grupos.map(x => `<option${x === g ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label><button class="btn pri lib-novo" data-act="libNovo">Novo exercício</button></div>
   <p class="muted sm" style="margin:0 0 12px">${L.length} de ${all.length} exercícios · ${all.filter(x => x.proprio).length} criados por você</p>
-  <div class="lib-g">${L.map(x => `<button class="card lib-i${x.oculto ? ' off' : ''}" data-act="libEdit" data-k="${esc(x.key)}">${midiaTag(x.img, 'lib-m')}<span class="lib-t"><b>${esc(U(x.nome))}</b><small>${esc(x.grupo)}${x.grupo2 ? ' + ' + esc(x.grupo2) : ''}</small>${x.proprio ? '<i class="lib-b">Seu</i>' : x.oculto ? '<i class="lib-b">Oculto</i>' : x.editado ? '<i class="lib-b">Editado</i>' : ''}</span></button>`).join('') || '<div class="card empty">Nenhum exercício encontrado.</div>'}</div>`;
+  <div class="lib-g">${L.map(x => `<button class="card lib-i${x.oculto ? ' off' : ''}" data-act="libEdit" data-k="${esc(x.key)}">${midiaTag(x.img, 'lib-m')}<span class="lib-t"><b>${esc(U(x.nome))}</b><small>${esc(x.grupo)}${x.grupo2 ? ' + ' + esc(x.grupo2) : ''}</small>${x.proprio ? '<i class="lib-b">Seu</i>' : x.oculto ? '<i class="lib-b">Oculto</i>' : x.editado ? '<i class="lib-b">Editado</i>' : ''}</span></button>`).join('') || '<div class="card empty">Nenhum exercício encontrado.</div>'}</div>${libExcluidos().length ? `<button class="link mute" style="display:block;margin:20px auto 0" data-act="libExcluidos">Excluídos (${libExcluidos().length}) · Restaurar</button>` : ''}`;
 }
 const bibSeg = at => `<div class="seg" style="margin-bottom:16px">${[['ex', 'Exercícios'], ['metodos', 'Métodos']].map(([k, l]) => `<button class="${k === at ? 'on' : ''}" data-act="bibTab" data-v="${k}" aria-pressed="${k === at}">${l}</button>`).join('')}</div>`;
 function vMetodos() {
@@ -706,12 +707,12 @@ function libSheet() {
   <div class="fields" style="margin-top:16px"><label class="f">Nome<input data-lb="nome" value="${esc(D.nome || '')}" placeholder="Ex.: Remada cavalinho com apoio"></label>
   <div class="g2f"><label class="f">Grupo muscular<select data-lb="grupo">${GRUPOS.map(g => `<option${g === D.grupo ? ' selected' : ''}>${g}</option>`).join('')}</select></label><label class="f">2º grupo (opcional)<select data-lb="grupo2">${g2Opts(D.grupo2)}</select></label></div>
   <label class="f">Outros nomes para a busca<input data-lb="apelidos" value="${esc(D.apelidos || '')}" placeholder="Separados por vírgula. Ex.: T-bar, remada T"></label></div>
-  <div class="stack"><button class="btn pri" data-act="libSalvar">Salvar</button>${padrao ? `<button class="btn ghost" data-act="libOcultar">${D.oculto ? 'Mostrar na busca' : 'Ocultar da busca'}</button>${D.id ? '<button class="link mute" data-act="libRestaurar">Restaurar original</button>' : ''}` : D.id ? '<button class="btn danger" data-act="libExcluir">Excluir exercício</button>' : ''}<button class="btn ghost" data-act="close">Cancelar</button></div>`);
+  <div class="stack"><button class="btn pri" data-act="libSalvar">Salvar</button>${padrao ? `<button class="btn ghost" data-act="libOcultar">${D.oculto ? 'Mostrar na busca' : 'Ocultar da busca'}</button><button class="btn danger" data-act="libExcluir">Excluir exercício</button>${D.id ? '<button class="link mute" data-act="libRestaurar">Restaurar original</button>' : ''}` : D.id ? '<button class="btn danger" data-act="libExcluir">Excluir exercício</button>' : ''}<button class="btn ghost" data-act="close">Cancelar</button></div>`);
 }
 async function libGravar(extra) {
   const D = { ...ui.lb, ...(extra || {}) }; const nome = (D.nome || '').trim(); if (!nome) return toast('Dê um nome ao exercício.');
   if (!D.base && LIBX.some(x => !x.base && x.id !== D.id && norm(x.nome) === norm(nome))) return toast('Já existe um exercício seu com esse nome.');
-  const row = { nome, grupo: D.grupo || null, grupo2: D.grupo2 && D.grupo2 !== D.grupo ? D.grupo2 : null, midia: okUrl(D.midia) ? D.midia : null, apelidos: (D.apelidos || '').trim() || null, oculto: !!D.oculto, base: D.base || null, atualizado_em: new Date().toISOString() };
+  const row = { nome, grupo: D.grupo || null, grupo2: D.grupo2 && D.grupo2 !== D.grupo ? D.grupo2 : null, midia: okUrl(D.midia) ? D.midia : null, apelidos: (D.apelidos || '').trim() || null, oculto: !!D.oculto, excluido: !!D.excluido, base: D.base || null, atualizado_em: new Date().toISOString() };
   try {
     let r; if (D.id) r = await ok(sb.from('exercicios_lib').update(row).eq('id', D.id).select().single()); else r = await ok(sb.from('exercicios_lib').insert(row).select().single());
     LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); Object.keys(libCache).forEach(k => delete libCache[k]); ui.lb = null; closeSheet(); render(); toast('Exercício salvo.');
@@ -1144,9 +1145,11 @@ const A = {
   libOcultar: () => libGravar({ oculto: !ui.lb.oculto }),
   libSemMidia: () => { ui.lb.midia = ''; libSheet(); },
   libRestaurar: async () => { try { await ok(sb.from('exercicios_lib').delete().eq('id', ui.lb.id)); LIBX = LIBX.filter(x => x.id !== ui.lb.id); ui.lb = null; closeSheet(); render(); toast('Exercício voltou ao original.'); } catch (e) { toast('Não consegui restaurar: ' + errMsg(e)); } },
-  libExcluir: () => sheet(`<h2>Excluir exercício</h2><p class="muted">${esc(U(ui.lb.nome))} sai da biblioteca. Os treinos que já usam este exercício continuam com ele.</p><div class="stack"><button class="btn pri" data-act="libExcluirOk">Excluir</button><button class="btn ghost" data-act="libVoltar">Cancelar</button></div>`),
+  libExcluir: () => sheet(`<h2>Excluir exercício</h2><p class="muted">${esc(U(ui.lb.nome))} sai da biblioteca e da busca. Os treinos que já usam este exercício continuam com ele${ui.lb.base ? ', e você pode trazê-lo de volta em “Excluídos”, no fim da lista' : ''}.</p><div class="stack"><button class="btn pri" data-act="libExcluirOk">Excluir</button><button class="btn ghost" data-act="libVoltar">Cancelar</button></div>`),
   libVoltar: () => libSheet(),
-  libExcluirOk: async () => { try { await ok(sb.from('exercicios_lib').delete().eq('id', ui.lb.id)); LIBX = LIBX.filter(x => x.id !== ui.lb.id); ui.lb = null; closeSheet(); render(); toast('Exercício excluído.'); } catch (e) { toast('Não consegui excluir: ' + errMsg(e)); } },
+  libExcluidos: () => { const L = libExcluidos(); if (!L.length) return closeSheet(); sheet(`<h2>Excluídos</h2><p class="muted sm">Exercícios da biblioteca padrão que você excluiu. Restaure para voltarem à lista e à busca.</p><div class="card mx-l">${L.map(x => `<div class="mx-i"><span class="mx-t"><b>${esc(U(x.nome))}</b></span><button class="btn ghost small" style="margin-left:auto" data-act="libVolta" data-id="${esc(x.id)}">Restaurar</button></div>`).join('')}</div><div class="stack"><button class="btn ghost" data-act="close">Fechar</button></div>`); },
+  libVolta: async d => { try { const r = await ok(sb.from('exercicios_lib').update({ excluido: false, oculto: false, atualizado_em: new Date().toISOString() }).eq('id', d.id).select().single()); LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); Object.keys(libCache).forEach(k => delete libCache[k]); render(); toast(`${U(r.nome || '')} voltou para a biblioteca.`); A.libExcluidos(); } catch (e) { toast('Não consegui restaurar: ' + errMsg(e)); } },
+  libExcluirOk: async () => { if (ui.lb && ui.lb.base) { await libGravar({ excluido: true }); toast('Exercício excluído da biblioteca.'); return; } try { await ok(sb.from('exercicios_lib').delete().eq('id', ui.lb.id)); LIBX = LIBX.filter(x => x.id !== ui.lb.id); ui.lb = null; closeSheet(); render(); toast('Exercício excluído.'); } catch (e) { toast('Não consegui excluir: ' + errMsg(e)); } },
   verPlano: d => {
     const p = S.plans.find(x => x.id === d.id); if (!p) return;
     sheet(`<div class="eyebrow">${esc(p.focus || 'Treino')}</div><h2 style="margin-top:4px">${esc(p.name)}</h2><p class="muted sm">${p.ex.length} exercícios · ${totalSets(p)} séries</p>
