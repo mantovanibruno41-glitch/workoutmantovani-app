@@ -506,7 +506,10 @@ function notesBox(e) {
   <label>Ajuste do aparelho<textarea data-note="${esc(e.name)}" data-nf="ajuste" rows="2" placeholder="Ex.: banco no furo 4, encosto a 45°">${esc(n.ajuste || '')}</textarea></label>
   <label>Observações<textarea data-note="${esc(e.name)}" data-nf="obs" rows="2" placeholder="Ex.: senti o ombro, subir carga na próxima">${esc(n.obs || '')}</textarea></label></div></details>`;
 }
-function gifBlock(ex) { const src = gifSrc(ex); if (!src) return ''; return `<div class="gif">${isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline preload="auto" aria-label="Execução de ${esc(ex.name)}"></video>` : `<img src="${esc(src)}" alt="Execução de ${esc(ex.name)}" loading="lazy">`}</div>`; }
+/* proporção de cada GIF/vídeo (largura/altura), guardada para a moldura já nascer no formato certo */
+const GAR = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem('mt:gar') || '{}'))); } catch (e) { return new Map(); } })();
+function guardaAR(src, w, h) { if (!w || !h) return; const v = w + '/' + h; if (GAR.get(src) === v) return; GAR.set(src, v); try { localStorage.setItem('mt:gar', JSON.stringify(Object.fromEntries([...GAR].slice(-400)))); } catch (e) { } }
+function gifBlock(ex) { const src = gifSrc(ex); if (!src) return ''; return `<div class="gif" data-act="gifZoom" data-src="${esc(src)}" role="button" aria-label="Ampliar execução de ${esc(ex.name)}" style="--ar:${GAR.get(src) || '3/2'}">${isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline preload="auto" aria-label="Execução de ${esc(ex.name)}"></video>` : `<img src="${esc(src)}" alt="Execução de ${esc(ex.name)}" loading="lazy">`}</div>`; }
 let CUR = null;
 function exCard(e, ei) {
   if (e.pulado) return `<section class="card ex pulado"><div class="ex-h" style="margin-bottom:0"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">Pulado neste treino</p></div><button class="btn ghost small" data-act="exVoltar" data-ei="${ei}">Desfazer</button></div></section>`;
@@ -777,6 +780,12 @@ function depoisDoRender(entra) {
     if (v.dataset.ok) return; v.dataset.ok = '1'; v.muted = true; v.defaultMuted = true; v.setAttribute('playsinline', '');
     const p = v.play && v.play(); if (p && p.catch) p.catch(() => { });
     v.addEventListener('error', () => { const d = document.createElement('div'); d.className = (v.className || '') + ' vid-err'; d.textContent = 'Este vídeo não abre neste aparelho. Envie em MP4 ou grave no iPhone em “Mais compatível”.'; v.replaceWith(d); }, { once: true });
+  });
+  /* moldura do GIF/vídeo no treino: assume a proporção real da mídia (horizontal, quadrada ou vertical) */
+  document.querySelectorAll('.gif img, .gif video').forEach(m => {
+    const box = m.closest('.gif'); if (!box) return;
+    const fit = () => { const w = m.naturalWidth || m.videoWidth, h = m.naturalHeight || m.videoHeight; if (!w || !h) return; box.style.setProperty('--ar', w + '/' + h); guardaAR(box.dataset.src, w, h); };
+    if ((m.naturalWidth || m.videoWidth)) fit(); else m.addEventListener(m.tagName === 'VIDEO' ? 'loadedmetadata' : 'load', fit, { once: true });
   });
   /* GIFs: brilho de carregamento até a imagem chegar */
   document.querySelectorAll('.gif img, .pv-i img, .lib-m, .mini-gif img').forEach(img => {
@@ -1103,6 +1112,12 @@ const A = {
   abrirBiblio: () => { ui.view = 'biblio'; render(); scrollTo(0, 0); },
   bibTab: d => { ui.bt = d.v; render(); scrollTo(0, 0); },
   mxNovo: () => { ui.mxAlvo = null; ui.mxEd = { nome: '', descricao: '' }; mxSheet(); },
+  gifZoom: d => {
+    const src = d.src; if (!src) return; const z = document.createElement('div'); z.className = 'gz'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', 'Execução ampliada');
+    z.innerHTML = (isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline></video>` : `<img src="${esc(src)}" alt="">`) + '<button class="gz-x" aria-label="Fechar">×</button><p>Toque para fechar</p>';
+    const fecha = () => { z.classList.add('out'); setTimeout(() => z.remove(), 180); document.removeEventListener('keydown', esc_); }; const esc_ = e => { if (e.key === 'Escape') fecha(); };
+    z.addEventListener('click', fecha); document.addEventListener('keydown', esc_); document.body.appendChild(z); const v = z.querySelector('video'); if (v) { const p = v.play(); if (p && p.catch) p.catch(() => { }); }
+  },
   mxEditBase: d => { const m = METHODS.find(x => x[0] === d.id); if (!m) return; const r = mxBase(d.id); ui.mxAlvo = null; ui.mxEd = { base: d.id, id: r && r.id, row: r || null, nome: m[1], descricao: m[2] || '' }; mxSheet(); },
   mxRestaurar: async () => { const D = ui.mxEd; if (!D || !D.row) return; try { await ok(sb.from('metodos_lib').delete().eq('id', D.row.id)); MX = MX.filter(x => x.id !== D.row.id); aplicaMetodos(); ui.mxEd = null; closeSheet(); render(); toast('Método voltou ao original.'); } catch (e) { toast('Não consegui restaurar: ' + errMsg(e)); } },
   mxEdit: d => { const x = MX.find(m => m.id === d.id); if (!x) return; ui.mxAlvo = null; ui.mxEd = { id: x.id, nome: x.nome, descricao: x.descricao || '' }; mxSheet(); },
