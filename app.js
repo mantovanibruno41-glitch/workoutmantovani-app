@@ -313,7 +313,8 @@ async function pushEstado() {
 async function flushPending() {
   if (!pending.length) return;
   const left = [];
-  for (const p of pending) { try { escritaLocal = Date.now(); await ok(sb.from('sessoes').upsert(p)); } catch (e) { left.push(p); } }
+  /* treino que já chegou ao banco não é regravado: preserva ajustes feitos depois pelo treinador */
+  for (const p of pending) { try { escritaLocal = Date.now(); await ok(sb.from('sessoes').upsert(p, { onConflict: 'id', ignoreDuplicates: true })); } catch (e) { left.push(p); } }
   pending = left; writeLocal(); if (!left.length) toast('Treinos pendentes enviados ao treinador.');
 }
 window.addEventListener('online', () => { if (ui.offline) { if (!sb) { location.reload(); return; } ui.offline = false; boot(); return; } if (ME.role === 'aluno') { flushPending(); pushEstado(); } });
@@ -1043,7 +1044,13 @@ const A = {
   hm: d => { ui.hm = d.v; render(); },
   cstMes: () => { ui.cstMes = !ui.cstMes; keepRender(); },
   evo: async d => { if (d.v === 'fotos' || d.v === 'medidas') { ui.ftab = d.v; ui.md = null; await A.tab({ v: 'fotos' }); if (d.v === 'medidas') A.ftab({ v: 'medidas' }); return; } ui.hm = d.v; if (ui.view !== 'hist') A.tab({ v: 'hist' }); else render(); },
-  editHist: d => { const H = ME.role === 'aluno' ? S.history : T.cur.hist, h = H.find(x => x.id === d.id); if (!h) return; ui.edH = { id: h.id, nome: h.name, ex: h.ex.map(e => ({ ...e, g: grupoDe(e.name, e.g), g2: e.g2 || '', sets: e.sets.map(s => ({ ...s, kg: String(num(s.kg)).replace('.', ','), reps: String(num(s.reps)) })) })) }; edHSheet(); },
+  /* editar treino registrado: abre sempre a versão mais recente do banco (outro aparelho pode ter mudado) */
+  editHist: async d => {
+    const isAluno = ME.role === 'aluno', H = isAluno ? S.history : T.cur.hist; let h = H.find(x => x.id === d.id); if (!h) return;
+    const pend = isAluno && pending.some(p => p.id === d.id);
+    if (!pend && navigator.onLine && !window.SUPA_LIB) { try { const r = await ok(sb.from('sessoes').select('*').eq('id', d.id).maybeSingle()); if (r) { const f = rowToHist(r); h.ex = f.ex; h.name = f.name; } } catch (e) { } }
+    ui.edH = { id: h.id, nome: h.name, base: JSON.stringify(h.ex), ex: h.ex.map(e => ({ ...e, g: grupoDe(e.name, e.g), g2: e.g2 || '', sets: e.sets.map(s => ({ ...s, kg: String(num(s.kg)).replace('.', ','), reps: String(num(s.reps)) })) })) }; edHSheet();
+  },
   edHAdd: d => { const e = ui.edH.ex[+d.ei], l = e.sets[e.sets.length - 1] || { kg: '0', reps: '0' }; e.sets.push({ kg: l.kg, reps: l.reps }); edHSheet(true); },
   edHDel: d => { ui.edH.ex[+d.ei].sets.splice(+d.si, 1); edHSheet(true); },
   edHSave: async () => {
@@ -1053,7 +1060,10 @@ const A = {
     const nh = { ...h, ex, name: nome }, volume = Math.round(vol(nh)), pend = isAluno && pending.find(p => p.id === E.id);
     try {
       if (pend) { pend.exercicios = ex; pend.volume = volume; pend.nome = nome; }
-      else { escritaLocal = Date.now(); await ok(sb.from('sessoes').update({ nome, exercicios: ex, volume }).eq('id', E.id)); }
+      else {
+        if (E.base && !window.SUPA_LIB) { const r = await ok(sb.from('sessoes').select('exercicios,nome').eq('id', E.id).maybeSingle()); if (r && JSON.stringify(r.exercicios || []) !== E.base) { h.ex = r.exercicios || []; h.name = r.nome; ui.edH = null; closeSheet(); keepRender(); toast('Este treino tinha sido alterado em outro aparelho. Abra de novo para editar a versão atual.'); return; } }
+        escritaLocal = Date.now(); await ok(sb.from('sessoes').update({ nome, exercicios: ex, volume }).eq('id', E.id));
+      }
       h.ex = ex; h.name = nome; if (isAluno) { writeLocal(); saveSnap(); } ui.edH = null; closeSheet(); keepRender(); toast('Treino atualizado.');
     } catch (e) { toast(errMsg(e)); }
   },
