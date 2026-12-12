@@ -345,8 +345,8 @@ select{width:100%;height:48px;border-radius:var(--r-ctl);border:1px solid var(--
 .g2f select,.cmp-sel select{margin:4px 0 16px;font-size:14px}
 /* editar sessão finalizada */
 .eh-x{border-top:1px solid var(--line);padding:16px 0 4px;margin-top:16px}
-.eh-n{display:flex;justify-content:space-between;align-items:center;gap:8px;font:500 16px/20px var(--head);text-transform:uppercase;letter-spacing:.02em;margin-bottom:8px}
-.eh-xa{display:flex;gap:4px;flex:none}.eh-xa .link{min-height:40px;padding:0 6px;font:500 13px var(--body);text-transform:none;letter-spacing:0}
+.eh-n{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font:500 16px/20px var(--head);text-transform:uppercase;letter-spacing:.02em;margin-bottom:8px}
+.eh-n>span:first-child{flex:1 1 150px;min-width:0}.eh-xa{display:flex;gap:4px;flex:none;margin-left:auto}.eh-xa .eh-mv{width:40px;height:40px;font-size:18px}.eh-xa .eh-mv:disabled{opacity:.3}.eh-xa .link{min-height:40px;padding:0 6px;font:500 13px var(--body);text-transform:none;letter-spacing:0}
 .eh-h,.eh-r{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) 40px;gap:8px;align-items:center}
 .eh-h{font-size:12px;color:var(--mut);padding-bottom:4px}.eh-h span{text-align:center}
 .eh-r{padding:4px 0}
