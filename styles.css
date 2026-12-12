@@ -835,3 +835,6 @@ button.mx-i:active{background:var(--s3)}
 .gz img,.gz video{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
 .gz-x{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:12px;width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--s2);color:var(--ink);font-size:24px;line-height:1}
 .gz p{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 12px);margin:0;font-size:13px;color:var(--mut)}
+/* método da série na edição do treino registrado */
+.eh-m{grid-column:2/4;height:36px;margin-top:-2px;padding:0 28px 0 12px;border-radius:var(--r-ctl);border:1px solid var(--line);background-color:var(--s1);color:var(--mut);font:500 13px var(--body);text-align:left}
+.eh-m.on{color:var(--ink);border-color:var(--line2);background-color:var(--s2)}
