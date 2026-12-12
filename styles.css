@@ -838,3 +838,4 @@ button.mx-i:active{background:var(--s3)}
 /* método da série na edição do treino registrado */
 .eh-m{grid-column:2/4;height:36px;margin-top:-2px;padding:0 28px 0 12px;border-radius:var(--r-ctl);border:1px solid var(--line);background-color:var(--s1);color:var(--mut);font:500 13px var(--body);text-align:left}
 .eh-m.on{color:var(--ink);border-color:var(--line2);background-color:var(--s2)}
+.eh-add{width:100%;margin-top:16px}
