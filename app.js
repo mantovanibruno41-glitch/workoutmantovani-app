@@ -129,7 +129,7 @@ function closeSheet() {
 const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const tnum = s => esc(s).replace(/\d/g, d => `<i class="dg">${d}</i>`);
 function setTn(el, s) { if (el.classList.contains('tn')) el.innerHTML = tnum(s); else el.textContent = s; }
-const errMsg = e => { const m = (e && (e.message || e.error_description)) || String(e); if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/already registered|already been registered/i.test(m)) return 'Esse e-mail já tem uma conta.'; if (/fetch|network/i.test(m)) return 'Sem conexão com a internet.'; if (/password.*(6|short)/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.'; return m; };
+const errMsg = e => { const m = (e && (e.message || e.error_description)) || String(e); if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/row-level security|violates row|permission denied|JWT/i.test(m)) return 'sem permissão para esta conta. Saia e entre de novo com o login de treinador.'; if (/already registered|already been registered/i.test(m)) return 'Esse e-mail já tem uma conta.'; if (/fetch|network/i.test(m)) return 'Sem conexão com a internet.'; if (/password.*(6|short)/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.'; return m; };
 
 /* ================= Supabase ================= */
 const configured = !/COLE_AQUI/.test(SUPABASE_URL + SUPABASE_ANON_KEY);
@@ -1281,6 +1281,14 @@ document.addEventListener('focusin', e => {
   if (t.closest('.sr, .eh-r, .sp-r')) setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) { } }, 320);
 });
 document.addEventListener('focusout', () => { clearTimeout(kbT); kbT = setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches('input, textarea')) document.body.classList.remove('kb'); }, 120); });
-if (sb) sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && ui.view !== 'login') { ui.view = 'login'; render(); } });
+if (sb) sb.auth.onAuthStateChange((ev, ses) => {
+  if (ev === 'SIGNED_OUT' && ui.view !== 'login') { ui.view = 'login'; render(); return; }
+  /* outra aba deste navegador entrou com outra conta: a sessão é compartilhada, então esta aba recarrega na conta certa */
+  if (ses && ses.user) contaTrocada(ses.user.id);
+});
+let trocouConta = false;
+function contaTrocada(uid) { if (trocouConta || !ME.user || !uid || uid === ME.user.id) return; trocouConta = true; toast('Outra conta entrou neste navegador. Recarregando…'); setTimeout(() => location.reload(), 900); }
+window.addEventListener('storage', e => { if (!e.key || !/^sb-.*-auth-token$/.test(e.key)) return; if (!e.newValue) return location.reload(); try { const j = JSON.parse(e.newValue); contaTrocada(j && j.user && j.user.id); } catch (er) { } });
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !sb || !ME.user) return; try { const { data } = await sb.auth.getSession(); contaTrocada(data && data.session && data.session.user && data.session.user.id); } catch (e) { } });
 
 boot();
