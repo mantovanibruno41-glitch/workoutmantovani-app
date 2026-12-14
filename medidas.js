@@ -191,7 +191,7 @@ export function makeMedidas(ctx) {
     mdDelOk: async d => {
       const c = T(); if (!c) return closeSheet();
       try { await ok(sb.from('avaliacoes_medidas').delete().eq('id', d.id)); c.medidas = (c.medidas || []).filter(x => x.id !== d.id); closeSheet(); render(); toast('Avaliação excluída.'); }
-      catch (e) { toast('Erro: ' + ((e && e.message) || e)); }
+      catch (e) { toast('Algo falhou: ' + ((e && e.message) || e)); }
     }
   };
 
