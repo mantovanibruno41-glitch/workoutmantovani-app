@@ -517,11 +517,12 @@ let CUR = null;
 function exCard(e, ei) {
   if (e.pulado) return `<section class="card ex pulado"><div class="ex-h" style="margin-bottom:0"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">Pulado neste treino</p></div><button class="btn ghost small" data-act="exVoltar" data-ei="${ei}">Desfazer</button></div></section>`;
   const prev = prevFor(e.name, S.history), all = e.sets.length && e.sets.every(s => s.done), bk = melhores()[gk(e.name)];
-  return `<section class="card ex${all ? ' complete' : ''}" data-exi="${ei}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps · descanso ${num(e.rest)}s</p></div></div>
+  return `<section class="card ex${all ? ' complete' : ''}" data-exi="${ei}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps · descanso ${num(e.rest)}s</p></div>${ME.presencial ? `<button class="btn ghost small aj-b" data-act="ajAbrir" data-ei="${ei}">Ajustar</button>` : ''}</div>
   ${gifBlock(e)}${notesBox(e)}
   <div class="sr hd"><span>Série</span><span>Anterior</span><span>kg</span><span>Reps</span><span></span></div>
   ${e.sets.map((s, si) => { const p = prev && prev[si]; return `<div class="sr${s.done ? ' done' : ''}${s.done && bk != null && num(s.kg) > bk ? ' pr' : ''}${CUR === ei + ':' + si ? ' cur' : ''}">${s.m && s.m !== 'normal' ? `<button class="n hasm" data-act="mInfo" data-ei="${ei}" data-si="${si}" aria-label="Ver método da série ${si + 1}">${si + 1}</button>` : `<span class="n">${si + 1}</span>`}<span class="prev">${p ? fmt(num(p.kg)) + ' × ' + num(p.reps) : '—'}${s.meta ? `<small class="meta">meta ${esc(s.meta)} reps</small>` : ''}</span><input inputmode="decimal" value="${esc(s.kg)}" data-f="kg" data-ei="${ei}" data-si="${si}" aria-label="Carga da série ${si + 1}"><input inputmode="numeric" value="${esc(s.reps)}" placeholder="0" data-f="reps" data-ei="${ei}" data-si="${si}" aria-label="Repetições da série ${si + 1}"><button class="chk" data-act="chk" data-ei="${ei}" data-si="${si}" aria-label="Concluir série ${si + 1}">${CHECK}</button></div>${s.m && s.m !== 'normal' ? `<div class="mtag"><b>${esc(s.m === 'outro' && s.md ? 'Outro' : mNome(s))}</b>${s.md ? `<span>${esc(s.md)}</span>` : ''}</div>` : ''}`; }).join('')}
   ${e.sets.some(s => s.m && s.m !== 'normal') ? '<p class="note" style="margin:8px 0 0">Séries com ponto no número têm método. Toque no número para ver como fazer.</p>' : ''}
+  ${ME.presencial ? `<div class="aj-q"><button class="link" data-act="ajMais" data-ei="${ei}">+ Série</button><button class="link mute" data-act="ajMenos" data-ei="${ei}"${e.sets.length > 1 && e.sets.some(x => !x.done) ? '' : ' disabled'}>− Série</button></div>` : ''}
   ${all ? '' : `<div class="ex-pula">${ei < S.active.ex.length - 1 ? `<button class="link mute" data-act="exDepois" data-ei="${ei}">Fazer depois</button>` : '<span></span>'}<button class="link mute" data-act="exPular" data-ei="${ei}">Pular exercício</button></div>`}</section>`;
 }
 function vPerfil() {
@@ -701,6 +702,17 @@ function mxSheet() {
   <label class="f">Descrição<textarea id="mxDesc" rows="4" maxlength="400" placeholder="Como o aluno deve executar. Ex.: 7 séries de 10 a 12 reps com 30 a 45 s de descanso">${esc(D.descricao || '')}</textarea></label>
   <div class="stack"><button class="btn pri" data-act="mxSalvar">Salvar</button>${D.base ? (D.row ? '<button class="btn ghost" data-act="mxRestaurar">Voltar ao original</button>' : '') : D.id ? '<button class="btn ghost" data-act="mxExcluir">Excluir método</button>' : ''}<button class="link mute" data-act="close">Cancelar</button></div>`);
   setTimeout(() => { const i = $('#mxNome'); if (i && !D.id && !D.base) i.focus(); }, 60);
+}
+function ajSheet(keep) {
+  const A2 = ui.aj, e = S.active && S.active.ex[A2.ei]; if (!e) return;
+  const opt = cur => METHODS.map(m => `<option value="${esc(m[0])}"${m[0] === (cur || 'normal') ? ' selected' : ''}>${esc(m[1])}</option>`).join('');
+  sheet(`<h2>Ajustar ${esc(U(e.name))}</h2><p class="muted sm">Muda só este treino. Marque a opção no fim para levar também para a ficha de ${esc(String(ME.aluno.nome || '').split(' ')[0])}.</p>
+  <label class="f">Descanso entre séries (segundos)<input data-aj="rest" inputmode="numeric" value="${esc(A2.rest)}"></label>
+  <div class="aj-h"><span>Série</span><span>Reps (meta)</span><span>Método</span><span></span></div>
+  ${A2.sets.map((x, i) => `<div class="aj-r${x.done ? ' feita' : ''}"><span class="n">${i + 1}</span><input data-aj="meta" data-si="${i}" value="${esc(x.meta)}" placeholder="10-12" aria-label="Meta de repetições da série ${i + 1}"><select data-aj="m" data-si="${i}" aria-label="Método da série ${i + 1}">${opt(x.m)}</select>${x.done ? '<span class="muted sm" title="Série já feita">feita</span>' : `<button class="icon" data-act="ajRm" data-si="${i}" aria-label="Remover série ${i + 1}"${A2.sets.length < 2 ? ' disabled' : ''}>×</button>`}</div>`).join('')}
+  <button class="link" style="margin:8px 0 16px" data-act="ajAdd">+ Adicionar série</button>
+  <label class="aj-ck"><input type="checkbox" data-aj="ficha"${A2.ficha ? ' checked' : ''}> Salvar também na ficha (vale para os próximos treinos)</label>
+  <div class="stack"><button class="btn pri" data-act="ajSalvar">Aplicar</button><button class="link mute" data-act="close">Cancelar</button></div>`, keep);
 }
 function libSheet() {
   const D = ui.lb, padrao = !!D.base, gl = padrao ? GL.find(x => x[0] === D.base) : null;
@@ -1018,6 +1030,27 @@ const A = {
   chPass: () => { ui.view = 'senha'; render(); },
   start: d => { closeSheet(); if (S.active) { sheet(`<h2>Já tem um treino aberto</h2><p class="muted">${esc(S.active.name)} está em andamento. Quer descartar e começar outro?</p><div class="stack"><button class="btn pri" data-act="tab" data-v="workout">Continuar o atual</button><button class="btn danger" data-act="forceStart" data-id="${esc(d.id)}">Descartar e iniciar</button></div>`); return; } startPlan(d.id); },
   forceStart: d => { closeSheet(); S.active = null; startPlan(d.id); },
+  /* modo presencial: o treinador ajusta séries, metas, métodos e descanso durante o treino */
+  ajMais: d => { if (!ME.presencial) return; const e = S.active.ex[+d.ei], l = e.sets[e.sets.length - 1] || { kg: '0', reps: '0', meta: e.reps }; e.sets.push({ kg: l.kg, reps: l.reps, meta: l.meta || '', done: false, m: AQUEC.includes(l.m) ? 'normal' : (l.m || 'normal'), md: '' }); saveEstado(); keepRender(); },
+  ajMenos: d => { if (!ME.presencial) return; const e = S.active.ex[+d.ei]; if (e.sets.length < 2) return; let i = e.sets.length - 1; while (i >= 0 && e.sets[i].done) i--; if (i < 0) return toast('Todas as séries já foram feitas.'); e.sets.splice(i, 1); saveEstado(); keepRender(); },
+  ajAbrir: d => { if (!ME.presencial) return; const e = S.active.ex[+d.ei]; ui.aj = { ei: +d.ei, rest: String(num(e.rest) || 60), ficha: false, sets: e.sets.map(x => ({ meta: x.meta || '', m: x.m || 'normal', md: x.md || '', done: !!x.done })) }; ajSheet(); },
+  ajAdd: () => { const A2 = ui.aj, l = A2.sets[A2.sets.length - 1] || { meta: '', m: 'normal' }; A2.sets.push({ meta: l.meta, m: AQUEC.includes(l.m) ? 'normal' : l.m, md: '', done: false }); ajSheet(true); },
+  ajRm: d => { const A2 = ui.aj; if (A2.sets.length < 2 || A2.sets[+d.si].done) return; A2.sets.splice(+d.si, 1); ajSheet(true); },
+  ajSalvar: async () => {
+    const A2 = ui.aj, e = S.active && S.active.ex[A2.ei]; if (!e) return closeSheet();
+    const rest = Math.max(0, Math.round(num(A2.rest))) || 60, old = e.sets;
+    e.rest = rest; e.sets = A2.sets.map((x, i) => { const o = old[i] || old[old.length - 1] || { kg: '0', reps: '0' }; return { kg: old[i] ? o.kg : o.kg, reps: old[i] ? o.reps : (o.reps || '0'), done: old[i] ? !!old[i].done : false, meta: x.meta, m: x.m || 'normal', md: x.md || '' }; });
+    const metas = e.sets.filter(x => !AQUEC.includes(x.m)).map(x => x.meta).filter(Boolean); if (metas.length) e.reps = metas.join(',');
+    saveEstado(); ui.aj = null; closeSheet(); keepRender();
+    if (!A2.ficha) return toast('Ajuste aplicado neste treino.');
+    try {
+      const r = await ok(sb.from('planos').select('dados').eq('aluno_id', ME.aluno.id).maybeSingle()); const dados = (r && r.dados) || {}; const pl = (dados.planos || []).find(x => x.id === S.active.planId);
+      const fx = pl && (pl.ex || []).find(x => gk(x.name) === gk(e.name)); if (!fx) return toast('Ajuste aplicado neste treino. Não achei o exercício na ficha para salvar.');
+      const spAnt = Array.isArray(fx.sp) ? fx.sp : spOf(fx); fx.sp = A2.sets.map((x, i) => ({ ...(spAnt[i] || spAnt[spAnt.length - 1] || {}), m: x.m || 'normal', md: x.md || '', reps: x.meta || '', kg: (spAnt[i] && spAnt[i].kg) || '' })); fx.sets = fx.sp.length; fx.rest = rest; if (metas.length) fx.reps = metas.join(',');
+      escritaLocal = Date.now(); await ok(sb.from('planos').update({ dados, atualizado_em: new Date().toISOString() }).eq('aluno_id', ME.aluno.id));
+      S.plans = (dados.planos || []).slice().sort(byName); planoJson = planoChave(dados); toast('Ajuste aplicado no treino e salvo na ficha.');
+    } catch (er) { toast('Ajuste aplicado neste treino. Não consegui salvar na ficha: ' + errMsg(er)); }
+  },
   exPular: d => { const e = S.active.ex[+d.ei]; if (!e) return; if (e.sets.some(x => x.done)) return sheet(`<h2>Pular ${esc(U(e.name))}</h2><p class="muted">As séries já feitas ficam registradas. As que faltam não entram neste treino.</p><div class="stack"><button class="btn pri" data-act="exPularOk" data-ei="${d.ei}">Pular o restante</button><button class="btn ghost" data-act="close">Cancelar</button></div>`); A.exPularOk(d); },
   exPularOk: d => { const e = S.active.ex[+d.ei]; closeSheet(); if (e.sets.some(x => x.done)) { e.sets = e.sets.filter(x => x.done); } else e.pulado = true; rest = null; saveEstado(); keepRender(); toast('Exercício pulado.'); },
   exVoltar: d => { const e = S.active.ex[+d.ei]; if (!e) return; e.pulado = false; saveEstado(); keepRender(); },
@@ -1260,6 +1293,7 @@ document.addEventListener('input', e => {
   if (t.id === 'pkQ' && ui.pk) { ui.pk.q = t.value; const L = $('#pkL'); if (L) L.innerHTML = pkList(); return; }
   if (d.ehn && ui.edH) { ui.edH.nome = t.value; return; }
   if (d.ehg && ui.edH) { const x = ui.edH.ex[+d.ei]; x[d.ehg] = t.value; x.gEdit = true; return; }
+  if (d.aj && ui.aj) { if (d.aj === 'rest') ui.aj.rest = t.value; else if (d.aj === 'ficha') ui.aj.ficha = t.checked; else ui.aj.sets[+d.si][d.aj] = t.value; return; }
   if (d.eh && ui.edH) { const st = ui.edH.ex[+d.ei].sets[+d.si]; st[d.eh] = t.value; if (d.eh === 'm') { if (String(t.value).startsWith('c_')) st.mn = mName(t.value); else delete st.mn; t.classList.toggle('on', t.value !== 'normal'); } return; }
   if (d.note != null && ME.role === 'aluno') { const k = gk(d.note); const n = S.notes[k] = S.notes[k] || {}; n[d.nf] = t.value; if (!Object.values(n).some(v => v && v.trim())) delete S.notes[k]; saveEstado(); }
   else if (d.f && S.active) { S.active.ex[d.ei].sets[d.si][d.f] = t.value; saveEstado(); }
