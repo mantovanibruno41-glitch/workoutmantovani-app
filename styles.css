@@ -870,3 +870,8 @@ body.pres.wk-on .wk-mini{top:52px}
 
 /* nomes de exercícios: Oswald em maiúsculas */
 .ex .ex-h h3,.eh-n{font-family:var(--head);text-transform:uppercase;letter-spacing:.02em;font-weight:500}
+/* copiar treinos: escolha por treino */
+.cp-i{gap:12px}
+.cp-ck{flex:none;width:22px;height:22px;border-radius:6px;border:1.5px solid var(--mut);display:grid;place-items:center;transition:background-color var(--t1) var(--ease),border-color var(--t1) var(--ease)}
+.cp-i.on .cp-ck{background:var(--acc);border-color:var(--acc)}
+.cp-i.on .cp-ck::after{content:"";width:10px;height:6px;border:2px solid var(--acc-ink);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}

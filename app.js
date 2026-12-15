@@ -747,6 +747,15 @@ function ajSheet(keep) {
   <label class="aj-ck"><input type="checkbox" data-aj="ficha"${A2.ficha ? ' checked' : ''}> Salvar também na ficha (vale para os próximos treinos)</label>
   <div class="stack"><button class="btn pri" data-act="ajSalvar">Aplicar</button><button class="link mute" data-act="close">Cancelar</button></div>`, keep);
 }
+function cpSheet() {
+  const C = ui.cp, n = C.sel.filter(Boolean).length, tem = (T.cur.dados.planos || []).length;
+  sheet(`<h2>Copiar de ${esc(C.de)}</h2><p class="muted sm">Escolha os treinos que vão para ${esc(T.cur.aluno.nome)}.</p>
+  <div class="card mx-l cp-l">${C.planos.map((p, i) => `<button class="mx-i cp-i${C.sel[i] ? ' on' : ''}" data-act="cpTog" data-i="${i}" aria-pressed="${C.sel[i]}"><span class="cp-ck" aria-hidden="true"></span><span class="mx-t"><b>${esc(p.name)}</b><small>${esc(p.focus || '')}${p.focus ? ' · ' : ''}${p.ex.length} ${p.ex.length === 1 ? 'exercício' : 'exercícios'}</small></span></button>`).join('')}</div>
+  <button class="link" style="margin:8px 0 16px" data-act="cpTodos">${C.sel.every(Boolean) ? 'Desmarcar todos' : 'Marcar todos'}</button>
+  ${tem ? `<div class="seg" style="margin-bottom:8px">${[['add', 'Adicionar aos atuais'], ['sub', 'Substituir os atuais']].map(([k, l]) => `<button class="${C.modo === k ? 'on' : ''}" data-act="cpModo" data-v="${k}" aria-pressed="${C.modo === k}">${l}</button>`).join('')}</div>
+  <p class="muted sm" style="margin:0 0 16px">${C.modo === 'add' ? `Os ${tem} treinos atuais de ${esc(T.cur.aluno.nome)} continuam. Se o nome repetir, a cópia recebe a próxima letra livre.` : `Os ${tem} treinos atuais de ${esc(T.cur.aluno.nome)} serão apagados.`}</p>` : ''}
+  <div class="stack"><button class="${C.modo === 'sub' && tem ? 'btn danger' : 'btn pri'}" data-act="cpOk"${n ? '' : ' disabled'}>${n ? `Copiar ${n} ${n === 1 ? 'treino' : 'treinos'}` : 'Escolha os treinos'}</button><button class="link mute" data-act="close">Cancelar</button></div>`);
+}
 function libSheet() {
   const D = ui.lb, padrao = !!D.base, gl = padrao ? GL.find(x => x[0] === D.base) : null;
   const prev = okUrl(D.midia) ? D.midia : padrao ? 'gifs/' + D.base + '.gif' : null;
@@ -1288,8 +1297,26 @@ const A = {
   gifReset: d => { curPlan().ex[+d.xi].gif = ''; savePlanos(); keepRender(); },
   delPlan: () => sheet(`<h2>Excluir treino?</h2><p class="muted">O histórico do aluno continua salvo.</p><div class="stack"><button class="btn danger" data-act="delPlanOk">Excluir</button><button class="btn ghost" data-act="close">Cancelar</button></div>`),
   delPlanOk: () => { T.cur.dados.planos = T.cur.dados.planos.filter(p => p.id !== ui.pid); ui.pid = null; savePlanos(); closeSheet(); render(); },
-  copyFrom: () => sheet(`<h2>Copiar treinos</h2><p class="muted">Substitui os treinos de ${esc(T.cur.aluno.nome)} pelos do aluno escolhido.</p><div class="stack">${T.alunos.filter(a => a.id !== T.cur.aluno.id).map(a => `<button class="btn ghost" data-act="copyFromOk" data-id="${esc(a.id)}">${esc(a.nome)}</button>`).join('')}<button class="btn ghost" data-act="close">Cancelar</button></div>`),
-  copyFromOk: async d => { try { const src = await ok(sb.from('planos').select('dados').eq('aluno_id', d.id).maybeSingle()); const dados = src && src.dados ? JSON.parse(JSON.stringify(src.dados)) : { planos: [], meta: 4 }; dados.planos.forEach(p => p.ex.forEach(e => e.id = rid())); T.cur.dados = dados; savePlanos(); closeSheet(); render(); toast('Treinos copiados.'); } catch (e) { toast(errMsg(e)); } },
+  copyFrom: () => sheet(`<h2>Copiar treinos</h2><p class="muted">De qual aluno você quer copiar? Depois você escolhe quais treinos.</p><div class="stack">${T.alunos.filter(a => a.id !== T.cur.aluno.id).map(a => `<button class="btn ghost" data-act="copyFromOk" data-id="${esc(a.id)}">${esc(a.nome)}</button>`).join('')}<button class="btn ghost" data-act="close">Cancelar</button></div>`),
+  copyFromOk: async d => {
+    try {
+      const src = await ok(sb.from('planos').select('dados').eq('aluno_id', d.id).maybeSingle()); const pl = ((src && src.dados && src.dados.planos) || []).filter(p => p && p.ex);
+      const de = T.alunos.find(a => a.id === d.id); if (!pl.length) return toast(`${de ? de.nome : 'Esse aluno'} ainda não tem treinos.`);
+      ui.cp = { de: de ? de.nome : '', planos: JSON.parse(JSON.stringify(pl)), sel: pl.map(() => false), modo: 'add', meta: (src.dados && src.dados.meta) || 4 }; cpSheet();
+    } catch (e) { toast(errMsg(e)); }
+  },
+  cpTog: d => { ui.cp.sel[+d.i] = !ui.cp.sel[+d.i]; cpSheet(); },
+  cpTodos: () => { const t = !ui.cp.sel.every(Boolean); ui.cp.sel = ui.cp.sel.map(() => t); cpSheet(); },
+  cpModo: d => { ui.cp.modo = d.v; cpSheet(); },
+  cpOk: () => {
+    const C = ui.cp; if (!C) return; const esc2 = C.planos.filter((p, i) => C.sel[i]); if (!esc2.length) return toast('Escolha pelo menos um treino.');
+    const novo = esc2.map(p => ({ ...JSON.parse(JSON.stringify(p)), id: rid(), ex: p.ex.map(e => ({ ...e, id: rid() })) }));
+    const atuais = C.modo === 'add' ? (T.cur.dados.planos || []) : [];
+    const usados = new Set(atuais.map(p => norm(p.name)));
+    novo.forEach(p => { if (!usados.has(norm(p.name))) { usados.add(norm(p.name)); return; } const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(l => !usados.has(norm('Treino ' + l))); p.name = L ? 'Treino ' + L : p.name + ' (cópia)'; usados.add(norm(p.name)); });
+    T.cur.dados.planos = atuais.concat(novo); if (C.modo !== 'add') T.cur.dados.meta = C.meta;
+    savePlanos(); ui.cp = null; closeSheet(); render(); toast(novo.length === 1 ? `${novo[0].name} copiado${C.modo === 'add' ? ' e adicionado aos treinos atuais' : ''}.` : `${novo.length} treinos copiados${C.modo === 'add' ? ' e adicionados aos atuais' : ''}.`);
+  },
 };
 
 Object.assign(A, X.actions, CH.actions, CD.actions, M.actions);
