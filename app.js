@@ -37,7 +37,40 @@ let LIBX = [];
 const libPorNome = name => { const n = norm(name); return LIBX.find(x => !x.base && norm(x.nome) === n) || null; };
 const libBase = f => f ? LIBX.find(x => x.base === f) || null : null;
 function libEntrada(name) { const c = libPorNome(name); if (c) return c; const f = libGif(name); return libBase(f) || (f ? { base: f } : null); }
-function gifSrc(ex) { if (ex && okUrl(ex.gif)) return ex.gif; if (!ex) return null; const c = libPorNome(ex.name); if (c && okUrl(c.midia)) return c.midia; const f = libGif(ex.name), o = libBase(f); if (o && okUrl(o.midia)) return o.midia; return f ? 'gifs/' + f + '.gif' : null; }
+/* a biblioteca é o modelo: se o exercício tem vídeo/GIF na biblioteca, ele vale em todas as fichas (mesmo as antigas) */
+const baseExata = name => { const k = norm(name); const g = GL.find(([f, pt, al]) => norm(pt) === k || al.some(a => norm(a) === k)); return g ? g[0] : null; };
+function gifSrc(ex) {
+  if (!ex) return null; const c = libPorNome(ex.name); if (c && okUrl(c.midia)) return c.midia;
+  const fb = baseExata(ex.name), ob = fb && libBase(fb); if (ob && okUrl(ob.midia)) return ob.midia;
+  if (okUrl(ex.gif)) return ex.gif;
+  const f = libGif(ex.name), o = libBase(f); if (o && okUrl(o.midia)) return o.midia; return f ? 'gifs/' + f + '.gif' : null;
+}
+/* troca o vídeo antigo pelo novo nas fichas de todos os alunos */
+async function propagaMidia(velho, novo, nome) {
+  if (ME.role !== 'treinador' || (!velho && !nome)) return 0; const k = nome ? gk(nome) : null; let n = 0;
+  try {
+    const rows = (await ok(sb.from('planos').select('aluno_id,dados'))) || [];
+    for (const r of rows) {
+      let mud = false; for (const p of (r.dados && r.dados.planos) || []) for (const e of p.ex || []) {
+        if (!e.gif || e.gif === novo) continue; if ((velho && e.gif === velho) || (k && gk(e.name) === k)) { e.gif = novo || ''; mud = true; n++; }
+      }
+      if (mud) { await ok(sb.from('planos').update({ dados: r.dados, atualizado_em: new Date().toISOString() }).eq('aluno_id', r.aluno_id)); if (T.cur && T.cur.aluno && T.cur.aluno.id === r.aluno_id && !(ui.saving === 'Salvando…')) { T.cur.dados = r.dados; } }
+    }
+  } catch (e) { }
+  return n;
+}
+/* vídeo novo enviado pela ficha vira o modelo da biblioteca para esse exercício */
+async function libMidiaDe(name, url) {
+  const own = libPorNome(name); let velho = null;
+  try {
+    if (own) { velho = own.midia; if (velho === url) return; const r = await ok(sb.from('exercicios_lib').update({ midia: url, atualizado_em: new Date().toISOString() }).eq('id', own.id).select().single()); LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); }
+    else { const f = baseExata(name); if (!f) return; const ob = libBase(f); velho = ob && ob.midia; if (velho === url) return;
+      const r = ob ? await ok(sb.from('exercicios_lib').update({ midia: url, atualizado_em: new Date().toISOString() }).eq('id', ob.id).select().single()) : await ok(sb.from('exercicios_lib').insert({ base: f, nome: (GL.find(g => g[0] === f) || [])[1] || name, midia: url, oculto: false, atualizado_em: new Date().toISOString() }).select().single());
+      LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); }
+    Object.keys(libCache).forEach(k => delete libCache[k]);
+    await propagaMidia(velho, url, name);
+  } catch (e) { }
+}
 async function loadLib() { try { LIBX = (await ok(sb.from('exercicios_lib').select('*'))) || []; } catch (e) { } }
 /* exercício novo num treino entra sozinho no banco de exercícios do treinador, com o GIF que tiver */
 const libPend = new Set(); let libSincT = 0;
@@ -730,8 +763,10 @@ async function libGravar(extra) {
   if (!D.base && LIBX.some(x => !x.base && x.id !== D.id && norm(x.nome) === norm(nome))) return toast('Já existe um exercício seu com esse nome.');
   const row = { nome, grupo: D.grupo || null, grupo2: D.grupo2 && D.grupo2 !== D.grupo ? D.grupo2 : null, midia: okUrl(D.midia) ? D.midia : null, apelidos: (D.apelidos || '').trim() || null, oculto: !!D.oculto, excluido: !!D.excluido, base: D.base || null, atualizado_em: new Date().toISOString() };
   try {
+    const ant = D.id ? LIBX.find(x => x.id === D.id) : null, velho = ant ? ant.midia : null;
     let r; if (D.id) r = await ok(sb.from('exercicios_lib').update(row).eq('id', D.id).select().single()); else r = await ok(sb.from('exercicios_lib').insert(row).select().single());
     LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); Object.keys(libCache).forEach(k => delete libCache[k]); ui.lb = null; closeSheet(); render(); toast('Exercício salvo.');
+    if ((r.midia || null) !== (velho || null) && !r.excluido) { const n = await propagaMidia(velho, r.midia, r.nome); if (n) { toast(`Demonstração atualizada em ${n} ${n === 1 ? 'exercício das fichas' : 'exercícios das fichas'}.`); render(); } }
   } catch (e) { toast('Não consegui salvar: ' + errMsg(e)); }
 }
 
@@ -1322,7 +1357,7 @@ document.addEventListener('change', async e => {
     const ext = (f.name.split('.').pop() || 'gif').toLowerCase().replace(/[^a-z0-9]/g, '');
     const path = T.cur.aluno.id + '/' + Date.now() + '-' + rid() + '.' + ext;
     const vid = /^video\//.test(f.type) || /^(mp4|mov|m4v|webm)$/.test(ext); toast(vid ? 'Enviando vídeo…' : 'Enviando GIF…');
-    try { await ok(sb.storage.from('midia').upload(path, f, { contentType: f.type || 'image/gif', upsert: false })); const { data } = sb.storage.from('midia').getPublicUrl(path); p.ex[xi].gif = data.publicUrl; savePlanos(); keepRender(); toast(vid ? 'Vídeo enviado.' : 'GIF enviado.'); agendaSinc(); }
+    try { await ok(sb.storage.from('midia').upload(path, f, { contentType: f.type || 'image/gif', upsert: false })); const { data } = sb.storage.from('midia').getPublicUrl(path); p.ex[xi].gif = data.publicUrl; savePlanos(); keepRender(); toast(vid ? 'Vídeo enviado. Ele passa a valer em todas as fichas com este exercício.' : 'GIF enviado. Ele passa a valer em todas as fichas com este exercício.'); agendaSinc(); setTimeout(() => libMidiaDe(p.ex[xi].name, data.publicUrl), 1500); }
     catch (err) { toast('Falha no envio: ' + errMsg(err)); }
   }
 });
