@@ -20,7 +20,7 @@ const ago = t => { const d = Math.round((day0(Date.now()) - day0(t)) / 864e5); r
 const dshort = t => new Date(t).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
 const UP = n => String(n || '').toLocaleUpperCase('pt-BR');
 /* nome para exibir: palavras digitadas em CAIXA ALTA (4+ letras) viram minúsculas e a frase começa com maiúscula; siglas curtas (MTS, W) ficam */
-const U = n => { const t = String(n || '').trim().replace(/\S+/g, w => /[A-ZÀ-Ý]/.test(w) && !/[a-zà-ÿ]/.test(w) && !(w.length <= 4 && !/[AEIOUÁÉÍÓÚÂÊÔÃÕ]/.test(w)) ? w.toLocaleLowerCase('pt-BR') : w); return t.charAt(0).toLocaleUpperCase('pt-BR') + t.slice(1); };
+const U = UP; /* nomes de exercícios em letras maiúsculas */
 const gk = n => String(n || '').trim().toLowerCase();
 const norm = n => ' ' + String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
 const CHECK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
