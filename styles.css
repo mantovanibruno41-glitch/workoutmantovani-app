@@ -985,3 +985,10 @@ button.pf-it:active{opacity:.6}
 .hero:not(.solo) .ring{margin-top:4px}
 .hero .ring svg circle:last-child{stroke:var(--acc)}
 .hero .ring-cap{margin-top:4px}
+/* presencial: ordem, retirar e adicionar exercícios */
+.pr-ord{display:flex;align-items:center;gap:8px;margin:-4px 0 12px}
+.pr-ord .icon{width:36px;height:36px;border-radius:10px}
+.pr-ord .icon[disabled]{opacity:.3}
+.pr-rm{margin-left:auto;min-height:36px;padding:0 4px}
+.pr-add{display:block;width:100%;height:56px;margin:4px 0 16px;border-radius:var(--r-card);border:1.5px dashed rgba(255,255,255,.18);background:none;color:var(--sec);font:600 16px/1 var(--body);transition:background-color var(--t1) var(--ease),color var(--t1) var(--ease)}
+.pr-add:active{background:var(--s1);color:var(--ink)}
