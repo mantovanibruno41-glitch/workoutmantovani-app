@@ -498,7 +498,7 @@ function vHome() {
   else { const np = nextPlan(); hero = np ? `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow ponto">Próximo treino</div><h2>${esc(np.name)}</h2><p>${esc(np.focus || '')}${np.focus ? ' · ' : ''}${np.ex.length} ${np.ex.length === 1 ? 'exercício' : 'exercícios'} · cerca de ${durPlano(np)} min</p><button class="btn pri" data-act="start" data-id="${esc(np.id)}">Iniciar treino</button></div>${rg}${cap}</section>`
     : `<section class="hero solo"><div><div class="eyebrow">Aguardando treino</div><h2>Ficha em montagem</h2><p>Seu treinador está montando seu treino. Assim que ele publicar, aparece aqui.</p><button class="btn ghost" data-act="reload">Atualizar</button></div></section>`; }
   const ini = String(ME.aluno.nome || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toLocaleUpperCase('pt-BR') || '·';
-  return `<header class="hello2"><div class="h2-top"><img class="h2-mark" src="mark.png" alt="Mantovani Team"><button class="h2-av" data-act="tab" data-v="perfil" aria-label="Perfil">${esc(ini)}</button></div><div class="h2-date">${esc(UP(date))}</div><h1 class="h2-hi">${g}, ${esc(UP((ME.aluno.nome || '').split(' ')[0]))}</h1></header>${ui.offline ? `<p class="net">Sem internet: mostrando seus treinos salvos no aparelho. O que você registrar é enviado quando a conexão voltar.</p>` : ''}${pending.length ? `<p class="net">${pending.length} treino(s) aguardando internet para enviar ao treinador</p>` : ''}${hero}
+  return `<header class="hello2"><div class="h2-top"><img class="h2-mark" src="mark.png" alt="Mantovani Team"><button class="h2-pf" data-act="tab" data-v="perfil" aria-label="Abrir meu perfil e cadastro"><span class="h2-av">${esc(ini)}</span>Meu perfil<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div><div class="h2-date">${esc(UP(date))}</div><h1 class="h2-hi">${g}, ${esc(UP((ME.aluno.nome || '').split(' ')[0]))}</h1></header>${ui.offline ? `<p class="net">Sem internet: mostrando seus treinos salvos no aparelho. O que você registrar é enviado quando a conexão voltar.</p>` : ''}${pending.length ? `<p class="net">${pending.length} treino(s) aguardando internet para enviar ao treinador</p>` : ''}${hero}
   <section class="card stats s3" aria-label="Resumo da semana">
    <div class="stat"><div class="lb">Último treino</div><div class="big">${last ? esc(U(ago(last.start))) : '—'}</div><div class="sub">${last ? esc(last.name) + ' · ' + dur(last.end - last.start) : 'Nenhum ainda'}</div></div>
    <div class="stat"><div class="lb">Volume</div><div class="big">${fmt(wv)}<small>kg</small></div><div class="sub">nesta semana</div></div>
@@ -904,25 +904,39 @@ function smooth(pts) {
   for (let i = 0; i < n - 1; i++) { const h = dx[i] / 3; d += `C${(pts[i][0] + h).toFixed(1)},${(pts[i][1] + t[i] * h).toFixed(1)} ${(pts[i + 1][0] - h).toFixed(1)},${(pts[i + 1][1] - t[i + 1] * h).toFixed(1)} ${pts[i + 1][0].toFixed(1)},${pts[i + 1][1].toFixed(1)}`; }
   return d;
 }
+/* escala "redonda": passos de 1, 2, 2,5 ou 5 × 10^n, para os números do eixo ficarem fáceis de ler */
+function escala(lo, hi, n) {
+  if (hi <= lo) { hi = lo + 1; } const bruto = (hi - lo) / (n || 4), mag = Math.pow(10, Math.floor(Math.log10(bruto)));
+  const passo = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= bruto) || 10 * mag;
+  const a = Math.floor(lo / passo) * passo, b = Math.ceil(hi / passo) * passo, t = []; for (let v = a; v <= b + passo / 2; v += passo) t.push(+v.toFixed(6));
+  return { lo: a, hi: b, t };
+}
+const rotuloKg = v => v >= 1000 ? (v % 1000 ? fmt(Math.round(v / 100) / 10) : fmt(v / 1000)) + ' mil' : fmt(v);
+/* quais datas aparecem embaixo: todas até 6 pontos, depois espaçadas, sempre a primeira e a última */
+function marcasX(n, cabe) { if (n <= cabe) return [...Array(n).keys()]; const st = (n - 1) / (cabe - 1), r = new Set(); for (let k = 0; k < cabe; k++) r.add(Math.round(k * st)); return [...r]; }
 function drawSvg(s, P) {
   if (!s) return; const W = s.clientWidth, H = s.clientHeight; if (!W || !P.length) { s.innerHTML = ''; return; }
-  const R = 16, Tp = 28, B = 24; let lo = Math.min(...P.map(p => p.y)), hi = Math.max(...P.map(p => p.y)); if (lo === hi) { lo -= 5; hi += 5; } const sp = hi - lo; lo = Math.max(0, lo - sp * .25); hi += sp * .1;
-  const L = 8 + 7 * String(Math.round(hi)).length; const x = i => P.length === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (P.length - 1), y = v => Tp + (hi - v) / (hi - lo) * (H - Tp - B);
+  let lo = Math.min(...P.map(p => p.y)), hi = Math.max(...P.map(p => p.y)); if (lo === hi) { lo -= 5; hi += 5; } const pad = (hi - lo) * .15; const E = escala(Math.max(0, lo - pad), hi + pad, 4);
+  const R = 16, Tp = 30, B = 26, L = 10 + 7 * Math.max(...E.t.map(v => rotuloKg(v).length));
+  const x = i => P.length === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (P.length - 1), y = v => Tp + (E.hi - v) / (E.hi - E.lo) * (H - Tp - B);
   const pts = P.map((p, i) => [x(i), y(p.y)]), line = smooth(pts);
-  const ticks = [lo, (lo + hi) / 2, hi].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(237,237,237,.06)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" ${TX}>${Math.round(v)}</text>`).join('');
-  const xs = (P.length > 1 ? [0, P.length - 1] : [0]).map(i => `<text x="${x(i)}" y="${H - 4}" text-anchor="${P.length === 1 ? 'middle' : i ? 'end' : 'start'}" ${TX}>${dd(P[i].t)}</text>`).join('');
+  const ticks = E.t.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="rgba(237,237,237,${v === E.lo ? .14 : .06})"/><text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" ${TX}>${rotuloKg(v)}</text>`).join('') + `<text x="${L - 8}" y="${Tp - 16}" text-anchor="end" ${TX}>kg</text>`;
+  const cabe = Math.max(2, Math.min(6, Math.floor((W - L - R) / 44) + 1));
+  const xs = marcasX(P.length, cabe).map(i => `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="${P.length === 1 ? 'middle' : i === 0 ? 'start' : i === P.length - 1 ? 'end' : 'middle'}" ${TX}>${dd(P[i].t)}</text>`).join('');
   let bi = 0; P.forEach((p, i) => { if (p.y >= P[bi].y) bi = i; });
   const bx = x(bi), by = y(P[bi].y), anc = bx > W - 80 ? 'end' : bx < L + 60 ? 'start' : 'middle';
   const rec = `<line x1="${bx}" x2="${bx}" y1="${by}" y2="${H - B}" stroke="rgba(255,222,0,.35)" stroke-dasharray="2 3"/><text x="${bx}" y="${by - 12}" text-anchor="${anc}" fill="#ffde00" font-size="11" font-weight="600" font-family="Barlow,sans-serif">Recorde ${fmt(P[bi].y)} kg</text>`;
-  s.innerHTML = `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffde00" stop-opacity=".16"/><stop offset="1" stop-color="#ffde00" stop-opacity="0"/></linearGradient></defs>${ticks}${P.length > 1 ? `<path d="${line}L${x(P.length - 1)},${H - B}L${x(0)},${H - B}Z" fill="url(#ga)"/><path d="${line}" fill="none" stroke="#ffde00" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}${rec}${P.map((p, i) => i === bi || i === P.length - 1 ? `<circle cx="${x(i)}" cy="${y(p.y)}" r="${i === bi ? 4.5 : 3.5}" fill="${i === bi ? '#ffde00' : '#ededed'}" stroke="#19191b" stroke-width="2"/>` : '').join('')}${xs}`;
+  const dots = P.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="${i === bi ? 4.5 : 3}" fill="${i === bi ? '#ffde00' : i === P.length - 1 ? '#ededed' : '#19191b'}" stroke="${i === bi ? '#19191b' : '#ffde00'}" stroke-width="${i === bi ? 2 : 1.5}"><title>${dd(p.t)}: ${fmt(p.y)} kg</title></circle>`).join('');
+  s.innerHTML = `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffde00" stop-opacity=".16"/><stop offset="1" stop-color="#ffde00" stop-opacity="0"/></linearGradient></defs>${ticks}${P.length > 1 ? `<path d="${line}L${x(P.length - 1)},${H - B}L${x(0)},${H - B}Z" fill="url(#ga)"/><path d="${line}" fill="none" stroke="#ffde00" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}${rec}${dots}${xs}`;
 }
 function drawBars(s, P) {
   if (!s) return; const W = s.clientWidth, H = s.clientHeight; if (!W || !P.length) { s.innerHTML = ''; return; }
-  const Tp = 20, B = 24, hi = Math.max(...P.map(p => p.y)) * 1.08 || 1, L = 8 + 7 * String(Math.round(hi)).length, R = 4;
-  const bw = (W - L - R) / P.length, w = Math.min(28, bw * .6), y = v => Tp + (1 - v / hi) * (H - Tp - B);
-  const ticks = [0, hi / 2].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(237,237,237,.06)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" ${TX}>${v ? (v >= 1000 ? Math.round(v / 1000) + ' mil' : Math.round(v)) : 0}</text>`).join('');
-  const step = Math.ceil(P.length / 5);
-  s.innerHTML = ticks + P.map((p, i) => { const cx = L + bw * i + bw / 2, last = i === P.length - 1, h = Math.max(2, H - B - y(p.y)); return `<rect x="${(cx - w / 2).toFixed(1)}" y="${(H - B - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${last ? '#ffde00' : '#3a3a3e'}"><title>${p.lab}: ${fmt(p.y)} kg</title></rect><text x="${cx}" y="${(H - B - h - 6).toFixed(1)}" text-anchor="middle" fill="${last ? '#ffde00' : '#a1a1a6'}" font-size="${P.length > 7 ? 9 : 10}" font-weight="600" font-family="Barlow,sans-serif" style="font-variant-numeric:tabular-nums">${fmt(Math.round(p.y))}</text>${(i % step === 0 || last) ? `<text x="${cx}" y="${H - 4}" text-anchor="middle" ${TX}>${p.lab}</text>` : ''}`; }).join('');
+  const E = escala(0, Math.max(...P.map(p => p.y)) * 1.12 || 1, 3), Tp = 22, B = 26, L = 10 + 7 * Math.max(...E.t.map(v => rotuloKg(v).length)), R = 4;
+  const bw = (W - L - R) / P.length, w = Math.min(28, bw * .62), y = v => Tp + (1 - v / E.hi) * (H - Tp - B);
+  const ticks = E.t.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="rgba(237,237,237,${v ? .06 : .14})"/><text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" ${TX}>${rotuloKg(v)}</text>`).join('');
+  const cabe = Math.max(2, Math.min(P.length, Math.floor((W - L - R) / 40)));
+  const mx = new Set(marcasX(P.length, cabe)), mostraValor = bw >= 30;
+  s.innerHTML = ticks + P.map((p, i) => { const cx = L + bw * i + bw / 2, last = i === P.length - 1, h = Math.max(2, H - B - y(p.y)); return `<rect x="${(cx - w / 2).toFixed(1)}" y="${(H - B - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${last ? '#ffde00' : '#3a3a3e'}"><title>${p.lab}: ${fmt(p.y)} kg</title></rect>${mostraValor || last ? `<text x="${cx}" y="${(H - B - h - 6).toFixed(1)}" text-anchor="middle" fill="${last ? '#ffde00' : '#a1a1a6'}" font-size="10" font-weight="600" font-family="Barlow,sans-serif" style="font-variant-numeric:tabular-nums">${rotuloKg(Math.round(p.y / 100) * 100)}</text>` : ''}${mx.has(i) ? `<text x="${cx}" y="${H - 6}" text-anchor="middle" ${TX}>${p.lab}</text>` : ''}`; }).join('');
 }
 
 /* ================= descanso ================= */
