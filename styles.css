@@ -979,3 +979,9 @@ button.pf-it:active{opacity:.6}
 @media(hover:hover){.h2-pf:hover{background:rgba(255,222,0,.14)}}
 /* gráficos da Evolução um pouco mais altos para caber a escala */
 .fig.sm{height:184px}
+/* Início: logo com o nome e anel da semana no cartão do treino */
+.h2-logo{height:40px;width:auto;max-width:180px;display:block;object-fit:contain;object-position:left center}
+.hero:not(.solo){grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.hero:not(.solo) .ring{margin-top:4px}
+.hero .ring svg circle:last-child{stroke:var(--acc)}
+.hero .ring-cap{margin-top:4px}
