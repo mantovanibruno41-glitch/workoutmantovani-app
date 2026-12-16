@@ -876,3 +876,98 @@ body.pres.wk-on .wk-mini{top:52px}
 .cp-i.on .cp-ck{background:var(--acc);border-color:var(--acc)}
 .cp-i.on .cp-ck::after{content:"";width:10px;height:6px;border:2px solid var(--acc-ink);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 .aj-bs{display:flex;flex-direction:column;gap:6px;flex:none;align-self:flex-start}.aj-bs .btn{min-width:84px}
+
+/* ===== 30. Polimento aprovado no Figma (dez/2026) ===== */
+/* Início: topo com marca, perfil e saudação */
+.hello2{margin:0 0 24px}
+.h2-top{display:flex;align-items:center;justify-content:space-between;margin:0 0 20px}
+.h2-mark{width:32px;height:32px;border-radius:9px;display:block}
+.h2-av{width:40px;height:40px;border-radius:20px;border:0;background:var(--s2);color:var(--ink);font:500 13px/16px var(--body);display:grid;place-items:center;transition:background-color var(--t1) var(--ease),transform var(--t1) var(--ease)}
+.h2-av:active{transform:scale(.96)}
+@media(hover:hover){.h2-av:hover{background:var(--s3)}}
+.h2-date{font:500 12px/16px var(--body);color:var(--mut);letter-spacing:.08em;margin:0 0 4px}
+.h2-hi{font:500 28px/32px var(--head);text-transform:uppercase;letter-spacing:.01em;color:var(--ink);margin:0}
+/* cartão do próximo treino */
+.hero{background:var(--s1);border:1px solid rgba(255,255,255,.05);border-radius:var(--r-card);padding:24px 20px;box-shadow:none}
+.hero h2{margin:16px 0 4px}
+.hero p{margin:0 0 16px;font-size:14px;line-height:20px}
+.hero .btn{width:100%;min-width:0;height:52px}
+.eyebrow.ponto{display:inline-flex;align-items:center;gap:8px}
+.eyebrow.ponto::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc)}
+/* faixa de números */
+.stats.s3 .lb{font-size:12px;color:var(--mut)}
+.stats.s3 .big small{font-size:13px}
+/* Treinar: o treino da vez com contorno amarelo */
+.pcard.now{border-color:var(--acc);box-shadow:inset 0 0 0 .5px var(--acc)}
+.pcard .ic{width:56px;height:56px;border-radius:var(--r-ctl);font-size:26px}
+.pcard.now .ic{box-shadow:none}
+/* treino em andamento */
+.wk-cap{display:flex;justify-content:space-between;margin:8px 0 0;font-size:14px;line-height:20px;color:var(--sec)}
+.sr .n{border-color:transparent}
+.sr.cur .n{box-shadow:none;border:1.5px solid var(--acc);color:var(--ink);background:var(--s2)}
+.sr.done .n{background:var(--done);border-color:var(--done);color:var(--done-ink)}
+.sr.done .n.hasm::after{background:var(--done-ink)}
+.sr input{background:var(--s2);border-color:var(--line)}
+.sr.done input{background:var(--s1);border-color:transparent}
+.sr .chk{background:var(--s2)}
+/* descanso */
+#rest{padding:16px 16px 14px;background:var(--s1);border-color:var(--line2);box-shadow:var(--float)}
+#rest .r1{align-items:flex-end}
+#rest .r1t{margin-right:auto}
+#restT{font-size:44px;line-height:1;margin-top:4px}
+#rest .r-pula{min-width:96px;height:44px}
+#rest .bar{margin-top:14px;height:4px}
+#rest .r2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+#restN{font-size:13px;line-height:18px;color:var(--sec);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rest .r2b{display:flex;gap:8px;flex:none}
+#rest .r2b .btn{min-width:64px}
+#rest.fim .r2,#rest.fim .r-pula{display:none}
+#rest .r-pula{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+/* perfil */
+.pf-id{display:flex;align-items:center;gap:16px;margin:8px 0 20px}
+.pf-av{flex:none;width:64px;height:64px;border-radius:20px;background:var(--s3);display:grid;place-items:center;font:600 20px/1 var(--body);color:var(--ink)}
+.pf-id h1{font:500 28px/32px var(--head);text-transform:uppercase;letter-spacing:.01em;margin:0 0 4px}
+.stats.kp .big{margin:0 0 4px}
+.pf-l{padding:4px 16px;margin-top:16px}
+.pf-it{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:64px;padding:12px 0;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.06);color:var(--mut);text-align:left}
+.pf-it:last-child{border-bottom:0}
+.pf-it>span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pf-it b{font:400 16px/24px var(--body);color:var(--ink)}
+.pf-it small{font-size:12px;line-height:16px;color:var(--mut)}
+.pf-it.sair b{color:var(--sec)}
+button.pf-it{cursor:pointer;transition:opacity var(--t1) var(--ease)}
+button.pf-it:active{opacity:.6}
+/* treinador: lista de alunos */
+.al-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 20px}
+.al-acts{display:flex;gap:8px}
+.al-ib{position:relative;width:40px;height:40px;border-radius:20px;border:0;background:var(--s2);color:var(--ink);display:grid;place-items:center;transition:background-color var(--t1) var(--ease),transform var(--t1) var(--ease)}
+.al-ib:active{transform:scale(.96)}
+@media(hover:hover){.al-ib:hover{background:var(--s3)}}
+.al-ib .bd2{position:absolute;top:-2px;right:-2px}
+.al-q{display:flex;align-items:center;gap:8px;margin:16px 0 0;padding:0 16px;height:48px;border-radius:var(--r-ctl);background:var(--s1);border:1px solid var(--line);color:var(--mut)}
+.al-q input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--ink);font:400 16px var(--body);padding:0;outline:none}
+.al-l{padding:4px 16px;margin-top:16px}
+.al-i{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:12px 0;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.06);color:var(--ink);text-align:left;cursor:pointer;transition:opacity var(--t1) var(--ease)}
+.al-i:last-child{border-bottom:0}
+.al-i:active{opacity:.6}
+.al-i.pause{opacity:.55}
+.al-av{flex:none;width:44px;height:44px;border-radius:14px;background:var(--s3);display:grid;place-items:center;font:500 13px/16px var(--body)}
+.al-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.al-t b{font:600 17px/24px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.al-t small{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--mut)}
+.al-t small.al-par{color:var(--sec)}
+.al-d{width:6px;height:6px;border-radius:50%;background:var(--acc);flex:none}
+.al-ch{flex:none;color:var(--mut)}
+.al-sair{display:block;margin:24px auto 0;min-height:44px}
+/* treinador: painel do aluno */
+.al-nome{margin:8px 0 4px}
+.seg.s7{background:none;padding:0;gap:8px;margin-bottom:20px}
+.seg.s7 button{height:36px;border-radius:18px;padding:0 16px;background:var(--s1);border:1px solid var(--line);color:var(--sec);font-weight:500}
+.seg.s7 button.on{background:var(--ink);border-color:var(--ink);color:var(--bg);box-shadow:none}
+@media(min-width:1024px){body.wide .seg.s7{display:flex;gap:8px}body.wide .seg.s7 button{padding:0 16px}}
+/* editor de ficha: método com nome inteiro */
+.sp-h,.sp-r{grid-template-columns:24px 60px 60px minmax(0,1fr)}
+.sp-r select{text-overflow:clip}
+.stats.kp .sub{white-space:normal;line-height:16px}
+.sp-h,.sp-r{grid-template-columns:20px 52px 52px minmax(0,1fr);gap:6px}
+.sp-r select{font-size:14px;padding-left:8px;padding-right:22px;background-position:right 6px center}

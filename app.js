@@ -491,17 +491,18 @@ function vHome() {
   const h = new Date().getHours(), g = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   const ws = weekStart(), wk = S.history.filter(x => x.start >= ws), wv = wk.reduce((a, x) => a + vol(x), 0), wsets = wk.reduce((a, x) => a + nSets(x), 0), last = S.history[0];
   const md = metaData(S.history, S.plans, S.goal);
-  const rg = md.tA ? ring(md.pct, md.pct + '%', 'das séries') : '';
-  const cap = md.tA ? `<div class="ring-cap"><span>Séries da semana <b>${md.tD} de ${md.tA}</b></span><span>${md.okN} de ${md.nA} grupos</span></div>` : '';
+  const rg = '', cap = '';
+  const durPlano = p => Math.max(10, Math.round(p.ex.reduce((a, e) => a + spOf(e).length * ((num(e.rest) || 60) + 45), 0) / 60 / 5) * 5);
   let hero;
-  if (S.active) { const { d, t } = prog(S.active); hero = `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow">Treino em andamento</div><h2>${esc(S.active.name)}</h2><p>${d} de ${t} séries · <span data-clock>${clock(Date.now() - S.active.start)}</span></p><button class="btn pri" data-act="tab" data-v="workout">Continuar treino</button></div>${rg}${cap}</section>`; }
-  else { const np = nextPlan(); hero = np ? `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow">Treino de hoje</div><h2>${esc(np.name)}</h2><p>${esc(np.focus || '')}${np.focus ? ' · ' : ''}${np.ex.length} exercícios · ${totalSets(np)} séries</p><button class="btn pri" data-act="start" data-id="${esc(np.id)}">Iniciar treino</button></div>${rg}${cap}</section>`
+  if (S.active) { const { d, t } = prog(S.active); hero = `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow ponto">Treino em andamento</div><h2>${esc(S.active.name)}</h2><p>${d} de ${t} séries · <span data-clock>${clock(Date.now() - S.active.start)}</span></p><button class="btn pri" data-act="tab" data-v="workout">Continuar treino</button></div>${rg}${cap}</section>`; }
+  else { const np = nextPlan(); hero = np ? `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow ponto">Próximo treino</div><h2>${esc(np.name)}</h2><p>${esc(np.focus || '')}${np.focus ? ' · ' : ''}${np.ex.length} ${np.ex.length === 1 ? 'exercício' : 'exercícios'} · cerca de ${durPlano(np)} min</p><button class="btn pri" data-act="start" data-id="${esc(np.id)}">Iniciar treino</button></div>${rg}${cap}</section>`
     : `<section class="hero solo"><div><div class="eyebrow">Aguardando treino</div><h2>Ficha em montagem</h2><p>Seu treinador está montando seu treino. Assim que ele publicar, aparece aqui.</p><button class="btn ghost" data-act="reload">Atualizar</button></div></section>`; }
-  return `<header class="hello"><img class="logo-h" src="logo.png" alt="Bruno Mantovani"><div class="hello-r"><div class="hello-t cen"><div class="date">${esc(date.charAt(0).toUpperCase() + date.slice(1))}</div><h1>${g}, ${esc(UP((ME.aluno.nome || '').split(' ')[0]))}</h1></div><button class="pf-btn" data-act="tab" data-v="perfil" aria-label="Perfil"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5 7-5s5.8 1.4 7 5"/></svg><span>Perfil</span></button></div></header>${ui.offline ? `<p class="net">Sem internet: mostrando seus treinos salvos no aparelho. O que você registrar é enviado quando a conexão voltar.</p>` : ''}${pending.length ? `<p class="net">${pending.length} treino(s) aguardando internet para enviar ao treinador</p>` : ''}${hero}
+  const ini = String(ME.aluno.nome || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toLocaleUpperCase('pt-BR') || '·';
+  return `<header class="hello2"><div class="h2-top"><img class="h2-mark" src="mark.png" alt="Mantovani Team"><button class="h2-av" data-act="tab" data-v="perfil" aria-label="Perfil">${esc(ini)}</button></div><div class="h2-date">${esc(UP(date))}</div><h1 class="h2-hi">${g}, ${esc(UP((ME.aluno.nome || '').split(' ')[0]))}</h1></header>${ui.offline ? `<p class="net">Sem internet: mostrando seus treinos salvos no aparelho. O que você registrar é enviado quando a conexão voltar.</p>` : ''}${pending.length ? `<p class="net">${pending.length} treino(s) aguardando internet para enviar ao treinador</p>` : ''}${hero}
   <section class="card stats s3" aria-label="Resumo da semana">
    <div class="stat"><div class="lb">Último treino</div><div class="big">${last ? esc(U(ago(last.start))) : '—'}</div><div class="sub">${last ? esc(last.name) + ' · ' + dur(last.end - last.start) : 'Nenhum ainda'}</div></div>
    <div class="stat"><div class="lb">Volume</div><div class="big">${fmt(wv)}<small>kg</small></div><div class="sub">nesta semana</div></div>
-   <div class="stat"><div class="lb">Séries</div><div class="big">${wsets}</div><div class="sub">nesta semana</div></div>
+   <div class="stat"><div class="lb">Séries</div><div class="big">${md.tA ? `${md.tD}<small>de ${md.tA}</small>` : wsets}</div><div class="sub">${md.tA ? `${md.okN} de ${md.nA} grupos` : 'nesta semana'}</div></div>
   </section>
   ${constancia()}
   ${S.anam && !S.anam.length ? `<div class="card cta-an"><div><h3>Anamnese pendente</h3><p class="muted sm">Seu treinador usa essas informações para ajustar o treino com segurança.</p></div><button class="btn pri small" data-act="tab" data-v="anamnese">Preencher</button></div>` : ''}
@@ -529,7 +530,7 @@ function vWorkout() {
   const pc = (t ? d / t * 100 : 0).toFixed(1), ck = clock(Date.now() - a.start);
   return `<div class="wk-mini" aria-hidden="true"><div class="wk-mi"><b>${esc(a.name)}</b><span class="wk-mc">${d}/${t}</span><span class="clock tn" data-clock>${tnum(ck)}</span></div><div class="bar"><i data-k="wkm" style="width:${pc}%"></i></div></div>
   <header class="wk-head"><div><div class="date">Em andamento</div><h1 class="h1s">${esc(a.name)}</h1></div><div class="clock tn" data-clock>${tnum(ck)}</div></header>
-  <div class="bar wk-bar"><i data-k="wk" style="width:${pc}%"></i></div><p class="muted sm" style="margin-top:8px">${d} de ${t} séries · volume ${fmt(v)} kg</p>
+  <div class="bar wk-bar"><i data-k="wk" style="width:${pc}%"></i></div><p class="wk-cap"><span>${d} de ${t} séries</span><span>${fmt(v)} kg</span></p>
   ${cartaoDescanso()}
   ${a.ex.map(exCard).join('')}
   <div class="row2"><button class="btn danger" data-act="cancel">Descartar</button><button class="btn ok" data-act="finish">Finalizar treino</button></div>`;
@@ -560,13 +561,23 @@ function exCard(e, ei) {
 }
 function vPerfil() {
   const a = ME.aluno;
-  const an = S.anam && S.anam[0], anTx = an ? 'Atualizada em ' + new Date(an.criado_em).toLocaleDateString('pt-BR') : 'Ainda não preenchida';
+  const an = S.anam && S.anam[0], anTx = an ? 'Respondida em ' + new Date(an.criado_em).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) : 'Ainda não preenchida';
+  const ini = String(a.nome || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toLocaleUpperCase('pt-BR') || '·';
+  /* semanas seguidas com pelo menos um treino */
+  let seq = 0; const ws = weekStart(); for (let k = 0; k < 104; k++) { const ini2 = ws - k * 7 * 864e5, fim2 = ini2 + 7 * 864e5; if (S.history.some(x => x.start >= ini2 && x.start < fim2)) seq++; else if (k > 0) break; }
+  const recs = S.history.reduce((n, h) => n + (num(h.prs || h.recordes) || 0), 0);
+  const chev = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+  const item = (act, tit, sub, extra) => `<button class="pf-it" data-act="${act}"${extra || ''}><span><b>${tit}</b>${sub ? `<small>${sub}</small>` : ''}</span>${chev}</button>`;
   return `<button class="voltar" data-act="tab" data-v="home"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>Início</button>
-  <header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Perfil</h1></header>
-  <div class="card"><h3 class="dsp">${esc(a.nome)}</h3><p class="muted sm">${esc(a.email)}</p>${a.objetivo ? `<p style="margin:12px 0 0"><span class="muted">Objetivo:</span> ${esc(a.objetivo)}</p>` : ''}</div>
-  <button class="card pf-row" data-act="tab" data-v="anamnese"><span><h3>Anamnese</h3><span class="muted sm">${esc(anTx)}</span></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-  <div class="card" style="margin-top:16px"><h3>Seu treinador</h3><p class="muted sm">${esc(NOME_TREINADOR)} · Mantovani Team</p></div>
-  <div class="list" style="margin-top:16px"><button class="btn ghost wide" data-act="chPass">Trocar senha</button><button class="btn ghost wide" data-act="reload">Atualizar treinos</button><button class="btn danger wide" data-act="logout">Sair</button></div>`;
+  <header class="pf-id"><span class="pf-av">${esc(ini)}</span><span><h1>${esc(UP(a.nome || ''))}</h1><span class="muted sm">${esc(a.objetivo || a.email || '')}</span></span></header>
+  <section class="card stats s3 kp" aria-label="Seus números"><div class="stat"><div class="big">${S.history.length}</div><div class="sub">Treinos</div></div><div class="stat"><div class="big">${seq}</div><div class="sub">Semanas seguidas</div></div><div class="stat"><div class="big">${recs}</div><div class="sub">Recordes</div></div></section>
+  <div class="card pf-l">
+   ${item('tab', 'Anamnese', esc(anTx), ' data-v="anamnese"')}
+   <div class="pf-it st"><span><b>Seu treinador</b><small>${esc(NOME_TREINADOR)} · Mantovani Team</small></span></div>
+   ${item('reload', 'Atualizar treinos', 'Busca a versão mais recente da sua ficha')}
+   ${item('chPass', 'Trocar senha', '')}
+   <button class="pf-it sair" data-act="logout"><span><b>Sair</b></span></button>
+  </div>`;
 }
 
 /* ================= histórico (aluno e treinador) ================= */
@@ -606,20 +617,25 @@ const vHist = () => `<header class="ttl"><img class="mark" src="mark.png" alt="M
 /* ================= treinador: telas ================= */
 function vAlunos() {
   const q = gk(ui.q || ''); const list = T.alunos.filter(a => !q || gk(a.nome).includes(q) || gk(a.email).includes(q));
-  const ativos = T.alunos.filter(a => a.ativo).length, semana = T.alunos.filter(a => T.res[a.id] && T.res[a.id].treinos_7d > 0).length;
-  return `<header class="top tr-top" style="justify-content:flex-end"><div class="hd-acts"><button class="btn ghost small ib-btn" data-act="abrirInbox">Dúvidas<span class="bd2" data-badge="total" hidden></span></button><button class="btn ghost small" data-act="abrirBiblio">Exercícios</button><button class="link mute" style="min-height:40px;padding:0 8px" data-act="logout">Sair</button></div></header>
-  <header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Alunos</h1></header>
-  <section class="card stats tr-stats" aria-label="Resumo dos alunos"><div class="stat"><div class="lb">Alunos ativos</div><div class="big">${ativos}</div><div class="sub">${T.alunos.length - ativos ? pl(T.alunos.length - ativos, 'pausado', 'pausados') : 'nenhuma pausa'}</div></div><div class="stat"><div class="lb">Treinaram em 7 dias</div><div class="big">${semana}<small>de ${ativos}</small></div><div class="sub">alunos ativos</div></div></section>
-  <button class="btn pri wide na-btn" style="margin-top:16px" data-act="novoAluno">Novo aluno</button>
-  ${T.alunos.length > 5 ? `<label class="f" style="margin-top:16px"><input id="qAl" placeholder="Buscar aluno" value="${esc(ui.q || '')}"></label>` : ''}
-  <div class="list alist" style="margin-top:16px">${list.map(a => { const r = T.res[a.id] || {}; const lt = r.ultimo_treino ? Date.parse(r.ultimo_treino) : 0; const on = lt && Date.now() - lt < 7 * 864e5;
-    return `<button class="card${a.ativo ? '' : ' pause'}" data-act="openAluno" data-id="${esc(a.id)}"><div class="av">${esc(initial(a.nome))}</div><div style="flex:1;min-width:0"><h3 class="dsp">${esc(a.nome)}</h3><div class="meta"><span class="dot${on ? ' on' : ''}"></span>${a.ativo ? (lt ? 'Último treino ' + esc(ago(lt)) + ' · ' + (r.treinos_7d || 0) + ' na semana' : 'Ainda não treinou') : 'Acesso pausado'}</div></div><span class="bd2" data-badge="${esc(a.id)}" hidden></span><span class="chev">›</span></button>`; }).join('') || `<div class="card empty">Nenhum aluno ainda. Toque em “Novo aluno” para cadastrar o primeiro.</div>`}</div>`;
+  const h0 = new Date(); h0.setHours(0, 0, 0, 0);
+  const ult = a => { const r = T.res[a.id] || {}; return r.ultimo_treino ? Date.parse(r.ultimo_treino) : 0; };
+  const ativos = T.alunos.filter(a => a.ativo), hoje = ativos.filter(a => ult(a) >= h0.getTime()).length, parados = ativos.filter(a => !ult(a) || Date.now() - ult(a) > 7 * 864e5).length;
+  const ini = n => String(n || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toLocaleUpperCase('pt-BR') || '·';
+  const ic = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  return `<header class="al-top"><div class="ttl" style="margin:0"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Alunos</h1></div><div class="al-acts"><button class="al-ib" data-act="abrirInbox" aria-label="Dúvidas dos alunos">${ic('<path d="M4 5h16v11H9l-5 4z"/>')}<span class="bd2" data-badge="total" hidden></span></button><button class="al-ib" data-act="abrirBiblio" aria-label="Biblioteca de exercícios e métodos">${ic('<path d="M4 6h16M4 12h16M4 18h10"/>')}</button></div></header>
+  <section class="card stats s3 kp" aria-label="Resumo dos alunos"><div class="stat"><div class="big">${ativos.length}</div><div class="sub">Alunos ativos</div></div><div class="stat"><div class="big">${hoje}</div><div class="sub">Treinaram hoje</div></div><div class="stat"><div class="big">${parados}</div><div class="sub">Sem treinar 7 dias</div></div></section>
+  ${T.alunos.length > 5 ? `<label class="al-q"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><input id="qAl" placeholder="Buscar aluno" value="${esc(ui.q || '')}" aria-label="Buscar aluno"></label>` : ''}
+  ${list.length ? `<div class="card al-l">${list.map(a => { const r = T.res[a.id] || {}; const lt = ult(a), hj = lt >= h0.getTime(), parado = a.ativo && (!lt || Date.now() - lt > 7 * 864e5);
+    const st = !a.ativo ? 'Acesso pausado' : lt ? `${hj ? 'Treinou hoje' : 'Último treino ' + esc(ago(lt))} · ${r.treinos_7d || 0} na semana` : 'Ainda não treinou';
+    return `<button class="al-i${a.ativo ? '' : ' pause'}" data-act="openAluno" data-id="${esc(a.id)}"><span class="al-av">${esc(ini(a.nome))}</span><span class="al-t"><b>${esc(a.nome)}</b><small${parado ? ' class="al-par"' : ''}>${hj ? '<i class="al-d"></i>' : ''}${st}</small></span><span class="bd2" data-badge="${esc(a.id)}" hidden></span><svg class="al-ch" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`; }).join('')}</div>` : `<div class="card empty">${T.alunos.length ? 'Nenhum aluno com esse nome.' : 'Nenhum aluno ainda. Toque em “Novo aluno” para cadastrar o primeiro.'}</div>`}
+  <button class="btn ghost wide na-btn" style="margin-top:16px" data-act="novoAluno">+ Novo aluno</button>
+  <button class="link mute al-sair" data-act="logout">Sair da conta</button>`;
 }
 function vAluno() {
   const c = T.cur, a = c.aluno;
   if (ui.pid) return vPlanEdit();
-  const head = `<header class="top"><button class="link" style="padding:0" data-act="backAlunos">‹ Alunos</button><div class="hd-acts"><span class="muted sm" id="saveSt" style="margin:0">${esc(ui.saving)}</span><button class="btn ghost small ib-btn" data-act="chatAbrir" data-id="${esc(a.id)}">Conversa<span class="bd2" data-badge="${esc(a.id)}" hidden></span></button></div></header>
-  <h1 class="h1s" style="margin-bottom:4px">${esc(a.nome)}</h1><p class="muted sm" style="margin:0 0 16px">${esc(a.objetivo || a.email)}</p>
+  const head = `<header class="top"><button class="link" style="padding:0" data-act="backAlunos">‹ Alunos</button><div class="hd-acts"><span class="muted sm" id="saveSt" style="margin:0">${esc(ui.saving)}</span><button class="al-ib" data-act="chatAbrir" data-id="${esc(a.id)}" aria-label="Conversa com ${esc(a.nome)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="bd2" data-badge="${esc(a.id)}" hidden></span></button></div></header>
+  <h1 class="h1s al-nome">${esc(a.nome)}</h1><p class="muted sm" style="margin:0 0 20px">${esc(a.objetivo || a.email)}</p>
   <button class="btn pri pres-cta" data-act="presIniciar" data-id="${esc(a.id)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Treinar presencial com ${esc(String(a.nome || '').split(' ')[0])}</button>
   <div class="seg s6 s7">${[['treinos', 'Treinos'], ['cardio', 'Cardio'], ['hist', 'Histórico'], ['fotos', 'Fotos'], ['medidas', 'Medidas'], ['anam', 'Anamnese'], ['dados', 'Dados']].map(([k, l]) => `<button class="${ui.atab === k ? 'on' : ''}" data-act="atab" data-v="${k}">${l}</button>`).join('')}</div>`;
   if (ui.atab === 'cardio') return head + CD.vTreinador(c);
@@ -933,6 +949,7 @@ function tick() {
   }
   const sec = Math.ceil(left / 1000); if (sec <= 3 && sec !== restBip) { restBip = sec; bip(); }
   if (ui.view === 'workout') { el.hidden = false; setTn($('#restT'), clock(left + 999)); $('#restBar').style.width = Math.min(100, left / (rest.total * 1000) * 100) + '%'; }
+  { const rn = $('#restN'); if (rn) { let tx = ''; try { if (CUR && S.active) { const [ei, si] = CUR.split(':').map(Number), e = S.active.ex[ei], x = e && e.sets[si]; if (x) tx = `Próxima: série ${si + 1} · ${fmt(num(x.kg))} kg × ${num(x.reps) || x.meta || '—'}`; } } catch (er) { } if (rn.textContent !== tx) rn.textContent = tx; } }
 }
 setInterval(tick, 250);
 
