@@ -911,9 +911,13 @@ function drawBars(s, P) {
 
 /* ================= descanso ================= */
 function tom(f, t0, dur, vol) { const g = ac.createGain(), os = ac.createOscillator(); os.type = 'sine'; os.frequency.value = f; g.gain.setValueAtTime(.0001, ac.currentTime + t0); g.gain.exponentialRampToValueAtTime(vol, ac.currentTime + t0 + .015); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + t0 + dur); os.connect(g).connect(ac.destination); os.start(ac.currentTime + t0); os.stop(ac.currentTime + t0 + dur + .05); }
-function audioOk() { try { if (navigator.audioSession && navigator.audioSession.type !== 'transient') navigator.audioSession.type = 'transient'; } catch (e) { } try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { } }
-function bip() { try { if (!ac) return; tom(1046, 0, .09, .35); } catch (e) { } }
-function beep() { try { if (!ac) return; ac.resume && ac.resume(); tom(880, 0, .18, .7); tom(1175, .2, .18, .7); tom(1568, .4, .45, .8); } catch (e) { } try { if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 400]); } catch (e) { } }
+/* som do descanso: sessão de áudio "ambient" mistura com a música do Spotify (não pausa); o áudio só fica ativo durante o bipe */
+let acDorme = 0;
+function audioSessao() { try { if (navigator.audioSession && navigator.audioSession.type !== 'ambient') navigator.audioSession.type = 'ambient'; } catch (e) { } }
+function audioOk() { audioSessao(); try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'running') ac.suspend(); } catch (e) { } }
+function acliga(ms) { audioSessao(); if (!ac) return false; try { clearTimeout(acDorme); if (ac.state !== 'running') ac.resume(); acDorme = setTimeout(() => { try { ac.suspend(); } catch (e) { } }, ms); } catch (e) { } return true; }
+function bip() { try { if (!acliga(600)) return; tom(1046, 0, .09, .35); } catch (e) { } }
+function beep() { try { if (!acliga(1500)) return; tom(880, 0, .18, .7); tom(1175, .2, .18, .7); tom(1568, .4, .45, .8); } catch (e) { } try { if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 400]); } catch (e) { } }
 let restFim = 0, restBip = 0;
 function tick() {
   if (S.active) { const c = clock(Date.now() - S.active.start); document.querySelectorAll('[data-clock]').forEach(el => setTn(el, c)); }
