@@ -550,7 +550,7 @@ let CUR = null;
 function exCard(e, ei) {
   if (e.pulado) return `<section class="card ex pulado"><div class="ex-h" style="margin-bottom:0"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">Pulado neste treino</p></div><button class="btn ghost small" data-act="exVoltar" data-ei="${ei}">Desfazer</button></div></section>`;
   const prev = prevFor(e.name, S.history), all = e.sets.length && e.sets.every(s => s.done), bk = melhores()[gk(e.name)];
-  return `<section class="card ex${all ? ' complete' : ''}" data-exi="${ei}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps · descanso ${num(e.rest)}s</p></div>${ME.presencial ? `<button class="btn ghost small aj-b" data-act="ajAbrir" data-ei="${ei}">Ajustar</button>` : ''}</div>
+  return `<section class="card ex${all ? ' complete' : ''}" data-exi="${ei}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps · descanso ${num(e.rest)}s</p></div>${ME.presencial ? `<div class="aj-bs"><button class="btn ghost small" data-act="pkOpen" data-mode="pres" data-i="${ei}">Trocar</button><button class="btn ghost small" data-act="ajAbrir" data-ei="${ei}">Ajustar</button></div>` : ''}</div>
   ${gifBlock(e)}${notesBox(e)}
   <div class="sr hd"><span>Série</span><span>Anterior</span><span>kg</span><span>Reps</span><span></span></div>
   ${e.sets.map((s, si) => { const p = prev && prev[si]; return `<div class="sr${s.done ? ' done' : ''}${s.done && bk != null && num(s.kg) > bk ? ' pr' : ''}${CUR === ei + ':' + si ? ' cur' : ''}">${s.m && s.m !== 'normal' ? `<button class="n hasm" data-act="mInfo" data-ei="${ei}" data-si="${si}" aria-label="Ver método da série ${si + 1}">${si + 1}</button>` : `<span class="n">${si + 1}</span>`}<span class="prev">${p ? fmt(num(p.kg)) + ' × ' + num(p.reps) : '—'}${s.meta ? `<small class="meta">meta ${esc(s.meta)} reps</small>` : ''}</span><input inputmode="decimal" value="${esc(s.kg)}" data-f="kg" data-ei="${ei}" data-si="${si}" aria-label="Carga da série ${si + 1}"><input inputmode="numeric" value="${esc(s.reps)}" placeholder="0" data-f="reps" data-ei="${ei}" data-si="${si}" aria-label="Repetições da série ${si + 1}"><button class="chk" data-act="chk" data-ei="${ei}" data-si="${si}" aria-label="Concluir série ${si + 1}">${CHECK}</button></div>${s.m && s.m !== 'normal' ? `<div class="mtag"><b>${esc(s.m === 'outro' && s.md ? 'Outro' : mNome(s))}</b>${s.md ? `<span>${esc(s.md)}</span>` : ''}</div>` : ''}`; }).join('')}
@@ -674,8 +674,8 @@ function pkList() {
   return (R.length ? R.map(x => `<button class="pk-i" data-act="pkPick" data-n="${esc(x.n)}">${x.img ? (isVid(x.img) ? `<video src="${esc(x.img)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(x.img)}" alt="" loading="lazy">`) : '<span class="ph"></span>'}<span><span>${hl(U(x.n), q)}</span><small>${esc(grupoDe(x.n, ''))}</small></span></button>`).join('') : '<p class="muted sm" style="padding:0 8px">Nenhum exercício da biblioteca com esse nome.</p>') + livre;
 }
 function pkSheet() {
-  const P = ui.pk, add = P.mode === 'edhAdd', atual = add ? '' : P.mode === 'plan' ? curPlan().ex[P.i].name : ui.edH.ex[P.i].name;
-  sheet(`<h2>${add ? 'Adicionar exercício' : 'Substituir exercício'}</h2><p class="muted sm">${add ? 'Escolha o exercício e depois preencha carga e repetições de cada série.' : `Trocando ${esc(U(atual || 'exercício'))}. ${P.mode === 'plan' ? 'Séries, cargas, métodos e descanso são mantidos.' : 'As séries registradas são mantidas.'}`}</p><label class="f" style="margin-top:16px">Buscar exercício<input id="pkQ" autocomplete="off" placeholder="Ex.: supino, remada, agachamento" value="${esc(P.q)}"></label><div class="pk-l" id="pkL">${pkList()}</div><div class="stack"><button class="btn ghost" data-act="pkCancel">Cancelar</button></div>`);
+  const P = ui.pk, add = P.mode === 'edhAdd', atual = add ? '' : P.mode === 'plan' ? curPlan().ex[P.i].name : P.mode === 'pres' ? S.active.ex[P.i].name : ui.edH.ex[P.i].name;
+  sheet(`<h2>${add ? 'Adicionar exercício' : 'Substituir exercício'}</h2><p class="muted sm">${add ? 'Escolha o exercício e depois preencha carga e repetições de cada série.' : `Trocando ${esc(U(atual || 'exercício'))}. ${P.mode === 'plan' ? 'Séries, cargas, métodos e descanso são mantidos.' : P.mode === 'pres' ? 'Séries, metas, métodos e descanso são mantidos.' : 'As séries registradas são mantidas.'}`}</p>${P.mode === 'pres' ? `<label class="aj-ck" style="margin:12px 0 0"><input type="checkbox" data-pkf="1"${P.ficha ? ' checked' : ''}> Trocar também na ficha (vale para os próximos treinos)</label>` : ''}<label class="f" style="margin-top:16px">Buscar exercício<input id="pkQ" autocomplete="off" placeholder="Ex.: supino, remada, agachamento" value="${esc(P.q)}"></label><div class="pk-l" id="pkL">${pkList()}</div><div class="stack"><button class="btn ghost" data-act="pkCancel">Cancelar</button></div>`);
 }
 function vPlanEdit() {
   const p = T.cur.dados.planos.find(x => x.id === ui.pid); if (!p) { ui.pid = null; return vAluno(); }
@@ -1292,6 +1292,17 @@ const A = {
   pkPick: d => {
     const P = ui.pk; if (!P) return; const n = d.n;
     if (P.mode === 'plan') { const ex = curPlan().ex[P.i]; ex.name = n; ex.gif = ''; ex.g = ''; const le = libEntrada(n); ex.g2 = (le && le.grupo2) || ''; savePlanos(); ui.pk = null; closeSheet(); keepRender(); toast('Exercício substituído. Séries, cargas e descanso foram mantidos.'); agendaSinc(); }
+    else if (P.mode === 'pres') {
+      if (!ME.presencial || !S.active) return; const e = S.active.ex[P.i], velho = e.name; e.name = n; e.gif = ''; e.g = grupoDe(n, ''); const le = libEntrada(n); e.g2 = (le && le.grupo2) || ''; e.pulado = false; const pv = prevFor(n, S.history); e.sets.forEach((x, i) => { if (x.done) return; const q = pv && (pv[i] || pv[pv.length - 1]); x.kg = String(q ? num(q.kg) : 0).replace('.', ','); x.reps = q ? String(num(q.reps)) : '0'; });
+      saveEstado(); ui.pk = null; closeSheet(); keepRender();
+      if (!P.ficha) return toast('Exercício trocado neste treino.');
+      (async () => { try {
+        const r = await ok(sb.from('planos').select('dados').eq('aluno_id', ME.aluno.id).maybeSingle()); const dados = (r && r.dados) || {}; const pl = (dados.planos || []).find(x => x.id === S.active.planId);
+        const fx = pl && (pl.ex || []).find(x => gk(x.name) === gk(velho)); if (!fx) return toast('Exercício trocado neste treino. Não achei o exercício na ficha para trocar.');
+        fx.name = n; fx.gif = ''; fx.g = ''; fx.g2 = e.g2; escritaLocal = Date.now(); await ok(sb.from('planos').update({ dados, atualizado_em: new Date().toISOString() }).eq('aluno_id', ME.aluno.id));
+        S.plans = (dados.planos || []).slice().sort(byName); planoJson = planoChave(dados); toast('Exercício trocado no treino e na ficha.');
+      } catch (er) { toast('Exercício trocado neste treino. Não consegui salvar na ficha: ' + errMsg(er)); } })();
+    }
     else if (P.mode === 'edhAdd') { ui.edH.ex.push({ name: n, g: grupoDe(n, ''), g2: '', sets: [0, 1, 2].map(() => ({ kg: '', reps: '' })) }); ui.pk = null; edHSheet(); setTimeout(() => { const pn = $('.panel'), xs = document.querySelectorAll('.eh-x'); if (pn && xs.length) xs[xs.length - 1].scrollIntoView({ block: 'start' }); }, 60); }
     else { const e = ui.edH.ex[P.i]; e.name = n; e.g = grupoDe(n, ''); e.g2 = ''; ui.pk = null; edHSheet(); }
   },
@@ -1356,6 +1367,7 @@ document.addEventListener('input', e => {
   if (d.lb && ui.lb) { ui.lb[d.lb] = t.value; return; }
   if (t.id === 'bq') { ui.bq = t.value; const pos = t.selectionStart; render(); const n = $('#bq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } return; }
   if (t.id === 'bg') { ui.bg = t.value; render(); return; }
+  if (t.dataset && t.dataset.pkf && ui.pk) { ui.pk.ficha = t.checked; return; }
   if (t.id === 'pkQ' && ui.pk) { ui.pk.q = t.value; const L = $('#pkL'); if (L) L.innerHTML = pkList(); return; }
   if (d.ehn && ui.edH) { ui.edH.nome = t.value; return; }
   if (d.ehg && ui.edH) { const x = ui.edH.ex[+d.ei]; x[d.ehg] = t.value; x.gEdit = true; return; }
