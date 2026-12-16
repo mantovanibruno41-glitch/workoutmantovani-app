@@ -159,7 +159,7 @@ h3.dsp{font:500 18px/1.2 var(--head);text-transform:uppercase;letter-spacing:.02
 .vg-r .vl{font-size:15px;font-weight:600;text-align:right;white-space:nowrap}
 .vg-r .vl small{color:var(--mut);font-weight:400}
 .vg-r .bar{grid-column:1/-1;margin-top:8px;height:3px;background:rgba(255,222,0,.10)}
-.vg-r .bar i{background:#bdbdc2}.vg-r.hit .bar i{background:var(--done)}
+.vg-r .bar i{background:var(--acc)}
 .vg-r.hit .vl{color:var(--ink)}
 .vg-r.hit .vl::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--done);margin-left:8px;vertical-align:2px}
 .vg-r.extra .bar{display:none}
