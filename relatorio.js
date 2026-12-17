@@ -298,10 +298,10 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, logoSrc = 
   /* comentário do treinador */
   if (obs && obs.trim()) {
     const L = quebra(obs.trim(), `400 27px ${BA}`, CW - 80), lh = 40;
-    secao('Comentário do treinador', '', 60); secAtual = null;
+    secao('Comentário do treinador', '', Math.min(L.length * lh + 100, BASE - 200)); secAtual = null;
     let i = 0;
     while (i < L.length) {
-      const cab = Math.max(1, Math.floor((BASE - y - 60) / lh)), parte = L.slice(i, i + cab), h = parte.length * lh + 50;
+      const cab = Math.max(1, Math.floor((BASE - y - 100) / lh)), parte = L.slice(i, i + cab), h = parte.length * lh + 50;
       caixa(MG, y, CW, h, 16, C.fundo); g.fillStyle = C.acc; g.fillRect(MG, y, 8, h);
       parte.forEach((l, j) => txt(l, MG + 40, y + 50 + j * lh, `400 27px ${BA}`, C.tinta));
       y += h + 10; i += parte.length; if (i < L.length) { novaPagina(); }
