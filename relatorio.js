@@ -118,12 +118,14 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, logoSrc = 
   const titulo = P.tipo === 'semana' ? 'RELATÓRIO SEMANAL' : 'RELATÓRIO MENSAL', compara = P.tipo === 'semana' ? 'semana anterior' : 'mês anterior';
   const paginas = []; let g, y;
 
-  const txt = (t, x, yy, font, cor, al = 'left') => { g.font = font; g.fillStyle = cor; g.textAlign = al; g.fillText(t, x, yy); return g.measureText(t).width; };
-  const cabe = (t, font, max, min = 18) => { let s = parseInt(font.match(/(\d+)px/)[1]); const f = n => font.replace(/\d+px/, n + 'px'); g.font = f(s); while (g.measureText(t).width > max && s > min) { s -= 2; g.font = f(s); } return f(s); };
-  const corta = (t, font, max) => { g.font = font; if (g.measureText(t).width <= max) return t; let s = t; while (s.length > 1 && g.measureText(s + '…').width > max) s = s.slice(0, -1); return s.trimEnd() + '…'; };
+  /* todo o texto do relatório em maiúsculas, menos o comentário do treinador */
+  let manter = false; const MA = t => manter ? String(t) : String(t).toLocaleUpperCase('pt-BR');
+  const txt = (t, x, yy, font, cor, al = 'left') => { t = MA(t); g.font = font; g.fillStyle = cor; g.textAlign = al; g.fillText(t, x, yy); return g.measureText(t).width; };
+  const cabe = (t, font, max, min = 18) => { t = MA(t); let s = parseInt(font.match(/(\d+)px/)[1]); const f = n => font.replace(/\d+px/, n + 'px'); g.font = f(s); while (g.measureText(t).width > max && s > min) { s -= 2; g.font = f(s); } return f(s); };
+  const corta = (t, font, max) => { t = MA(t); g.font = font; if (g.measureText(t).width <= max) return t; let s = t; while (s.length > 1 && g.measureText(s + '…').width > max) s = s.slice(0, -1); return s.trimEnd() + '…'; };
   const caixa = (x, yy, w, h, rad, cor) => { g.beginPath(); g.roundRect(x, yy, w, h, rad); g.fillStyle = cor; g.fill(); };
   const linha = (yy, cor = C.linha) => { g.fillStyle = cor; g.fillRect(MG, yy, CW, 2); };
-  const quebra = (t, font, max) => { g.font = font; const out = []; String(t).split(/\n/).forEach(par => { let l = ''; par.split(/\s+/).forEach(w => { const z = l ? l + ' ' + w : w; if (g.measureText(z).width > max && l) { out.push(l); l = w; } else l = z; }); out.push(l); }); return out; };
+  const quebra = (t, font, max) => { t = MA(t); g.font = font; const out = []; String(t).split(/\n/).forEach(par => { let l = ''; par.split(/\s+/).forEach(w => { const z = l ? l + ' ' + w : w; if (g.measureText(z).width > max && l) { out.push(l); l = w; } else l = z; }); out.push(l); }); return out; };
 
   function novaPagina() {
     const c = document.createElement('canvas'); c.width = W; c.height = H; g = c.getContext('2d'); paginas.push(c);
@@ -183,7 +185,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, logoSrc = 
     txt(l, x + 28, yy + 48, `500 24px ${BA}`, C.sec);
     const f = cabe(v, `500 62px ${OS}`, kw - 56 - (u ? 90 : 0), 30); const w = txt(v, x + 28, yy + 118, f, C.tinta);
     if (u) txt(u, x + 28 + w + 10, yy + 118, `400 24px ${BA}`, C.mut);
-    txt(corta(s.t, `500 21px ${BA}`, kw - 56), x + 28, yy + 152, `500 21px ${BA}`, s.c);
+    txt(s.t, x + 28, yy + 152, cabe(s.t, `500 21px ${BA}`, kw - 56, 15), s.c);
   });
   y += 2 * kh + 20 + 20;
   if (r.parcial) { txt(`Período em andamento: as comparações usam os mesmos dias ${P.tipo === 'semana' ? 'da semana anterior' : 'do mês anterior'} (até ${dm(r.ate)}).`, MG, y + 6, `400 21px ${BA}`, C.mut); y += 30; }
@@ -319,13 +321,13 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, logoSrc = 
 
   /* comentário do treinador */
   if (obs && obs.trim()) {
-    const L = quebra(obs.trim(), `400 27px ${BA}`, CW - 80), lh = 40;
+    manter = true; const L = quebra(obs.trim(), `400 27px ${BA}`, CW - 80), lh = 40; manter = false;
     secao('Comentário do treinador', '', Math.min(L.length * lh + 100, BASE - 200)); secAtual = null;
     let i = 0;
     while (i < L.length) {
       const cab = Math.max(1, Math.floor((BASE - y - 100) / lh)), parte = L.slice(i, i + cab), h = parte.length * lh + 50;
       caixa(MG, y, CW, h, 16, C.fundo); g.fillStyle = C.acc; g.fillRect(MG, y, 8, h);
-      parte.forEach((l, j) => txt(l, MG + 40, y + 50 + j * lh, `400 27px ${BA}`, C.tinta));
+      manter = true; parte.forEach((l, j) => txt(l, MG + 40, y + 50 + j * lh, `400 27px ${BA}`, C.tinta)); manter = false;
       y += h + 10; i += parte.length; if (i < L.length) { novaPagina(); }
     }
     txt(`— ${treinador}`, W - MG, y + 30, `500 24px ${BA}`, C.sec, 'right'); y += 40;
@@ -336,7 +338,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, logoSrc = 
     g = c.getContext('2d');
     g.fillStyle = C.linha; g.fillRect(MG, H - 96, CW, 2);
     txt('@workoutmantovani', MG, H - 54, `500 24px ${OS}`, C.tinta);
-    g.font = `500 24px ${OS}`; const w = g.measureText('@workoutmantovani').width;
+    g.font = `500 24px ${OS}`; const w = g.measureText(MA('@workoutmantovani')).width;
     txt(`·  Assessoria ${treinador}`, MG + w + 14, H - 54, `400 22px ${BA}`, C.mut);
     txt(`Página ${i + 1} de ${paginas.length}`, W - MG, H - 54, `400 22px ${BA}`, C.mut, 'right');
   });
