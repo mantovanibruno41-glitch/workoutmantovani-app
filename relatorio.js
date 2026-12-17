@@ -51,8 +51,10 @@ export function calcular({ hist, planos, meta, alvoSemana, cardio, P, num, gk, g
   if (parcial) Pa.fim = Math.min(Pa.fim, Pa.ini + (ate - P.ini));
   const dentro = (t, Q) => t >= Q.ini && t < Q.fim;
   const S = hist.filter(h => dentro(h.start, P)).sort((a, b) => a.start - b.start), Ant = hist.filter(h => dentro(h.start, Pa));
-  const vol = h => Math.round(h.ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + num(s.kg) * num(s.reps), 0), 0));
-  const series = h => h.ex.reduce((a, e) => a + e.sets.length, 0);
+  /* aquecimento e reconhecimento não contam como volume nem como série */
+  const val = s => !AQUEC.includes(s.m);
+  const vol = h => Math.round(h.ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + (val(s) ? num(s.kg) * num(s.reps) : 0), 0), 0));
+  const series = h => h.ex.reduce((a, e) => a + e.sets.filter(val).length, 0);
   const tempo = h => { const d = h.end - h.start; return d > 0 && d < 6 * 36e5 ? d : 0; };
   const soma = (L, f) => L.reduce((a, h) => a + f(h), 0);
   const dias = Math.max(1, Math.ceil((ate - P.ini) / 864e5)), alvo = Math.max(1, Math.round((meta || 4) * dias / 7));
@@ -250,7 +252,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, logoSrc = 
     txt('Total', MG, y + 44, `600 25px ${BA}`, C.tinta);
     txt(r.serA ? `${r.serG} de ${r.serA} séries` : `${r.serG} séries`, cSer, y + 44, `600 25px ${BA}`, C.tinta, 'right');
     txt(`${fmt(r.vol)} kg`, cKg, y + 44, `600 25px ${BA}`, C.tinta, 'right');
-    txt('Previstas = meta semanal da ficha × semanas do período · total de kg inclui aquecimento', MG, y + 80, cabe('Previstas = meta semanal da ficha × semanas do período · total de kg inclui aquecimento', `400 19px ${BA}`, CW, 14), C.mut);
+    txt('Sem aquecimento e reconhecimento · exercício com dois grupos conta as séries e os kg nos dois', MG, y + 80, cabe('Sem aquecimento e reconhecimento · exercício com dois grupos conta as séries e os kg nos dois', `400 19px ${BA}`, CW, 14), C.mut);
     y += 96; secAtual = null;
   }
 

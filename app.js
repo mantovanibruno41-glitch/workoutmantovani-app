@@ -423,8 +423,10 @@ function conviteSheet(a, senha, novo, aviso) {
 
 /* ================= cálculos ================= */
 /* volume (carga × repetições) sempre em kg inteiros, sem casa decimal */
-const vol = h => Math.round(h.ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + num(s.kg) * num(s.reps), 0), 0));
-const nSets = h => h.ex.reduce((a, e) => a + e.sets.length, 0);
+/* volume e séries contam só as séries válidas: aquecimento e reconhecimento ficam de fora */
+const valida = s => !AQUEC.includes(s.m);
+const vol = h => Math.round(h.ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + (valida(s) ? num(s.kg) * num(s.reps) : 0), 0), 0));
+const nSets = h => h.ex.reduce((a, e) => a + e.sets.filter(valida).length, 0);
 function prevFor(name, hist) { const n = gk(name); for (const h of hist) { const e = h.ex.find(x => gk(x.name) === n); if (e && e.sets.length) return e.sets; } return null; }
 function nextPlan() { if (!S.plans.length) return null; const last = S.history[0]; const i = last ? S.plans.findIndex(p => p.id === last.planId) : -1; return S.plans[(i + 1) % S.plans.length]; }
 function prog(a) { let d = 0, t = 0; a.ex.forEach(e => { if (e.pulado) return; e.sets.forEach(s => { t++; if (s.done) d++; }); }); return { d, t }; }
@@ -537,7 +539,7 @@ function fitaRecorde(nome, kg, d) {
 function vWorkout() {
   const a = S.active;
   if (!a) return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Treinar</h1></header>${S.plans.length ? `<p class="muted" style="margin:-8px 0 20px">Escolha o treino de hoje</p>${planList()}` : `<div class="card empty">Seu treinador ainda não publicou seus treinos.</div>`}`;
-  const { d, t } = prog(a); CUR = null; a.ex.some((e, ei) => { if (e.pulado) return false; const si = e.sets.findIndex(x => !x.done); if (si >= 0) { CUR = ei + ':' + si; return true; } return false; }); const v = a.ex.reduce((x, e) => x + e.sets.filter(s => s.done).reduce((y, s) => y + num(s.kg) * num(s.reps), 0), 0);
+  const { d, t } = prog(a); CUR = null; a.ex.some((e, ei) => { if (e.pulado) return false; const si = e.sets.findIndex(x => !x.done); if (si >= 0) { CUR = ei + ':' + si; return true; } return false; }); const v = a.ex.reduce((x, e) => x + e.sets.filter(s => s.done && !AQUEC.includes(s.m)).reduce((y, s) => y + num(s.kg) * num(s.reps), 0), 0);
   const pc = (t ? d / t * 100 : 0).toFixed(1), ck = clock(Date.now() - a.start);
   return `<div class="wk-mini" aria-hidden="true"><div class="wk-mi"><b>${esc(a.name)}</b><span class="wk-mc">${d}/${t}</span><span class="clock tn" data-clock>${tnum(ck)}</span></div><div class="bar"><i data-k="wkm" style="width:${pc}%"></i></div></div>
   <header class="wk-head"><div><div class="date">Em andamento</div><h1 class="h1s">${esc(a.name)}</h1></div><div class="clock tn" data-clock>${tnum(ck)}</div></header>
