@@ -998,9 +998,9 @@ button.pf-it:active{opacity:.6}
 
 /* ===== engajamento (dez/26) ===== */
 /* sugestão de carga */
-.sug{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:12px 12px 12px 14px;border-radius:12px;background:rgba(255,222,0,.07);border:1px solid rgba(255,222,0,.22);color:var(--ink);font-size:14px;line-height:1.4}
-.sug svg{flex:none;color:var(--acc)}.sug span{flex:1}.sug b{color:var(--acc);font-weight:600}
-.sug .btn{flex:none;background:var(--acc);color:#17170f;border-color:transparent}
+.sugc{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:12px 12px 12px 14px;border-radius:12px;background:rgba(255,222,0,.07);border:1px solid rgba(255,222,0,.22);color:var(--ink);font-size:14px;line-height:1.4}
+.sugc svg{flex:none;color:var(--acc)}.sugc span{flex:1}.sugc b{color:var(--acc);font-weight:600}
+.sugc .btn{flex:none;background:var(--acc);color:#17170f;border-color:transparent}
 /* modo foco e tela acesa */
 .wk-tools{display:flex;align-items:center;gap:12px;margin:-8px 0 16px}
 .wk-foco{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:18px;border:1px solid rgba(237,237,237,.1);background:var(--s1);color:var(--sec);font:600 13px Barlow,sans-serif;transition:background .3s var(--ease),color .3s var(--ease),border-color .3s var(--ease)}
@@ -1093,3 +1093,14 @@ button.pf-it:active{opacity:.6}
 .sk-stats{height:112px}
 .sk-busca{height:48px;border-radius:12px;margin-bottom:8px}
 .sk-row{height:76px}
+
+/* teclado aberto no celular: a folha fica acima do teclado e cabe na área visível */
+#sheet .panel{bottom:var(--kb,0px);max-height:min(88vh,calc(var(--vvh,100vh) - 16px))}
+body.kb #sheet .panel{padding-bottom:16px;border-radius:var(--r-panel) var(--r-panel) 0 0}
+body.kb .pk-sh>p.muted,body.kb .pk-sh>.aj-ck{display:none}
+body.kb .pk-sh .pk-l{max-height:none}
+.pk-sh{display:flex;flex-direction:column;min-height:0}
+.pk-sh .pk-l{flex:1 1 auto;min-height:120px}
+/* lista de sugestões do campo de exercício: só a parte visível acima do teclado */
+.sug{max-height:var(--sugh,320px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.sug .sug-i{min-height:52px}
