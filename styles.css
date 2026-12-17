@@ -840,3 +840,32 @@ button.mx-i:active{background:var(--s3)}
 /* método da série na edição do treino registrado */
 .eh-m{grid-column:2/4;height:36px;margin-top:-2px;padding:0 28px 0 12px;border-radius:var(--r-ctl);border:1px solid var(--line);background-color:var(--s1);color:var(--mut);font:500 13px var(--body);text-align:left}
 .eh-m.on{color:var(--ink);border-color:var(--line2);background-color:var(--s2)}
+
+/* ---------- relatório em PDF (treinador) ---------- */
+.rel-btn{display:inline-flex;align-items:center;gap:6px;padding:0 12px}
+.rel-btn svg{flex:none}
+@media(max-width:380px){.rel-btn span{display:none}.rel-btn{padding:0 10px}}
+
+/* ---------- recorde: a linha da série acende ---------- */
+@media(prefers-reduced-motion:no-preference){
+  .sr.prflash{animation:prFlash 1.6s var(--ease) both;border-radius:var(--r-ctl)}
+  .sr.prflash .chk{animation:pop .55s var(--spring)}
+}
+@keyframes prFlash{0%{background:rgba(255,222,0,0);box-shadow:inset 0 0 0 1px rgba(255,222,0,0)}18%{background:rgba(255,222,0,.22);box-shadow:inset 0 0 0 1px rgba(255,222,0,.7)}100%{background:rgba(255,222,0,0);box-shadow:inset 0 0 0 1px rgba(255,222,0,0)}}
+
+/* ---------- anel de séries se preenche ao entrar na tela ---------- */
+@media(prefers-reduced-motion:no-preference){
+  .enter .ring circle:last-child{animation:ringIn 1.1s var(--ease) .12s both}
+}
+@keyframes ringIn{from{stroke-dashoffset:var(--c)}}
+
+/* ---------- abrindo já logado: contorno da tela no lugar da abertura ---------- */
+.sk-boot{padding-top:8px}
+.skh{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.sk-logo{width:132px;height:44px;border-radius:10px}
+.sk-tit{width:180px;height:40px;border-radius:10px}
+.sk-pill{width:84px;height:40px;border-radius:999px}
+.sk-hero{height:236px;border-radius:var(--r-panel)}
+.sk-stats{height:112px}
+.sk-busca{height:48px;border-radius:12px;margin-bottom:8px}
+.sk-row{height:76px}

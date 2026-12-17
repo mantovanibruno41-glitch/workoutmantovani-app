@@ -6,7 +6,7 @@ const at = (daysAgo, h, m = 0) => { const d = new Date(now - daysAgo * DAY); d.s
 const uid = () => 'id-' + Math.random().toString(36).slice(2, 10);
 
 const USER = { id: 'demo-user', email: 'ana.demo@exemplo.com' };
-const ALUNO = { id: 'demo-aluno', user_id: USER.id, nome: 'Ana Demo', email: USER.email, ativo: true, trocar_senha: true, objetivo: 'Hipertrofia e condicionamento', criado_em: iso(now - 60 * DAY) };
+const ALUNO = { id: 'demo-aluno', user_id: USER.id, nome: 'Ana Demo', email: USER.email, ativo: true, trocar_senha: !window.__MOCK_LOGADO, objetivo: 'Hipertrofia e condicionamento', criado_em: iso(now - 60 * DAY) };
 
 const sp = (n, reps, kg, extra = {}) => Array.from({ length: n }, (_, i) => ({ reps: String(reps), kg: String(kg), m: 'normal', md: '', ...(typeof extra === 'function' ? extra(i) : {}) }));
 const ex = (name, g, n, reps, kg, rest, ori, extra) => ({ id: uid(), name, g, g2: '', sets: n, reps: String(reps), kg: String(kg), rest, ori, m: 'normal', md: '', mAll: false, sp: sp(n, reps, kg, extra), gif: '' });
@@ -79,6 +79,7 @@ const DB = {
   anamneses: [{ id: uid(), aluno_id: ALUNO.id, criado_em: iso(at(40, 9)), dados: { objetivo: 'Hipertrofia' } }],
   avaliacoes_fotos: [], avaliacoes_medidas: [],
 };
+if (window.__MOCK_TREINADOR) { DB.treinadores.push({ user_id: USER.id, nome: 'Bruno Mantovani' }); DB.cardio_logs.push({ id: uid(), aluno_id: ALUNO.id, sessao_id: 'c2', nome: 'Bike moderada', modalidade: 'Bike', feito_em: iso(at(9, 7, 10)), minutos: 25, distancia_km: 9.4, fc_media: 135, rpe: 6, nota: '' }); }
 window.__DB = DB;
 
 class Q {
@@ -115,7 +116,7 @@ class Q {
   then(res, rej) { return Promise.resolve(this.run()).then(res, rej); }
 }
 const chan = () => { const c = { on: () => c, subscribe: () => c, unsubscribe: () => { } }; return c; };
-let session = null;
+let session = window.__MOCK_LOGADO ? { user: USER } : null;
 export function createClient() {
   return {
     from: t => new Q(t),

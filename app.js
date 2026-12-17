@@ -5,6 +5,7 @@ import { makeExtras } from './extras.js';
 import { makeMedidas } from './medidas.js';
 import { makeChat } from './chat.js';
 import { makeCardio } from './cardio.js';
+import { periodos, calcular, gerarPdf } from './relatorio.js';
 
 /* ================= utilidades ================= */
 const $ = s => document.querySelector(s);
@@ -92,7 +93,7 @@ function metaData(hist,plans,meta){
  const okN=gs.filter(g=>alvo[g]&&(done[g]||{s:0}).s>=alvo[g]).length,nA=gs.filter(g=>alvo[g]).length;
  return{done,alvo,gs,tA,tD,pct,okN,nA};
 }
-function ring(pct,big,cap){const r=44,c=2*Math.PI*r,o=c*(1-Math.min(100,pct)/100);return `<div class="ring" role="img" aria-label="${esc(big)} ${esc(cap)}"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="${r}" fill="none" stroke="rgba(237,237,237,.08)" stroke-width="4"/><circle cx="48" cy="48" r="${r}" fill="none" stroke="#ffde00" stroke-width="4" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${o.toFixed(2)}"/></svg><div><b>${esc(big)}</b><span>${esc(cap)}</span></div></div>`}
+function ring(pct,big,cap){const r=44,c=2*Math.PI*r,o=c*(1-Math.min(100,pct)/100);return `<div class="ring" role="img" aria-label="${esc(big)} ${esc(cap)}"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="${r}" fill="none" stroke="rgba(237,237,237,.08)" stroke-width="4"/><circle cx="48" cy="48" r="${r}" fill="none" stroke="#ffde00" stroke-width="4" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${o.toFixed(2)}" style="--c:${c.toFixed(2)}"/></svg><div><b data-conta>${esc(big)}</b><span>${esc(cap)}</span></div></div>`}
 function volCard(hist,plans,meta){
  const{done,alvo,gs,tA,tD,okN,nA}=metaData(hist,plans,meta);
  const head=`<div class="sec"><h2>Meta de séries</h2>${gs.length?`<span class="muted sm" style="margin:0">${okN} de ${nA} grupos</span>`:''}</div>`;
@@ -130,6 +131,8 @@ function setTn(el, s) { if (el.classList.contains('tn')) el.innerHTML = tnum(s);
 const errMsg = e => { const m = (e && (e.message || e.error_description)) || String(e); if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/already registered|already been registered/i.test(m)) return 'Esse e-mail já tem uma conta.'; if (/fetch|network/i.test(m)) return 'Sem conexão com a internet.'; if (/password.*(6|short)/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.'; return m; };
 
 /* ================= Supabase ================= */
+/* antes de baixar a biblioteca do Supabase: quem já está logado vê o contorno da tela em vez da abertura */
+{ const sk = esqueleto(), m = document.getElementById('main'); if (sk && m && m.querySelector('.splash')) m.innerHTML = sk; }
 const configured = !/COLE_AQUI/.test(SUPABASE_URL + SUPABASE_ANON_KEY);
 let sb = null, createClientFn = null;
 if (configured) {
@@ -210,9 +213,9 @@ async function enter(user) {
   ME.user = user; ME.role = null; ME.aluno = null; ME.treinador = null;
   await Promise.all([loadLib(), loadMetodos()]);
   const tr = await ok(sb.from('treinadores').select('user_id,nome').eq('user_id', user.id).maybeSingle());
-  if (tr) { ME.role = 'treinador'; ME.treinador = tr; await loadAlunos(); ui.view = 'alunos'; CH.start(); return render(); }
+  if (tr) { try { localStorage.setItem('mt:papel', 'treinador'); } catch (e) { } ME.role = 'treinador'; ME.treinador = tr; await loadAlunos(); ui.view = 'alunos'; CH.start(); return render(); }
   const al = await ok(sb.from('alunos').select('*').eq('user_id', user.id).maybeSingle());
-  if (al) {
+  if (al) { try { localStorage.setItem('mt:papel', 'aluno'); } catch (e) { }
     ME.role = 'aluno'; ME.aluno = al;
     if (!al.ativo) { ui.view = 'pausado'; return render(); }
     if (al.trocar_senha) { ui.view = 'senha'; return render(); }
@@ -465,8 +468,8 @@ function vHome() {
   return `<header class="hello"><img class="logo-h" src="logo.png" alt="Bruno Mantovani"><div class="hello-r"><div class="hello-t cen"><div class="date">${esc(date.charAt(0).toUpperCase() + date.slice(1))}</div><h1>${g}, ${esc(U((ME.aluno.nome || '').split(' ')[0]))}</h1></div><button class="pf-btn" data-act="tab" data-v="perfil" aria-label="Perfil"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5 7-5s5.8 1.4 7 5"/></svg><span>Perfil</span></button></div></header>${ui.offline ? `<p class="net">Sem internet: mostrando seus treinos salvos no aparelho. O que você registrar é enviado quando a conexão voltar.</p>` : ''}${pending.length ? `<p class="net">${pending.length} treino(s) aguardando internet para enviar ao treinador</p>` : ''}${hero}
   <section class="card stats s3" aria-label="Resumo da semana">
    <div class="stat"><div class="lb">Último treino</div><div class="big">${last ? esc(U(ago(last.start))) : '—'}</div><div class="sub">${last ? esc(last.name) + ' · ' + dur(last.end - last.start) : 'Nenhum ainda'}</div></div>
-   <div class="stat"><div class="lb">Volume</div><div class="big">${fmt(wv)}<small>kg</small></div><div class="sub">nesta semana</div></div>
-   <div class="stat"><div class="lb">Séries</div><div class="big">${wsets}</div><div class="sub">nesta semana</div></div>
+   <div class="stat"><div class="lb">Volume</div><div class="big" data-conta>${fmt(wv)}<small>kg</small></div><div class="sub">nesta semana</div></div>
+   <div class="stat"><div class="lb">Séries</div><div class="big" data-conta>${wsets}</div><div class="sub">nesta semana</div></div>
   </section>
   ${constancia()}
   ${S.anam && !S.anam.length ? `<div class="card cta-an"><div><h3>Anamnese pendente</h3><p class="muted sm">Seu treinador usa essas informações para ajustar o treino com segurança.</p></div><button class="btn pri small" data-act="tab" data-v="anamnese">Preencher</button></div>` : ''}
@@ -582,7 +585,7 @@ function vAlunos() {
 function vAluno() {
   const c = T.cur, a = c.aluno;
   if (ui.pid) return vPlanEdit();
-  const head = `<header class="top"><button class="link" style="padding:0" data-act="backAlunos">‹ Alunos</button><div class="hd-acts"><span class="muted sm" id="saveSt" style="margin:0">${esc(ui.saving)}</span><button class="btn ghost small ib-btn" data-act="chatAbrir" data-id="${esc(a.id)}">Conversa<span class="bd2" data-badge="${esc(a.id)}" hidden></span></button></div></header>
+  const head = `<header class="top"><button class="link" style="padding:0" data-act="backAlunos">‹ Alunos</button><div class="hd-acts"><span class="muted sm" id="saveSt" style="margin:0">${esc(ui.saving)}</span><button class="btn ghost small rel-btn" data-act="relAbrir" aria-label="Gerar relatório em PDF"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>Relatório</span></button><button class="btn ghost small ib-btn" data-act="chatAbrir" data-id="${esc(a.id)}">Conversa<span class="bd2" data-badge="${esc(a.id)}" hidden></span></button></div></header>
   <h1 class="h1s" style="margin-bottom:4px">${esc(a.nome)}</h1><p class="muted sm" style="margin:0 0 16px">${esc(a.objetivo || a.email)}</p>
   <div class="seg s6 s7">${[['treinos', 'Treinos'], ['cardio', 'Cardio'], ['hist', 'Histórico'], ['fotos', 'Fotos'], ['medidas', 'Medidas'], ['anam', 'Anamnese'], ['dados', 'Dados']].map(([k, l]) => `<button class="${ui.atab === k ? 'on' : ''}" data-act="atab" data-v="${k}">${l}</button>`).join('')}</div>`;
   if (ui.atab === 'cardio') return head + CD.vTreinador(c);
@@ -727,14 +730,14 @@ function render() {
   const map = { config: vConfig, login: vLogin, setup: vSetup, senha: vSenha, virar: vVirar, home: vHome, workout: vWorkout, hist: vHist, perfil: vPerfil, fotos: () => ui.ftab === 'medidas' && !ui.nova ? vMedAluno() : X.vFotosAluno(S, ui), anamnese: () => X.vAnamAluno(S, ui), duvidas: () => CH.vAluno(), biblio: vBiblio, cardio: () => CD.vAluno(S), chat: () => CH.vTreinador(), inbox: () => CH.vInbox(T.alunos), alunos: vAlunos, aluno: vAluno,
     semacesso: () => vMsg('Sem acesso', 'Esta conta ainda não está ligada a um treinador. Fale com o seu treinador.'),
     pausado: () => vMsg('Acesso pausado', 'Seu acesso está pausado no momento. Fale com o seu treinador.'),
-    loading: () => `<div class="splash" aria-busy="true" aria-label="Carregando"><img class="sp-logo" src="logo.png" alt=""><i class="sp-fita"></i></div>` };
+    loading: () => esqueleto() || `<div class="splash" aria-busy="true" aria-label="Carregando"><img class="sp-logo" src="logo.png" alt=""><i class="sp-fita"></i></div>` };
   /* entrada só quando muda de tela: salvar uma série não faz a página "piscar" de novo */
   const key = (v === 'fotos' ? 'hist' : v) + '|' + (v === 'aluno' ? ui.aid : ''), entra = key !== lastKey; lastKey = key;
   M.classList.remove('enter');
   M.innerHTML = (map[v] || map.loading)();
   if (entra) { void M.offsetWidth; M.classList.add('enter'); }
   document.body.classList.toggle('wk-on', v === 'workout' && !!S.active);
-  depoisDoRender(entra);
+  depoisDoRender(entra); if (entra) contaNumeros(M);
   /* o campo com foco pode ter sido trocado pela nova tela sem aviso de 'perdeu o foco' (iPhone): devolve a barra de abas */
   const fa = document.activeElement; if (!fa || fa === document.body || !fa.isConnected || !fa.matches('input, textarea')) document.body.classList.remove('kb');
   document.body.classList.toggle('wide', ME.role === 'treinador' && ['alunos', 'aluno', 'inbox', 'chat', 'biblio'].includes(v));
@@ -754,6 +757,26 @@ function fitText(){document.querySelectorAll('.fit').forEach(el=>{const W=el.par
 window.addEventListener('resize',()=>fitText());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitText());
 
 function keepRender() { const y = scrollY; render(); scrollTo(0, y); }
+/* números da tela sobem de 0 até o valor ao entrar (quem pediu menos movimento no celular vê o valor direto) */
+function contaNumeros(root) {
+  try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) { return; }
+  root.querySelectorAll('[data-conta]').forEach(el => {
+    const t = el.firstChild; if (!t || t.nodeType !== 3) return;
+    const m = t.nodeValue.match(/^([\d.]+)(,\d+)?(%?)$/); if (!m) return;
+    const alvo = Number(m[1].replace(/\./g, '') + (m[2] ? '.' + m[2].slice(1) : '')), casas = m[2] ? 1 : 0, suf = m[3];
+    if (!(alvo > 0)) return;
+    const t0 = performance.now(), D = 900, f = v => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }) + suf;
+    const passo = agora => { const k = Math.min(1, (agora - t0) / D), e = 1 - Math.pow(1 - k, 3); t.nodeValue = f(k < 1 ? Math.round(alvo * e * 10 ** casas) / 10 ** casas : alvo); if (k < 1 && t.isConnected) requestAnimationFrame(passo); };
+    t.nodeValue = f(0); requestAnimationFrame(passo);
+  });
+}
+/* abrindo o app já logado: contorno da tela que vai aparecer, no lugar da tela de abertura */
+function esqueleto() {
+  try { if (!Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k))) return ''; } catch (e) { return ''; }
+  let papel = 'aluno'; try { papel = localStorage.getItem('mt:papel') || 'aluno'; } catch (e) { }
+  if (papel === 'treinador') return `<div class="sk-wrap sk-boot" aria-busy="true" aria-label="Carregando"><div class="skh"><div class="sk sk-tit"></div><div class="sk sk-pill"></div></div><div class="sk sk-busca"></div>${'<div class="sk sk-row"></div>'.repeat(6)}</div>`;
+  return `<div class="sk-wrap sk-boot" aria-busy="true" aria-label="Carregando"><div class="skh"><div class="sk sk-logo"></div><div class="sk sk-pill"></div></div><div class="sk sk-hero"></div><div class="sk sk-stats"></div><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>`;
+}
 
 /* ================= movimento ================= */
 let lastKey = '';
@@ -971,7 +994,41 @@ async function gerarStory(F) {
 
 /* ================= ações ================= */
 const curPlan = () => T.cur && T.cur.dados.planos.find(x => x.id === ui.pid);
+function relSheet() {
+  const R = ui.rel, L = periodos(R.tipo);
+  sheet(`<h2>Relatório em PDF</h2><p class="muted" style="margin:4px 0 0">Resumo de ${esc(T.cur.aluno.nome)} para enviar ou guardar: treinos, volume, grupos musculares, recordes, evolução de carga e cardio.</p>
+  <div class="seg" style="margin:20px 0 16px">${[['semana', 'Semanal'], ['mes', 'Mensal']].map(([k, l]) => `<button class="${R.tipo === k ? 'on' : ''}" data-act="relTipo" data-v="${k}">${l}</button>`).join('')}</div>
+  <label class="f">Período<select id="relPer">${L.map((p, i) => `<option value="${i}"${i === R.i ? ' selected' : ''}>${esc((p.rot ? p.rot + ' · ' : '') + p.txt)}</option>`).join('')}</select></label>
+  <label class="f">Comentário do treinador (opcional)<textarea id="relObs" rows="3" placeholder="Ex.: Ótima semana! Na próxima, vamos subir a carga do agachamento.">${esc(R.obs || '')}</textarea></label>
+  <div class="stack"><button class="btn pri" data-act="relGerar">Gerar PDF</button><button class="btn ghost" data-act="close">Cancelar</button></div>`);
+}
+function relLer() { const s = $('#relPer'), o = $('#relObs'); if (s) ui.rel.i = +s.value; if (o) ui.rel.obs = o.value; }
+const slugArq = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const A = {
+  relAbrir: () => { if (!T.cur) return; ui.rel = { tipo: (ui.rel && ui.rel.tipo) || 'semana', i: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.i) || 0, obs: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.obs) || '', aid: T.cur.aluno.id }; relSheet(); },
+  relTipo: d => { relLer(); ui.rel.tipo = d.v; ui.rel.i = 0; relSheet(); },
+  relGerar: async (d, b) => {
+    const c = T.cur; if (!c || !ui.rel) return; relLer();
+    const R = ui.rel, P = periodos(R.tipo)[R.i] || periodos(R.tipo)[0];
+    if (b) { b.disabled = true; b.textContent = 'Gerando o PDF…'; }
+    try {
+      if (c.cardioLogs === undefined) { try { c.cardioLogs = await CD.loadLogs(c.aluno.id); } catch (e) { c.cardioLogs = []; } }
+      const r = calcular({ hist: c.hist, planos: c.dados.planos, meta: c.dados.meta, cardio: c.cardioLogs, P, num, gk, grupos: gruposSessao, AQUEC });
+      const treinador = (ME.treinador && ME.treinador.nome) || NOME_TREINADOR;
+      const { blob, paginas } = await gerarPdf({ aluno: c.aluno, P, r, obs: R.obs, treinador, fmt, U });
+      if (T.cur !== c) return;
+      if (ui.relPdf) URL.revokeObjectURL(ui.relPdf.url);
+      const nome = `relatorio-${R.tipo === 'semana' ? 'semanal' : 'mensal'}-${slugArq(c.aluno.nome) || 'aluno'}-${new Date(P.ini).toLocaleDateString('sv')}.pdf`;
+      ui.relPdf = { file: new File([blob], nome, { type: 'application/pdf' }), url: URL.createObjectURL(blob) };
+      let share = false; try { share = !!(navigator.canShare && navigator.canShare({ files: [ui.relPdf.file] })); } catch (e) { }
+      sheet(`<div class="fim-top"><span class="fim-ck">${CHECK}</span><div><div class="eyebrow">Relatório pronto</div><h2>${esc(c.aluno.nome)}</h2></div></div>
+      <p class="muted" style="margin:0 0 20px">${R.tipo === 'semana' ? 'Semanal' : 'Mensal'} · ${esc(P.txt)} · ${paginas} página${paginas > 1 ? 's' : ''}${r.n ? ` · ${r.n} treino${r.n > 1 ? 's' : ''}` : ''}</p>
+      <div class="stack">${share ? '<button class="btn pri" data-act="relShare">Enviar (WhatsApp, e-mail…)</button>' : ''}<button class="btn ${share ? 'ghost' : 'pri'}" data-act="relBaixar">Baixar PDF</button><button class="btn ghost" data-act="relVer">Abrir para conferir</button><button class="btn ghost" data-act="relAbrir">Gerar outro período</button></div>`);
+    } catch (e) { toast('Não foi possível gerar o PDF. Tente de novo.'); if (b && b.isConnected) { b.disabled = false; b.textContent = 'Gerar PDF'; } }
+  },
+  relShare: async () => { const p = ui.relPdf; if (!p) return; try { await navigator.share({ files: [p.file], title: p.file.name }); } catch (e) { if (e && e.name !== 'AbortError') A.relBaixar(); } },
+  relBaixar: () => { const p = ui.relPdf; if (!p) return; const a = document.createElement('a'); a.href = p.url; a.download = p.file.name; document.body.appendChild(a); a.click(); a.remove(); },
+  relVer: () => { const p = ui.relPdf; if (p) window.open(p.url, '_blank'); },
   tab: async d => {
     if (ME.role !== 'aluno') return; ui.view = d.v; ui.hm = ui.hm || 'list';
     if (d.v === 'anamnese' && !ui.anamEdit && (!S.anam || !S.anam.length)) { ui.anamDraft = {}; }
@@ -1014,7 +1071,7 @@ const A = {
       const b = document.querySelector(`.chk[data-ei="${d.ei}"][data-si="${d.si}"]`); if (b) b.classList.add('pop');
       if (e.sets.every(x => x.done)) { const c = document.querySelector(`.ex[data-exi="${d.ei}"]`); if (c) c.classList.add('just'); }
       const bk = melhores()[gk(e.name)], kg = num(s.kg);
-      if (bk != null && kg > bk && kg > (e.prKg || 0)) { e.prKg = kg; saveEstado(); fitaRecorde(U(e.name), kg, kg - bk); try { if (navigator.vibrate) navigator.vibrate([40, 60, 40, 60, 180]); } catch (x) { } }
+      if (bk != null && kg > bk && kg > (e.prKg || 0)) { e.prKg = kg; saveEstado(); const sr = b && b.closest('.sr'); if (sr) sr.classList.add('prflash'); fitaRecorde(U(e.name), kg, kg - bk); try { if (navigator.vibrate) navigator.vibrate([40, 60, 40, 60, 180]); } catch (x) { } }
       else try { if (navigator.vibrate) navigator.vibrate(12); } catch (x) { }
     }
   },
