@@ -1250,14 +1250,41 @@ async function modelosSheet() {
   <div class="stack" style="margin-top:16px">${(T.cur.dados.planos || []).length ? `<button class="btn pri" data-act="fmSalvar">Salvar a ficha de ${esc(String(T.cur.aluno.nome || '').split(' ')[0])} como modelo</button>` : ''}<button class="link mute" data-act="close">Fechar</button></div>`);
 }
 /* mapa do corpo: cada região pinta conforme a meta semanal de séries do grupo */
-const BM = {
-  f: [['Ombros', '<ellipse cx="35" cy="47" rx="9" ry="7"/><ellipse cx="85" cy="47" rx="9" ry="7"/>'], ['Peito', '<rect x="41" y="44" width="18" height="20" rx="6"/><rect x="61" y="44" width="18" height="20" rx="6"/>'], ['Bíceps', '<ellipse cx="29" cy="72" rx="6" ry="13"/><ellipse cx="91" cy="72" rx="6" ry="13"/>'], ['Antebraço', '<ellipse cx="25" cy="101" rx="5" ry="14"/><ellipse cx="95" cy="101" rx="5" ry="14"/>'], ['Abdômen', '<rect x="48" y="67" width="24" height="40" rx="7"/>'], ['Adutores', '<ellipse cx="55" cy="128" rx="4" ry="13"/><ellipse cx="65" cy="128" rx="4" ry="13"/>'], ['Quadríceps', '<ellipse cx="46" cy="142" rx="8" ry="25"/><ellipse cx="74" cy="142" rx="8" ry="25"/>'], ['', '<ellipse cx="47" cy="195" rx="6" ry="18"/><ellipse cx="73" cy="195" rx="6" ry="18"/>']],
-  c: [['Trapézio', '<path d="M46 40 Q60 30 74 40 L68 58 Q60 62 52 58Z"/>'], ['Ombros', '<ellipse cx="35" cy="47" rx="9" ry="7"/><ellipse cx="85" cy="47" rx="9" ry="7"/>'], ['Costas', '<path d="M42 56 Q50 54 58 62 L58 92 Q48 88 44 78Z"/><path d="M78 56 Q70 54 62 62 L62 92 Q72 88 76 78Z"/>'], ['Tríceps', '<ellipse cx="29" cy="72" rx="6" ry="13"/><ellipse cx="91" cy="72" rx="6" ry="13"/>'], ['Antebraço', '<ellipse cx="25" cy="101" rx="5" ry="14"/><ellipse cx="95" cy="101" rx="5" ry="14"/>'], ['Lombar', '<rect x="50" y="94" width="20" height="14" rx="5"/>'], ['Abdutores', '<ellipse cx="38" cy="119" rx="4" ry="9"/><ellipse cx="82" cy="119" rx="4" ry="9"/>'], ['Glúteos', '<ellipse cx="51" cy="119" rx="10" ry="10"/><ellipse cx="69" cy="119" rx="10" ry="10"/>'], ['Posteriores', '<ellipse cx="47" cy="153" rx="8" ry="20"/><ellipse cx="73" cy="153" rx="8" ry="20"/>'], ['Panturrilha', '<ellipse cx="47" cy="193" rx="7" ry="16"/><ellipse cx="73" cy="193" rx="7" ry="16"/>']]
+/* mapa do corpo: figura anatômica estilizada, frente e costas (metade esquerda espelhada) */
+const BMS = {
+  f: 'M100 56 L90 55 C84 61 72 63 60 65 C46 67 37 78 36 94 C34 112 35 130 37 148 C33 166 29 184 28 198 C26 210 28 220 34 219 C39 217 41 209 43 201 C47 185 53 167 57 151 C59 138 61 124 63 114 C63 132 63 152 61 172 C59 186 59 198 61 208 C57 234 57 264 62 292 C57 318 57 346 61 372 C61 384 57 392 61 398 L77 398 C79 390 77 380 77 370 C81 346 83 320 81 296 C87 270 92 246 96 226 L100 224 Z',
+  c: 'M100 56 L90 55 C84 61 72 63 60 65 C46 67 37 78 36 94 C34 112 35 130 37 148 C33 166 29 184 28 198 C26 210 28 220 34 219 C39 217 41 209 43 201 C47 185 53 167 57 151 C59 138 61 124 63 114 C63 132 63 152 61 172 C59 186 59 198 61 208 C57 234 57 264 62 292 C57 318 57 346 61 372 C61 384 57 392 61 398 L77 398 C79 390 77 380 77 370 C81 346 83 320 81 296 C87 270 92 246 96 226 L100 224 Z'
 };
+const BM = {
+  f: [
+    ['Trapézio', 'M89 54 C83 60 73 63 63 65 C72 67 80 68 86 68 C89 64 90 59 90 54 Z'],
+    ['Ombros', 'M60 67 C48 68 40 78 39 93 C40 100 43 104 46 106 C49 94 55 84 63 77 C66 73 65 68 60 67 Z'],
+    ['Peito', 'M67 73 C77 69 90 69 98 71 L98 103 C88 110 74 110 64 103 C58 99 55 93 57 87 C59 80 62 76 67 73 Z'],
+    ['Bíceps', 'M45 109 C41 119 39 133 41 146 C45 150 51 150 55 145 C57 133 57 120 53 109 C51 105 47 105 45 109 Z'],
+    ['Antebraço', 'M39 152 C35 166 33 182 33 196 C35 200 40 200 42 196 C46 182 50 168 53 155 C49 150 43 149 39 152 Z'],
+    ['Abdômen', 'M85 113 L97 113 L97 130 L85 130 Z M85 133 L97 133 L97 149 L85 149 Z M85 152 L97 152 L97 168 L85 168 Z M86 171 L97 171 L97 192 C92 192 88 186 86 180 Z M67 112 C73 112 79 116 81 124 L81 176 C75 177 70 170 68 158 C66 142 65 125 67 112 Z'],
+    ['Adutores', 'M85 206 C91 208 96 214 98 224 L95 262 C90 257 86 246 85 233 Z'],
+    ['Quadríceps', 'M66 199 C70 198 73 201 74 206 C74 232 73 262 71 288 C68 292 65 290 64 286 C60 262 59 231 61 212 C62 205 63 201 66 199 Z M77 203 C81 204 84 209 84 216 C85 238 84 258 81 272 C79 277 77 277 76 273 C75 250 75 226 77 203 Z M81 280 C85 274 87 269 88 263 C90 273 89 285 84 292 C80 294 76 291 77 287 Z'],
+    ['Panturrilha', 'M64 305 C59 320 59 346 63 368 C66 372 71 372 73 366 C77 346 78 322 75 307 C72 301 67 301 64 305 Z']
+  ],
+  c: [
+    ['Trapézio', 'M90 52 C84 59 72 63 62 66 C72 72 81 84 88 102 L99 122 L99 52 Z'],
+    ['Ombros', 'M60 67 C48 68 40 78 39 93 C40 100 43 104 46 106 C49 94 55 84 63 77 C66 73 65 68 60 67 Z'],
+    ['Costas', 'M64 82 C71 90 81 103 90 115 L98 126 L98 152 C88 160 78 161 72 157 C66 141 62 121 61 101 C61 92 62 86 64 82 Z'],
+    ['Tríceps', 'M45 108 C41 119 39 133 41 146 C45 150 51 150 55 145 C57 133 57 120 53 109 C51 104 47 104 45 108 Z'],
+    ['Antebraço', 'M39 152 C35 166 33 182 33 196 C35 200 40 200 42 196 C46 182 50 168 53 155 C49 150 43 149 39 152 Z'],
+    ['Lombar', 'M86 161 C91 159 96 160 98 162 L98 195 C92 195 87 191 85 183 Z'],
+    ['Abdutores', 'M63 190 C67 186 71 189 71 195 C65 203 63 213 63 223 C59 213 59 199 63 190 Z'],
+    ['Glúteos', 'M71 196 C80 192 92 196 98 204 L98 236 C90 244 77 244 69 236 C63 226 63 206 71 196 Z'],
+    ['Posteriores', 'M66 247 C74 249 84 249 94 246 C94 270 90 290 84 302 C78 305 70 303 66 296 C62 280 62 261 66 247 Z'],
+    ['Panturrilha', 'M64 307 C58 318 58 340 62 356 C66 361 72 359 76 352 C80 337 80 319 76 307 C72 301 67 301 64 307 Z']
+  ]
+};
+const ESP = d => `<path d="${d}"/><path d="${d}" transform="matrix(-1 0 0 1 200 0)"/>`;
 function mapaCorpo(done, alvo) {
-  const cor = g => { if (!g) return 'class="bm-n"'; const a = alvo[g] || 0, s = (done[g] || {}).s || 0; if (!a) return s ? 'class="bm-x"' : 'class="bm-n"'; const p = Math.min(1, s / a); return p >= 1 ? 'class="bm-ok"' : `class="bm-p" style="fill-opacity:${(.18 + p * .62).toFixed(2)}"`; };
-  const fig = (k, rot) => `<figure class="bm-f"><svg viewBox="0 0 120 220" role="img" aria-label="${rot}"><circle class="bm-h" cx="60" cy="18" r="11"/><rect class="bm-h" x="55" y="28" width="10" height="9" rx="3"/>${BM[k].map(([g, d]) => `<g ${cor(g)}${g ? ` data-act="bmInfo" data-g="${esc(g)}" tabindex="0" role="button" aria-label="${esc(g)}"` : ''}>${d}</g>`).join('')}</svg><figcaption>${rot}</figcaption></figure>`;
-  return `<div class="bm">${fig('f', 'Frente')}${fig('c', 'Costas')}</div><div class="bm-lg"><span><i class="bm-p" style="opacity:.35"></i>Em andamento</span><span><i class="bm-ok"></i>Meta batida</span><span><i class="bm-n"></i>Sem meta</span></div>`;
+  const cor = g => { const a = alvo[g] || 0, s = (done[g] || {}).s || 0; if (!a) return s ? 'class="bm-x"' : 'class="bm-n"'; const p = Math.min(1, s / a); return p >= 1 ? 'class="bm-ok"' : `class="bm-p" style="fill-opacity:${(.22 + p * .6).toFixed(2)}"`; };
+  const fig = (k, rot) => `<figure class="bm-f"><svg viewBox="20 6 160 400" role="img" aria-label="${rot}"><g class="bm-s">${ESP(BMS[k])}<ellipse cx="100" cy="32" rx="15" ry="19"/><path d="M90 46 L110 46 L111 58 L89 58 Z"/></g>${BM[k].map(([g, d]) => `<g ${cor(g)} data-act="bmInfo" data-g="${esc(g)}" tabindex="0" role="button" aria-label="${esc(g)}">${ESP(d)}</g>`).join('')}</svg><figcaption>${rot}</figcaption></figure>`;
+  return `<div class="bmap">${fig('f', 'Frente')}${fig('c', 'Costas')}</div><div class="bm-lg"><span><i class="bm-p" style="opacity:.4"></i>Em andamento</span><span><i class="bm-ok"></i>Meta batida</span><span><i class="bm-n"></i>Sem meta</span></div>`;
 }
 const A = {
   relAbrir: () => { if (!T.cur) return; ui.rel = { tipo: (ui.rel && ui.rel.tipo) || 'semana', i: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.i) || 0, obs: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.obs) || '', aid: T.cur.aluno.id }; relSheet(); },
