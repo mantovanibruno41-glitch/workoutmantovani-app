@@ -1,0 +1,1369 @@
+{
+ "W": 390,
+ "H": 844,
+ "DSF": 3,
+ "shots": [
+  {
+   "id": "login",
+   "file": "login.jpg",
+   "bottom": 0,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "email": {
+     "x": 20,
+     "y": 368.3125,
+     "w": 350,
+     "h": 48
+    },
+    "senha": {
+     "x": 20,
+     "y": 455.8125,
+     "w": 350,
+     "h": 48
+    },
+    "entrar": {
+     "x": 20,
+     "y": 559.8125,
+     "w": 350,
+     "h": 48
+    },
+    "esqueci": {
+     "x": 20,
+     "y": 623.8125,
+     "w": 350,
+     "h": 44
+    },
+    "form": {
+     "x": 20,
+     "y": 24,
+     "w": 350,
+     "h": 780
+    }
+   },
+   "taps": [
+    {
+     "x": 20,
+     "y": 368.3125,
+     "w": 350,
+     "h": 48,
+     "sel": "#lEmail"
+    }
+   ]
+  },
+  {
+   "id": "login-email",
+   "file": "login-email.jpg",
+   "bottom": 0,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "senha": {
+     "x": 20,
+     "y": 455.8125,
+     "w": 350,
+     "h": 48
+    }
+   },
+   "taps": [
+    {
+     "x": 20,
+     "y": 455.8125,
+     "w": 350,
+     "h": 48,
+     "sel": "#lPass"
+    }
+   ]
+  },
+  {
+   "id": "login-pass",
+   "file": "login-pass.jpg",
+   "bottom": 0,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "entrar": {
+     "x": 20,
+     "y": 559.8125,
+     "w": 350,
+     "h": 48
+    }
+   },
+   "taps": [
+    {
+     "x": 20,
+     "y": 559.8125,
+     "w": 350,
+     "h": 48,
+     "sel": "#fLogin button[type=submit]"
+    }
+   ]
+  },
+  {
+   "id": "senha",
+   "file": "senha.jpg",
+   "bottom": 0,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "form": {
+     "x": 20,
+     "y": 24,
+     "w": 350,
+     "h": 780
+    },
+    "campos": {
+     "x": 20,
+     "y": 386.8125,
+     "w": 350,
+     "h": 71.5
+    }
+   },
+   "taps": [
+    {
+     "x": 20,
+     "y": 410.3125,
+     "w": 350,
+     "h": 48,
+     "sel": "#nPass"
+    }
+   ]
+  },
+  {
+   "id": "senha-ok",
+   "file": "senha-ok.jpg",
+   "bottom": 0,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "salvar": {
+     "x": 20,
+     "y": 601.8125,
+     "w": 350,
+     "h": 48
+    }
+   },
+   "taps": [
+    {
+     "x": 20,
+     "y": 601.8125,
+     "w": 350,
+     "h": 48,
+     "sel": "#fSenha button[type=submit]"
+    }
+   ]
+  },
+  {
+   "id": "senha-salva",
+   "file": "senha-salva.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "hoje": {
+     "x": 20,
+     "y": 237.234375,
+     "w": 350,
+     "h": 290.875
+    }
+   }
+  },
+  {
+   "id": "home",
+   "file": "home.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "hoje": {
+     "x": 20,
+     "y": 237.234375,
+     "w": 350,
+     "h": 290.875
+    },
+    "iniciar": {
+     "x": 45,
+     "y": 402.609375,
+     "w": 168,
+     "h": 48
+    },
+    "stats": {
+     "x": 20,
+     "y": 536.109375,
+     "w": 350,
+     "h": 104
+    },
+    "perfil": {
+     "x": 285.640625,
+     "y": 173.234375,
+     "w": 84.359375,
+     "h": 40
+    },
+    "tabs": {
+     "x": 0,
+     "y": 779,
+     "w": 390,
+     "h": 65
+    }
+   }
+  },
+  {
+   "id": "home-meta",
+   "file": "home-meta.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 568,
+   "marks": {
+    "meta": {
+     "x": 20,
+     "y": 80.109375,
+     "w": 350,
+     "h": 275.859375
+    },
+    "stats": {
+     "x": 20,
+     "y": -31.890625,
+     "w": 350,
+     "h": 104
+    }
+   }
+  },
+  {
+   "id": "home-cardio",
+   "file": "home-cardio.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 900,
+   "marks": {
+    "cardio": {
+     "x": 20,
+     "y": 119.96875,
+     "w": 350,
+     "h": 242
+    },
+    "series": {
+     "x": 20,
+     "y": 440.96875,
+     "w": 350,
+     "h": 543.5
+    }
+   }
+  },
+  {
+   "id": "home-treinos",
+   "file": "home-treinos.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 1603,
+   "marks": {
+    "treinos": {
+     "x": 20,
+     "y": 429.65625,
+     "w": 350,
+     "h": 128
+    },
+    "treinoB": {
+     "x": 20,
+     "y": 565.65625,
+     "w": 350,
+     "h": 110
+    }
+   }
+  },
+  {
+   "id": "home-top2",
+   "file": "home-top2.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "perfil": {
+     "x": 285.640625,
+     "y": 173.234375,
+     "w": 84.359375,
+     "h": 40
+    }
+   },
+   "taps": [
+    {
+     "x": 285.640625,
+     "y": 173.234375,
+     "w": 84.359375,
+     "h": 40,
+     "sel": "[data-act=tab][data-v=perfil]"
+    }
+   ]
+  },
+  {
+   "id": "perfil",
+   "file": "perfil.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "dados": {
+     "x": 20,
+     "y": 124,
+     "w": 350,
+     "h": 123.59375
+    },
+    "anam": {
+     "x": 20,
+     "y": 263.59466552734375,
+     "w": 350,
+     "h": 89.59375
+    },
+    "acoes": {
+     "x": 20,
+     "y": 472.78125,
+     "w": 350,
+     "h": 160
+    }
+   },
+   "taps": [
+    {
+     "x": 10,
+     "y": 12,
+     "w": 69.390625,
+     "h": 44,
+     "sel": ".voltar"
+    }
+   ]
+  },
+  {
+   "id": "home-back",
+   "file": "home-back.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "tabs": {
+     "x": 0,
+     "y": 779,
+     "w": 390,
+     "h": 65
+    },
+    "treinar": {
+     "x": 78,
+     "y": 780,
+     "w": 78,
+     "h": 64
+    }
+   },
+   "taps": [
+    {
+     "x": 78,
+     "y": 780,
+     "w": 78,
+     "h": 64,
+     "sel": "#tabs [data-v=workout]"
+    }
+   ]
+  },
+  {
+   "id": "treinar",
+   "file": "treinar.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "planA": {
+     "x": 20,
+     "y": 124,
+     "w": 350,
+     "h": 128
+    },
+    "play": {
+     "x": 309,
+     "y": 166,
+     "w": 44,
+     "h": 44
+    }
+   },
+   "taps": [
+    {
+     "x": 309,
+     "y": 166,
+     "w": 44,
+     "h": 44,
+     "sel": "[data-act=start]"
+    }
+   ]
+  },
+  {
+   "id": "treino",
+   "file": "treino.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "head": {
+     "x": 20,
+     "y": 24,
+     "w": 350,
+     "h": 84.75
+    },
+    "ex": {
+     "x": 20,
+     "y": 172.75,
+     "w": 350,
+     "h": 755.75
+    }
+   }
+  },
+  {
+   "id": "ex1",
+   "file": "ex1.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 103,
+   "marks": {
+    "card": {
+     "x": 20,
+     "y": 69.75,
+     "w": 350,
+     "h": 755.75
+    },
+    "titulo": {
+     "x": 41,
+     "y": 90.75,
+     "w": 308,
+     "h": 45.59375
+    },
+    "gif": {
+     "x": 37,
+     "y": 152.34375,
+     "w": 316,
+     "h": 210.65625
+    },
+    "sets": {
+     "x": 37,
+     "y": 439.5,
+     "w": 316,
+     "h": 22
+    },
+    "metodo": {
+     "x": 37,
+     "y": 465.5,
+     "w": 36,
+     "h": 44
+    },
+    "notas": {
+     "x": 38,
+     "y": 376,
+     "w": 314,
+     "h": 46.5
+    }
+   },
+   "taps": [
+    {
+     "x": 37,
+     "y": 465.5,
+     "w": 36,
+     "h": 44,
+     "sel": ".card.ex [data-act=mInfo]"
+    }
+   ]
+  },
+  {
+   "id": "metodo",
+   "file": "metodo.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": true,
+   "scrollY": 103,
+   "marks": {
+    "painel": {
+     "x": 0,
+     "y": 604.609375,
+     "w": 390,
+     "h": 239.390625
+    }
+   },
+   "taps": [
+    {
+     "x": 21,
+     "y": 776,
+     "w": 348,
+     "h": 48,
+     "sel": "#sheet .btn"
+    },
+    {
+     "x": 38,
+     "y": 376,
+     "w": 314,
+     "h": 46.5,
+     "sel": ".card.ex .notes summary"
+    }
+   ]
+  },
+  {
+   "id": "notas",
+   "file": "notas.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 103,
+   "marks": {
+    "ori": {
+     "x": 54,
+     "y": 422.5,
+     "w": 282,
+     "h": 84
+    },
+    "nbody": {
+     "x": 38,
+     "y": 422.5,
+     "w": 314,
+     "h": 307
+    }
+   }
+  },
+  {
+   "id": "ex1b",
+   "file": "ex1b.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 103,
+   "marks": {
+    "linha2": {
+     "x": 37,
+     "y": 461.5,
+     "w": 316,
+     "h": 52
+    },
+    "kg": {
+     "x": 161,
+     "y": 543.5,
+     "w": 72,
+     "h": 44
+    },
+    "cabec": {
+     "x": 37,
+     "y": 439.5,
+     "w": 316,
+     "h": 22
+    }
+   },
+   "taps": [
+    {
+     "x": 161,
+     "y": 543.5,
+     "w": 72,
+     "h": 44,
+     "sel": ".card.ex [data-f=kg][data-si=\"1\"]"
+    }
+   ]
+  },
+  {
+   "id": "kg",
+   "file": "kg.jpg",
+   "bottom": 0,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 247,
+   "marks": {
+    "linha1": {
+     "x": 37,
+     "y": 295.5,
+     "w": 316,
+     "h": 22
+    },
+    "chk": {
+     "x": 309,
+     "y": 321.5,
+     "w": 44,
+     "h": 44
+    }
+   },
+   "taps": [
+    {
+     "x": 309,
+     "y": 321.5,
+     "w": 44,
+     "h": 44,
+     "sel": ".card.ex [data-act=chk][data-si=\"0\"]"
+    }
+   ]
+  },
+  {
+   "id": "chk1",
+   "file": "chk1.jpg",
+   "bottom": 65,
+   "top": 57,
+   "sheet": false,
+   "scrollY": 247,
+   "marks": {
+    "linha1": {
+     "x": 37,
+     "y": 295.5,
+     "w": 316,
+     "h": 22
+    },
+    "rest": {
+     "x": 12,
+     "y": 679,
+     "w": 366,
+     "h": 89
+    },
+    "mini": {
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 57
+    }
+   },
+   "taps": [
+    {
+     "x": 309,
+     "y": 399.5,
+     "w": 44,
+     "h": 44,
+     "sel": ".card.ex [data-act=chk][data-si=\"1\"]"
+    }
+   ]
+  },
+  {
+   "id": "descanso",
+   "file": "descanso.jpg",
+   "bottom": 65,
+   "top": 57,
+   "sheet": false,
+   "scrollY": 247,
+   "marks": {
+    "rest": {
+     "x": 12,
+     "y": 679,
+     "w": 366,
+     "h": 89
+    }
+   }
+  },
+  {
+   "id": "descanso2",
+   "file": "descanso2.jpg",
+   "bottom": 65,
+   "top": 57,
+   "sheet": false,
+   "scrollY": 247,
+   "marks": {
+    "rest": {
+     "x": 12,
+     "y": 679,
+     "w": 366,
+     "h": 89
+    },
+    "pular": {
+     "x": 221.671875,
+     "y": 694,
+     "w": 60.859375,
+     "h": 44
+    }
+   },
+   "taps": [
+    {
+     "x": 221.671875,
+     "y": 694,
+     "w": 60.859375,
+     "h": 44,
+     "sel": "#rest [data-act=restSkip]"
+    }
+   ]
+  },
+  {
+   "id": "ex1-feito",
+   "file": "ex1-feito.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 103,
+   "marks": {
+    "card": {
+     "x": 20,
+     "y": 69.75,
+     "w": 350,
+     "h": 694.75
+    }
+   }
+  },
+  {
+   "id": "finalizar",
+   "file": "finalizar.jpg",
+   "bottom": 65,
+   "top": 57,
+   "sheet": false,
+   "scrollY": 3381,
+   "marks": {
+    "botoes": {
+     "x": 20,
+     "y": 627.75,
+     "w": 350,
+     "h": 48
+    },
+    "finish": {
+     "x": 142,
+     "y": 627.75,
+     "w": 228,
+     "h": 48
+    }
+   },
+   "taps": [
+    {
+     "x": 142,
+     "y": 627.75,
+     "w": 228,
+     "h": 48,
+     "sel": "[data-act=finish]"
+    }
+   ]
+  },
+  {
+   "id": "concluido",
+   "file": "concluido.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": true,
+   "scrollY": 0,
+   "marks": {
+    "painel": {
+     "x": 0,
+     "y": 409,
+     "w": 390,
+     "h": 435
+    },
+    "resumo": {
+     "x": 21,
+     "y": 514,
+     "w": 348,
+     "h": 88
+    },
+    "stories": {
+     "x": 21,
+     "y": 670,
+     "w": 348,
+     "h": 66
+    }
+   },
+   "taps": [
+    {
+     "x": 21,
+     "y": 744,
+     "w": 348,
+     "h": 48,
+     "sel": "#sheet .btn:text-is(\"Fechar\")"
+    }
+   ]
+  },
+  {
+   "id": "home-depois",
+   "file": "home-depois.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "hoje": {
+     "x": 20,
+     "y": 237.234375,
+     "w": 350,
+     "h": 290.875
+    },
+    "stats": {
+     "x": 20,
+     "y": 536.109375,
+     "w": 350,
+     "h": 104
+    }
+   },
+   "taps": [
+    {
+     "x": 234,
+     "y": 780,
+     "w": 78,
+     "h": 64,
+     "sel": "#tabs [data-v=hist]"
+    }
+   ]
+  },
+  {
+   "id": "evolucao",
+   "file": "evolucao.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "seg": {
+     "x": 20,
+     "y": 88,
+     "w": 350,
+     "h": 54
+    },
+    "item": {
+     "x": 20,
+     "y": 249.59375,
+     "w": 350,
+     "h": 115.59375
+    }
+   },
+   "taps": [
+    {
+     "x": 21,
+     "y": 250.59375,
+     "w": 348,
+     "h": 113.59375,
+     "sel": ".list details:nth-child(2) summary"
+    }
+   ]
+  },
+  {
+   "id": "sessao",
+   "file": "sessao.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "item": {
+     "x": 20,
+     "y": 249.59375,
+     "w": 350,
+     "h": 502.59375
+    }
+   }
+  },
+  {
+   "id": "sessao2",
+   "file": "sessao2.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 170,
+   "marks": {
+    "item": {
+     "x": 20,
+     "y": 79.59375,
+     "w": 350,
+     "h": 502.59375
+    },
+    "acoes": {
+     "x": 41,
+     "y": 460.1875,
+     "w": 308,
+     "h": 109
+    },
+    "add": {
+     "x": 41,
+     "y": 525.1875,
+     "w": 107.296875,
+     "h": 44
+    },
+    "editar": {
+     "x": 41,
+     "y": 473.1875,
+     "w": 118.609375,
+     "h": 44
+    }
+   },
+   "taps": [
+    {
+     "x": 41,
+     "y": 525.1875,
+     "w": 107.296875,
+     "h": 44,
+     "sel": ".list details:nth-child(2) [data-act=addExHist]"
+    }
+   ]
+  },
+  {
+   "id": "add-busca",
+   "file": "add-busca.jpg",
+   "bottom": 0,
+   "top": 0,
+   "sheet": true,
+   "scrollY": 170,
+   "marks": {
+    "painel": {
+     "x": 0,
+     "y": 118.234375,
+     "w": 390,
+     "h": 725.765625
+    },
+    "busca": {
+     "x": 21,
+     "y": 261.125,
+     "w": 348,
+     "h": 48
+    }
+   },
+   "taps": [
+    {
+     "x": 21,
+     "y": 261.125,
+     "w": 348,
+     "h": 48,
+     "sel": "#pkQ"
+    }
+   ]
+  },
+  {
+   "id": "add-lista",
+   "file": "add-lista.jpg",
+   "bottom": 0,
+   "top": 0,
+   "sheet": true,
+   "scrollY": 170,
+   "marks": {
+    "lista": {
+     "x": 13,
+     "y": 321.125,
+     "w": 364,
+     "h": 438.875
+    },
+    "item": {
+     "x": 13,
+     "y": 321.125,
+     "w": 364,
+     "h": 56
+    }
+   },
+   "taps": [
+    {
+     "x": 13,
+     "y": 321.125,
+     "w": 364,
+     "h": 56,
+     "sel": "#pkL .pk-i"
+    }
+   ]
+  },
+  {
+   "id": "add-editor",
+   "file": "add-editor.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": true,
+   "scrollY": 170,
+   "marks": {}
+  },
+  {
+   "id": "add-editor2",
+   "file": "add-editor2.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": true,
+   "scrollY": 170,
+   "marks": {
+    "bloco": {
+     "x": 21,
+     "y": 323.671875,
+     "w": 348,
+     "h": 316.5
+    }
+   },
+   "taps": [
+    {
+     "x": 69,
+     "y": 486.171875,
+     "w": 122,
+     "h": 44,
+     "sel": "#sheet [data-eh=kg] >> nth=-1"
+    },
+    {
+     "x": 21,
+     "y": 592.171875,
+     "w": 121.21875,
+     "h": 44,
+     "sel": "#sheet [data-act=edHAdd] >> nth=-1"
+    }
+   ]
+  },
+  {
+   "id": "add-preenchido",
+   "file": "add-preenchido.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": true,
+   "scrollY": 170,
+   "marks": {
+    "bloco": {
+     "x": 21,
+     "y": 103.671875,
+     "w": 348,
+     "h": 536.5
+    },
+    "salvar": {
+     "x": 21,
+     "y": 720.171875,
+     "w": 348,
+     "h": 48
+    }
+   },
+   "taps": [
+    {
+     "x": 21,
+     "y": 720.171875,
+     "w": 348,
+     "h": 48,
+     "sel": "#sheet [data-act=edHSave]"
+    }
+   ]
+  },
+  {
+   "id": "add-salvo",
+   "file": "add-salvo.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 170,
+   "marks": {}
+  },
+  {
+   "id": "add-final",
+   "file": "add-final.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 170,
+   "marks": {
+    "linha": {
+     "x": 41,
+     "y": 460.1875,
+     "w": 308,
+     "h": 45
+    },
+    "item": {
+     "x": 20,
+     "y": 79.59375,
+     "w": 350,
+     "h": 547.59375
+    }
+   }
+  },
+  {
+   "id": "evolucao2",
+   "file": "evolucao2.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "seg": {
+     "x": 20,
+     "y": 88,
+     "w": 350,
+     "h": 54
+    },
+    "cargas": {
+     "x": 110,
+     "y": 93,
+     "w": 85,
+     "h": 44
+    }
+   },
+   "taps": [
+    {
+     "x": 110,
+     "y": 93,
+     "w": 85,
+     "h": 44,
+     "sel": "[data-act=evo][data-v=prog]"
+    }
+   ]
+  },
+  {
+   "id": "cargas",
+   "file": "cargas.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "sel": {
+     "x": 20,
+     "y": 162,
+     "w": 350,
+     "h": 143
+    },
+    "grafico": {
+     "x": 20,
+     "y": 305,
+     "w": 350,
+     "h": 332.09375
+    },
+    "stats": {
+     "x": 20,
+     "y": 645.09375,
+     "w": 350,
+     "h": 88
+    }
+   }
+  },
+  {
+   "id": "cargas2",
+   "file": "cargas2.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 232,
+   "marks": {
+    "grafico": {
+     "x": 20,
+     "y": 73,
+     "w": 350,
+     "h": 332.09375
+    },
+    "stats": {
+     "x": 20,
+     "y": 413.09375,
+     "w": 350,
+     "h": 88
+    }
+   },
+   "taps": [
+    {
+     "x": 156,
+     "y": 780,
+     "w": 78,
+     "h": 64,
+     "sel": "#tabs [data-v=cardio]"
+    }
+   ]
+  },
+  {
+   "id": "cardio",
+   "file": "cardio.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "hero": {
+     "x": 20,
+     "y": 405.375,
+     "w": 350,
+     "h": 200.09375
+    },
+    "sessao": {
+     "x": 20,
+     "y": 405.375,
+     "w": 350,
+     "h": 200.09375
+    },
+    "registrar": {
+     "x": 45,
+     "y": 253.375,
+     "w": 168,
+     "h": 48
+    }
+   },
+   "taps": [
+    {
+     "x": 45,
+     "y": 253.375,
+     "w": 168,
+     "h": 48,
+     "sel": "[data-act=cdLog]"
+    }
+   ]
+  },
+  {
+   "id": "cardio-form",
+   "file": "cardio-form.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": true,
+   "scrollY": 0,
+   "marks": {
+    "painel": {
+     "x": 0,
+     "y": 258.7386474609375,
+     "w": 390,
+     "h": 585.390625
+    }
+   },
+   "taps": [
+    {
+     "x": 21,
+     "y": 465,
+     "w": 170,
+     "h": 48,
+     "sel": "#sheet [data-cl=minutos]"
+    }
+   ]
+  },
+  {
+   "id": "cardio-form2",
+   "file": "cardio-form2.jpg",
+   "bottom": 0,
+   "top": 0,
+   "sheet": true,
+   "scrollY": 0,
+   "marks": {
+    "painel": {
+     "x": 0,
+     "y": 258.609375,
+     "w": 390,
+     "h": 585.390625
+    },
+    "campos": {
+     "x": 21,
+     "y": 441.5,
+     "w": 348,
+     "h": 71.5
+    }
+   },
+   "taps": [
+    {
+     "x": 21,
+     "y": 720,
+     "w": 348,
+     "h": 48,
+     "sel": "#sheet [data-act=cdSalvar]"
+    }
+   ]
+  },
+  {
+   "id": "cardio-salvo",
+   "file": "cardio-salvo.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "hero": {
+     "x": 20,
+     "y": 405.375,
+     "w": 350,
+     "h": 200.09375
+    }
+   }
+  },
+  {
+   "id": "cardio-depois",
+   "file": "cardio-depois.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "hero": {
+     "x": 20,
+     "y": 405.375,
+     "w": 350,
+     "h": 200.09375
+    }
+   },
+   "taps": [
+    {
+     "x": 312,
+     "y": 780,
+     "w": 78,
+     "h": 64,
+     "sel": "#tabs [data-v=duvidas]"
+    }
+   ]
+  },
+  {
+   "id": "duvidas",
+   "file": "duvidas.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "aviso": {
+     "x": 20,
+     "y": 88,
+     "w": 350,
+     "h": 127.59375
+    },
+    "ativar": {
+     "x": 274.578125,
+     "y": 129.796875,
+     "w": 74.421875,
+     "h": 44
+    },
+    "campo": {
+     "x": 65,
+     "y": 687.59375,
+     "w": 260,
+     "h": 46
+    }
+   },
+   "taps": [
+    {
+     "x": 65,
+     "y": 687.59375,
+     "w": 260,
+     "h": 46,
+     "sel": "#chatTxt"
+    }
+   ]
+  },
+  {
+   "id": "duvidas-msg",
+   "file": "duvidas-msg.jpg",
+   "bottom": 0,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 0,
+   "marks": {
+    "campo": {
+     "x": 65,
+     "y": 687.59375,
+     "w": 260,
+     "h": 69
+    },
+    "enviar": {
+     "x": 329,
+     "y": 712.59375,
+     "w": 44,
+     "h": 44
+    }
+   },
+   "taps": [
+    {
+     "x": 329,
+     "y": 712.59375,
+     "w": 44,
+     "h": 44,
+     "sel": "[data-act=chatEnviar]"
+    }
+   ]
+  },
+  {
+   "id": "duvidas-enviada",
+   "file": "duvidas-enviada.jpg",
+   "bottom": 65,
+   "top": 0,
+   "sheet": false,
+   "scrollY": 110,
+   "marks": {
+    "msg": {
+     "x": 96,
+     "y": 611.59375,
+     "w": 261,
+     "h": 42
+    }
+   }
+  }
+ ]
+}
