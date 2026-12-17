@@ -351,6 +351,35 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
     y += 8;
     txt('Sublinhado amarelo: melhor mês em cada linha · % comparado com o mês anterior', MG, y + 18, `400 19px ${BA}`, C.mut);
     y += 36;
+    /* gráficos do comparativo */
+    const barras = (titulo, sub, series, legendaS, fmtV) => {
+      /* series: [{nome, cor, vals[]}] — barras agrupadas por mês */
+      const ch = 230, alt = 34 + 44 + ch + 70;
+      cabeNa(alt + 20); y += 20;
+      txt(titulo, MG, y + 26, `500 27px ${OS}`, C.tinta); if (sub) txt(sub, W - MG, y + 25, `400 21px ${BA}`, C.mut, 'right');
+      y += 42;
+      if (legendaS) { let lx = MG; series.forEach(s => { caixa(lx, y + 6, 26, 18, 4, s.cor); lx += 36 + txt(s.nome, lx + 36, y + 22, `500 20px ${BA}`, C.sec) + 30; }); y += 38; }
+      const top = y + 30, slot = CW / nM, gap = 10, nS = series.length, bw = Math.min(96, (slot * .7 - gap * (nS - 1)) / nS), mx = Math.max(1, ...series.flatMap(s => s.vals));
+      g.fillStyle = C.linha; g.fillRect(MG, top + ch, CW, 2);
+      M.forEach((m, i) => {
+        const gx = MG + slot * i + (slot - (bw * nS + gap * (nS - 1))) / 2;
+        series.forEach((s, k) => {
+          const v = s.vals[i], h = v ? Math.max(6, v / mx * ch) : 0, x = gx + k * (bw + gap);
+          if (h) { g.beginPath(); g.roundRect(x, top + ch - h, bw, h, [8, 8, 0, 0]); g.fillStyle = s.cor; g.fill(); if (s.destaque && v === Math.max(...s.vals)) { g.fillStyle = C.acc; g.fillRect(x, top + ch - h, bw, 8); } }
+          txt(v ? fmtV(v) : '—', x + bw / 2, top + ch - h - 10, `600 ${nS > 2 ? 17 : 20}px ${BA}`, C.tinta, 'center');
+          if (s.destaque && i) { const a = s.vals[i - 1]; if (a) { const p = Math.round((v - a) / a * 100); txt(p ? `${p > 0 ? '▲ +' : '▼ '}${p}%` : 'igual', x + bw / 2, top + ch + 64, `600 19px ${BA}`, p > 0 ? C.sobe : p < 0 ? C.desce : C.mut, 'center'); } }
+        });
+        txt(m.rot, MG + slot * i + slot / 2, top + ch + 36, `600 22px ${BA}`, m.atual ? C.tinta : C.sec, 'center');
+      });
+      y = top + ch + 80;
+    };
+    barras('Volume total por mês', 'kg levantados · % comparado com o mês anterior', [{ nome: 'Volume', cor: C.tinta, vals: M.map(m => m.vol), destaque: true }], false, v => `${fmt(Math.round(v / 100) / 10)} t`);
+    txt('Faixa amarela: mês de maior volume · t = toneladas (1 t = 1.000 kg)', MG, y + 4, `400 19px ${BA}`, C.mut); y += 24;
+    const CORES = [C.tinta, '#7a7a82', '#c4c4cb', '#a88f00', '#4f4f56', '#e0d48a'];
+    if (fichas.length > 1) barras('Volume de cada treino por mês', 'kg levantados', fichas.map((f, k) => ({ nome: f, cor: CORES[k % CORES.length], vals: M.map(m => m.ficha[f] || 0) })), true, v => `${fmt(Math.round(v / 100) / 10)} t`);
+    barras('Treinos feitos por mês', 'frequência', [{ nome: 'Treinos', cor: '#4f4f56', vals: M.map(m => m.n), destaque: true }], false, v => String(v));
+    y += 10;
+
   }
 
   /* recordes */
