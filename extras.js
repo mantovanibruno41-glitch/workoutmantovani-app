@@ -205,7 +205,7 @@ export function makeExtras(ctx) {
     fotoDelOk: async d => {
       const S = ctx.S(), a = (S.fotos || []).find(x => x.id === d.id); if (!a) return closeSheet();
       try { await ok(sb.from('avaliacoes_fotos').delete().eq('id', a.id)); const paths = Object.values(a.fotos || {}); if (paths.length) await sb.storage.from('fotos').remove(paths); S.fotos = S.fotos.filter(x => x.id !== a.id); closeSheet(); render(); toast('Avaliação excluída.'); }
-      catch (e) { toast('Erro: ' + ((e && e.message) || e)); }
+      catch (e) { toast('Algo falhou: ' + ((e && e.message) || e)); }
     },
     anYN: d => { ctx.ui.anamDraft[d.k] = d.v; document.querySelectorAll(`[data-act="anYN"][data-k="${d.k}"]`).forEach(b => b.classList.toggle('on', b.dataset.v === d.v)); },
     anEditar: () => { const S = ctx.S(); ctx.ui.anamDraft = JSON.parse(JSON.stringify((S.anam && S.anam[0] && S.anam[0].dados) || {})); delete ctx.ui.anamDraft._ok; ctx.ui.anamEdit = true; render(); scrollTo(0, 0); },
