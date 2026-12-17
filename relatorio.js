@@ -44,7 +44,7 @@ export function calcular({ hist, planos, meta, cardio, P, num, gk, grupos, AQUEC
   if (parcial) Pa.fim = Math.min(Pa.fim, Pa.ini + (ate - P.ini));
   const dentro = (t, Q) => t >= Q.ini && t < Q.fim;
   const S = hist.filter(h => dentro(h.start, P)).sort((a, b) => a.start - b.start), Ant = hist.filter(h => dentro(h.start, Pa));
-  const vol = h => h.ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + num(s.kg) * num(s.reps), 0), 0);
+  const vol = h => Math.round(h.ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + num(s.kg) * num(s.reps), 0), 0));
   const series = h => h.ex.reduce((a, e) => a + e.sets.length, 0);
   const tempo = h => { const d = h.end - h.start; return d > 0 && d < 6 * 36e5 ? d : 0; };
   const soma = (L, f) => L.reduce((a, h) => a + f(h), 0);

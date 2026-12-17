@@ -98,7 +98,7 @@ function volCard(hist,plans,meta){
  const{done,alvo,gs,tA,tD,okN,nA}=metaData(hist,plans,meta);
  const head=`<div class="sec"><h2>Meta de séries</h2>${gs.length?`<span class="muted sm" style="margin:0">${okN} de ${nA} grupos</span>`:''}</div>`;
  if(!gs.length)return head+`<div class="card"><p class="muted" style="margin:0">Quando os treinos forem publicados, a meta de séries por grupo muscular aparece aqui.</p></div>`;
- return head+`<div class="card vg">${gs.map(g=>{const o=done[g]||{s:0,r:0,v:0},a=alvo[g]||0,ok=a&&o.s>=a,w=a?Math.min(100,o.s/a*100):0;return `<div class="vg-r${ok?' hit':''}${a?'':' extra'}"><div class="nm">${esc(g)}${o.s?`<span class="dt">${fmt(o.r)} reps · ${fmt(o.v)} kg</span>`:''}</div><div class="vl">${o.s}${a?`<small> / ${a}</small>`:'<small> fora da ficha</small>'}</div><div class="bar"><i style="width:${w}%"></i></div></div>`}).join('')}</div>
+ return head+`<div class="card vg">${gs.map(g=>{const o=done[g]||{s:0,r:0,v:0},a=alvo[g]||0,ok=a&&o.s>=a,w=a?Math.min(100,o.s/a*100):0;return `<div class="vg-r${ok?' hit':''}${a?'':' extra'}"><div class="nm">${esc(g)}${o.s?`<span class="dt">${fmt(o.r)} reps · ${fmt(Math.round(o.v))} kg</span>`:''}</div><div class="vl">${o.s}${a?`<small> / ${a}</small>`:'<small> fora da ficha</small>'}</div><div class="bar"><i style="width:${w}%"></i></div></div>`}).join('')}</div>
  <p class="note">Meta = séries válidas da ficha × ${meta||4} treinos por semana, dividido entre os treinos. Aquecimento e reconhecimento não contam. A semana vai de segunda até hoje.</p>`}
 const grupoOpts=(name,cur)=>`<option value=""${!cur?' selected':''}>${esc(grupoDe(name,''))} (auto)</option>`+GRUPOS.map(g=>`<option${g===cur?' selected':''}>${g}</option>`).join('');
 
@@ -383,7 +383,8 @@ function conviteSheet(a, senha, novo, aviso) {
 }
 
 /* ================= cálculos ================= */
-const vol = h => h.ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + num(s.kg) * num(s.reps), 0), 0);
+/* volume (carga × repetições) sempre em kg inteiros, sem casa decimal */
+const vol = h => Math.round(h.ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + num(s.kg) * num(s.reps), 0), 0));
 const nSets = h => h.ex.reduce((a, e) => a + e.sets.length, 0);
 function prevFor(name, hist) { const n = gk(name); for (const h of hist) { const e = h.ex.find(x => gk(x.name) === n); if (e && e.sets.length) return e.sets; } return null; }
 function nextPlan() { if (!S.plans.length) return null; const last = S.history[0]; const i = last ? S.plans.findIndex(p => p.id === last.planId) : -1; return S.plans[(i + 1) % S.plans.length]; }
@@ -497,7 +498,7 @@ function vWorkout() {
   const pc = (t ? d / t * 100 : 0).toFixed(1), ck = clock(Date.now() - a.start);
   return `<div class="wk-mini" aria-hidden="true"><div class="wk-mi"><b>${esc(a.name)}</b><span class="wk-mc">${d}/${t}</span><span class="clock tn" data-clock>${tnum(ck)}</span></div><div class="bar"><i data-k="wkm" style="width:${pc}%"></i></div></div>
   <header class="wk-head"><div><div class="date">Em andamento</div><h1 class="h1s">${esc(a.name)}</h1></div><div class="clock tn" data-clock>${tnum(ck)}</div></header>
-  <div class="bar wk-bar"><i data-k="wk" style="width:${pc}%"></i></div><p class="muted sm" style="margin-top:8px">${d} de ${t} séries · volume ${fmt(v)} kg</p>
+  <div class="bar wk-bar"><i data-k="wk" style="width:${pc}%"></i></div><p class="muted sm" style="margin-top:8px">${d} de ${t} séries · volume ${fmt(Math.round(v))} kg</p>
   ${cartaoDescanso()}
   ${a.ex.map(exCard).join('')}
   <div class="row2"><button class="btn danger" data-act="cancel">Descartar</button><button class="btn ok" data-act="finish">Finalizar treino</button></div>`;
