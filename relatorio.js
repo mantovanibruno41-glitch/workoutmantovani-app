@@ -94,7 +94,17 @@ export function calcular({ hist, planos, meta, alvoSemana, cardio, P, num, gk, g
   const freq = {};
   S.forEach(h => h.ex.forEach(e => { const k = gk(e.name), m = Math.max(0, ...e.sets.map(s => num(s.kg))); if (!m) return; const o = freq[k] = freq[k] || { n: e.name, c: 0, kg: 0, reps: 0 }; o.c++; if (m > o.kg) { o.kg = m; o.reps = Math.max(...e.sets.filter(s => num(s.kg) === m).map(s => num(s.reps))); } }));
   const antes = k => { for (const h of hist.filter(x => x.start < P.ini).sort((a, b) => b.start - a.start)) { const e = h.ex.find(x => gk(x.name) === k); if (e) { const m = Math.max(0, ...e.sets.map(s => num(s.kg))); if (m) return m; } } return null; };
-  r.evol = Object.entries(freq).sort((a, b) => b[1].c - a[1].c || b[1].kg - a[1].kg).slice(0, 8).map(([k, o]) => ({ ...o, antes: antes(k) }));
+  /* sem registro antes do período: compara com a primeira vez dentro do período */
+  const primeira = k => { for (const h of S) { const e = h.ex.find(x => gk(x.name) === k); if (e) { const m = Math.max(0, ...e.sets.filter(s => !AQUEC.includes(s.m)).map(s => num(s.kg))); if (m) return m; } } return null; };
+  r.evol = Object.entries(freq).sort((a, b) => b[1].c - a[1].c || b[1].kg - a[1].kg).slice(0, 8).map(([k, o]) => { const a = antes(k); return { ...o, antes: a != null ? a : o.c > 1 ? primeira(k) : null, ini: a == null && o.c > 1 }; });
+  r.evolIni = r.evol.length && r.evol.every(o => o.ini || o.antes == null) && r.evol.some(o => o.ini);
+  /* comparativo mês a mês: no mensal, o mês e os dois anteriores; num período de 2 meses ou mais, cada mês dele */
+  const MESC = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  let mz = [];
+  if (P.tipo === 'mes') { const a = new Date(P.ini); for (let i = 2; i >= 0; i--) mz.push([new Date(a.getFullYear(), a.getMonth() - i, 1).getTime(), new Date(a.getFullYear(), a.getMonth() - i + 1, 1).getTime()]); }
+  else if (P.tipo === 'livre' && P.fim - P.ini >= 45 * 864e5) { let a = new Date(P.ini); a = new Date(a.getFullYear(), a.getMonth(), 1); while (a.getTime() < P.fim && mz.length < 6) { const b = new Date(a.getFullYear(), a.getMonth() + 1, 1); mz.push([Math.max(a.getTime(), P.ini), Math.min(b.getTime(), P.fim)]); a = b; } }
+  r.meses = mz.map(([i0, i1]) => { const L = hist.filter(h => h.start >= i0 && h.start < i1 && ok(h)), d = new Date(i0), fichaV = {}; L.forEach(h => { const n = h.name || 'Treino'; fichaV[n] = (fichaV[n] || 0) + vol(h); });
+    return { rot: `${MESC[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`.toLocaleUpperCase('pt-BR'), n: L.length, ser: soma(L, series), vol: soma(L, vol), tempo: soma(L, tempo), ficha: fichaV, atual: i1 >= P.fim, parcial: i1 > agora, ate: Math.min(agora, i1 - 1) }; });
   /* cardio */
   const cd = (cardio || []).filter(l => dentro(Date.parse(l.feito_em), P)).sort((a, b) => Date.parse(a.feito_em) - Date.parse(b.feito_em));
   r.cardio = cd; r.cardioMin = cd.reduce((a, l) => a + num(l.minutos), 0); r.cardioAnt = (cardio || []).filter(l => dentro(Date.parse(l.feito_em), Pa)).length;
@@ -311,6 +321,38 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
     y += 6;
   }
 
+  /* comparativo mês a mês */
+  if (r.meses && r.meses.length > 1) {
+    const M = r.meses, nM = M.length, c0 = MG + 250, cw = (CW - 250) / nM, col = i => c0 + cw * i + cw - 16, rh = 50;
+    const fichas = [...new Set(M.flatMap(m => Object.keys(m.ficha)))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+    secao('Comparativo mês a mês', nM === 3 && P.tipo === 'mes' ? 'o mês do relatório e os dois anteriores' : 'cada mês do período', 60 + (4 + fichas.length) * rh);
+    y += 6;
+    M.forEach((m, i) => { txt(m.rot, col(i), y + 26, `600 20px ${BA}`, m.atual ? C.tinta : C.mut, 'right'); if (m.parcial) txt('até ' + dm(m.ate), col(i), y + 48, `400 17px ${BA}`, C.mut, 'right'); });
+    y += 58;
+    const linhaM = (rot, vals, fmtV, forte, i) => {
+      cabeNa(rh);
+      if (i % 2 === 0) caixa(MG, y, CW, rh - 4, 10, C.fundo);
+      txt(rot, MG + 16, y + 31, `${forte ? 600 : 500} 22px ${BA}`, C.tinta);
+      const mx = Math.max(...vals);
+      vals.forEach((v, j) => {
+        const best = vals.length > 1 && v === mx && v > 0;
+        const t = fmtV(v), w2 = txt(t, col(j), y + 31, `${best ? 600 : 400} 22px ${BA}`, best ? C.tinta : C.sec, 'right');
+        if (best) { g.fillStyle = C.acc; g.fillRect(col(j) - w2, y + 38, w2, 4); }
+        if (j) { const a = vals[j - 1]; if (a) { const p = Math.round((v - a) / a * 100); if (p) txt(`${p > 0 ? '▲' : '▼'}${Math.abs(p)}%`, col(j) - w2 - 12, y + 31, `600 17px ${BA}`, p > 0 ? C.sobe : C.desce, 'right'); } }
+      });
+      y += rh;
+    };
+    let li = 0;
+    linhaM('Treinos', M.map(m => m.n), v => String(v), true, li++);
+    linhaM('Séries', M.map(m => m.ser), v => String(v), true, li++);
+    linhaM('Volume total', M.map(m => m.vol), v => `${fmt(v)} kg`, true, li++);
+    linhaM('Tempo treinando', M.map(m => Math.round(m.tempo / 6e4)), v => v ? hm(v * 6e4) : '—', false, li++);
+    fichas.forEach(f => linhaM(`Volume ${f}`, M.map(m => m.ficha[f] || 0), v => v ? `${fmt(v)} kg` : '—', false, li++));
+    y += 8;
+    txt('Sublinhado amarelo: melhor mês em cada linha · % comparado com o mês anterior', MG, y + 18, `400 19px ${BA}`, C.mut);
+    y += 36;
+  }
+
   /* recordes */
   if (r.prs.length) {
     const rh = 58; secao('Recordes do período', 'carga acima da melhor marca anterior', Math.min(r.prs.length, 4) * rh);
@@ -331,7 +373,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
   if (r.evol.length) {
     const rh = 56; secao('Evolução de carga', 'exercícios mais feitos no período', 40 + Math.min(r.evol.length, 4) * rh);
     const cols = [W - MG - 380, W - MG - 210, W - MG];
-    txt('ANTES', cols[0], y + 26, `600 19px ${BA}`, C.mut, 'right'); txt('NO PERÍODO', cols[1], y + 26, `600 19px ${BA}`, C.mut, 'right'); txt('VARIAÇÃO', cols[2], y + 26, `600 19px ${BA}`, C.mut, 'right');
+    txt(r.evolIni ? 'INÍCIO' : 'ANTES', cols[0], y + 26, `600 19px ${BA}`, C.mut, 'right'); txt('NO PERÍODO', cols[1], y + 26, `600 19px ${BA}`, C.mut, 'right'); txt('VARIAÇÃO', cols[2], y + 26, `600 19px ${BA}`, C.mut, 'right');
     y += 40;
     r.evol.forEach(o => {
       cabeNa(rh);
