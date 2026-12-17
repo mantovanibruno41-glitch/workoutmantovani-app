@@ -1297,7 +1297,7 @@ const A = {
     if (b) { b.disabled = true; b.textContent = 'Gerando o PDF…'; }
     try {
       if (c.cardioLogs === undefined) { try { c.cardioLogs = await CD.loadLogs(c.aluno.id); } catch (e) { c.cardioLogs = []; } }
-      const r = calcular({ hist: c.hist, planos: c.dados.planos, meta: c.dados.meta, cardio: c.cardioLogs, P, num, gk, grupos: gruposSessao, AQUEC });
+      const r = calcular({ hist: c.hist, planos: c.dados.planos, meta: c.dados.meta, alvoSemana: metaGrupos(c.dados.planos, c.dados.meta, []), cardio: c.cardioLogs, P, num, gk, grupos: gruposSessao, AQUEC });
       const treinador = (ME.treinador && ME.treinador.nome) || NOME_TREINADOR;
       const { blob, paginas } = await gerarPdf({ aluno: c.aluno, P, r, obs: R.obs, treinador, fmt, U });
       if (T.cur !== c) return;
