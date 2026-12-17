@@ -297,6 +297,13 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, logoSrc = 
       txt(`${fmt(o.v)} kg`, W - MG - 16, y + 30, `600 22px ${BA}`, C.tinta, 'right');
       y += rh;
       });
+      /* somatória do treino */
+      cabeNa(44);
+      const tot = G.itens.reduce((t, x) => t + x.vol, 0);
+      g.fillStyle = C.tinta; g.fillRect(MG, y + 2, CW, 2);
+      txt(`Total ${G.nome}`, MG + 16, y + 34, `600 23px ${BA}`, C.tinta);
+      txt(`${fmt(tot)} kg`, W - MG - 16, y + 34, `600 25px ${OS}`, C.tinta, 'right');
+      y += 50;
     });
     y += 6;
   }
