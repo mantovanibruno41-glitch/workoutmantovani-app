@@ -56,8 +56,9 @@ export function calcular({ hist, planos, meta, cardio, P, num, gk, grupos, AQUEC
   r.media = r.n ? r.tempo / Math.max(1, S.filter(h => tempo(h)).length) : 0;
   /* barras: dia a dia na semana, semana a semana no mês */
   r.barras = [];
-  if (P.tipo === 'semana') for (let i = 0; i < 7; i++) { const a = maisDias(P.ini, i), b = maisDias(P.ini, i + 1), L = S.filter(h => h.start >= a && h.start < b), d = new Date(a); r.barras.push({ rot: DSEM[d.getDay()], sub: p2(d.getDate()), v: soma(L, vol), n: L.length, futuro: a > agora }); }
+  if (P.tipo === 'semana') for (let i = 0; i < 7; i++) { const a = maisDias(P.ini, i), b = maisDias(P.ini, i + 1), L = S.filter(h => h.start >= a && h.start < b), d = new Date(a); r.barras.push({ rot: DSEM[d.getDay()], sub: p2(d.getDate()), v: soma(L, vol), n: L.length, treinos: L.map(h => h.name || 'Treino'), futuro: a > agora }); }
   else for (let a = inicioSemana(P.ini); a < P.fim; a = maisDias(a, 7)) { const i0 = Math.max(a, P.ini), i1 = Math.min(maisDias(a, 7), P.fim), L = S.filter(h => h.start >= i0 && h.start < i1); r.barras.push({ rot: `${p2(new Date(i0).getDate())}–${p2(new Date(i1 - 1).getDate())}`, sub: MES[new Date(i0).getMonth()], v: soma(L, vol), n: L.length, futuro: i0 > agora }); }
+  r.porTreino = S.map(h => ({ t: h.start, nome: h.name || 'Treino', v: vol(h) }));
   /* séries por grupo muscular (sem aquecimento e reconhecimento, como na meta da semana) */
   const pm = new Map(); (planos || []).forEach(p => (p.ex || []).forEach(x => { if (x.name) pm.set(gk(x.name), x); }));
   const G = {};
@@ -129,7 +130,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, logoSrc = 
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
     if (paginas.length === 1) {
       g.fillStyle = C.tinta; g.fillRect(0, 0, W, 262); g.fillStyle = C.acc; g.fillRect(0, 262, W, 10);
-      if (logo) { const lh = 92, lw = lh * logo.width / logo.height; g.drawImage(logo, MG, 84, lw, lh); }
+      if (logo) { const lh = 148, lw = lh * logo.width / logo.height; g.drawImage(logo, MG - 6, 57, lw, lh); }
       txt(titulo, W - MG, 112, `600 25px ${BA}`, C.acc, 'right');
       txt(P.txt, W - MG, 170, cabe(P.txt, `500 48px ${OS}`, 560), '#ededed', 'right');
       txt(r.parcial ? `Em andamento · dados até ${dmy(r.ate)}` : `Gerado em ${dmy(Date.now())}`, W - MG, 212, `400 23px ${BA}`, '#a3a3aa', 'right');
@@ -141,7 +142,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, logoSrc = 
       y += 44;
     } else {
       g.fillStyle = C.tinta; g.fillRect(0, 0, W, 110); g.fillStyle = C.acc; g.fillRect(0, 110, W, 6);
-      if (logo) { const lh = 46, lw = lh * logo.width / logo.height; g.drawImage(logo, MG, 32, lw, lh); }
+      if (logo) { const lh = 72, lw = lh * logo.width / logo.height; g.drawImage(logo, MG - 4, 19, lw, lh); }
       txt(`${U(aluno.nome || '')} · ${P.txt}`, W - MG, 66, cabe(`${U(aluno.nome || '')} · ${P.txt}`, `500 28px ${OS}`, 700), '#ededed', 'right');
       y = 186;
     }
@@ -185,7 +186,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, logoSrc = 
     txt(corta(s.t, `500 21px ${BA}`, kw - 56), x + 28, yy + 152, `500 21px ${BA}`, s.c);
   });
   y += 2 * kh + 20 + 20;
-  if (r.parcial) { txt(`Período em andamento: as comparações usam os mesmos dias do${P.tipo === 'semana' ? 'a semana anterior' : ' mês anterior'} (até ${dm(r.ate)}).`, MG, y + 6, `400 21px ${BA}`, C.mut); y += 30; }
+  if (r.parcial) { txt(`Período em andamento: as comparações usam os mesmos dias ${P.tipo === 'semana' ? 'da semana anterior' : 'do mês anterior'} (até ${dm(r.ate)}).`, MG, y + 6, `400 21px ${BA}`, C.mut); y += 30; }
 
   if (!r.n && !r.cardio.length) {
     y += 40; caixa(MG, y, CW, 150, 18, C.fundo);
@@ -194,19 +195,40 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, logoSrc = 
     y += 190;
   }
 
-  /* volume ao longo do período */
-  if (r.n) {
-    secao(P.tipo === 'semana' ? 'Volume por dia' : 'Volume por semana', 'kg levantados (carga × repetições)', 330);
-    const ch = 250, top = y + 34, mx = Math.max(1, ...r.barras.map(b => b.v)), n = r.barras.length, slot = CW / n, bw = Math.min(110, slot * .56);
+  /* volume ao longo do período: na semana, dia a dia com o treino feito; no mês, uma barra por treino */
+  if (r.n && P.tipo === 'semana') {
+    const ch = 250, n = r.barras.length, slot = CW / n, bw = Math.min(110, slot * .56), fN = `500 19px ${BA}`, lhN = 23;
+    const nomes = r.barras.map(b => b.treinos.flatMap(t => quebra(t, fN, slot - 14)).slice(0, 4));
+    const nL = Math.max(1, ...nomes.map(x => x.length));
+    secao('Volume por dia', 'kg levantados (carga × repetições)', ch + 80 + nL * lhN);
+    const top = y + 34, mx = Math.max(1, ...r.barras.map(b => b.v));
     g.fillStyle = C.linha; g.fillRect(MG, top + ch, CW, 2);
     r.barras.forEach((b, i) => {
       const cx = MG + slot * i + slot / 2, h = b.v ? Math.max(8, b.v / mx * ch) : 0;
       if (h) { g.beginPath(); g.roundRect(cx - bw / 2, top + ch - h, bw, h, [10, 10, 0, 0]); g.fillStyle = b.v === mx ? C.tinta : '#3a3a3f'; g.fill(); if (b.v === mx) { g.fillStyle = C.acc; g.fillRect(cx - bw / 2, top + ch - h, bw, 8); } txt(fmt(b.v), cx, top + ch - h - 12, `600 21px ${BA}`, C.tinta, 'center'); }
       else txt(b.futuro ? '' : '—', cx, top + ch - 14, `400 22px ${BA}`, C.mut, 'center');
-      txt(b.rot, cx, top + ch + 36, `600 22px ${BA}`, b.futuro ? C.mut : C.tinta, 'center');
-      txt(P.tipo === 'semana' ? b.sub : b.futuro ? 'a seguir' : `${b.n} treino${b.n === 1 ? '' : 's'}`, cx, top + ch + 64, `400 20px ${BA}`, C.mut, 'center');
+      txt(`${b.rot} ${b.sub}`, cx, top + ch + 36, `600 22px ${BA}`, b.futuro ? C.mut : C.tinta, 'center');
+      if (nomes[i].length) nomes[i].forEach((l, k) => txt(l, cx, top + ch + 66 + k * lhN, fN, C.sec, 'center'));
+      else txt(b.futuro ? '' : 'descanso', cx, top + ch + 66, `400 19px ${BA}`, C.mut, 'center');
     });
-    y = top + ch + 96;
+    y = top + ch + 66 + nL * lhN + 10;
+  } else if (r.n) {
+    const rh = 50, mx = Math.max(1, ...r.porTreino.map(x => x.v)), lx = MG + 130, nx = lx + 290, bx = nx + 16, bwM = W - MG - 150 - bx;
+    secao('Volume por treino', 'kg levantados em cada treino do mês', Math.min(r.porTreino.length, 4) * rh);
+    y += 6;
+    r.porTreino.forEach((o, i) => {
+      cabeNa(rh);
+      const d = new Date(o.t);
+      if (i % 2 === 0) caixa(MG, y, CW, rh - 6, 10, C.fundo);
+      txt(`${DSEM[d.getDay()]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}`, MG + 16, y + 30, `600 22px ${BA}`, C.tinta);
+      txt(corta(o.nome, `500 22px ${BA}`, nx - lx - 10), lx, y + 30, `500 22px ${BA}`, C.sec);
+      const w = Math.max(10, o.v / mx * bwM);
+      g.beginPath(); g.roundRect(bx, y + 12, w, 20, 10); g.fillStyle = o.v === mx ? C.tinta : '#3a3a3f'; g.fill();
+      if (o.v === mx) { g.fillStyle = C.acc; g.fillRect(bx + w - 8, y + 12, 8, 20); }
+      txt(`${fmt(o.v)} kg`, W - MG - 16, y + 30, `600 22px ${BA}`, C.tinta, 'right');
+      y += rh;
+    });
+    y += 6;
   }
 
   /* séries por grupo muscular */
