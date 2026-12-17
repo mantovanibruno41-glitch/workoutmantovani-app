@@ -113,10 +113,12 @@ const GRUPOS=['Peito','Costas','Ombros','Trapézio','Bíceps','Tríceps','Antebr
 const GKW=[['peit','Peito'],['supino','Peito'],['crucifixo','Peito'],['costa','Costas'],['dorsal','Costas'],['remada','Costas'],['puxada','Costas'],['ombro','Ombros'],['deltoid','Ombros'],['desenvolvimento','Ombros'],['trapezio','Trapézio'],['tricep','Tríceps'],['bicep','Bíceps'],['rosca','Bíceps'],['antebraco','Antebraço'],['punho','Antebraço'],['quadricep','Quadríceps'],['agachamento','Quadríceps'],['extensora','Quadríceps'],['posterior','Posteriores'],['flexora','Posteriores'],['stiff','Posteriores'],['banco romano','Posteriores'],['extensao de quadril','Posteriores'],['good morning','Posteriores'],['levantamento terra','Posteriores'],['glute','Glúteos'],['pelvica','Glúteos'],['abdut','Abdutores'],['adut','Adutores'],['pantur','Panturrilha'],['gemeo','Panturrilha'],['abdom','Abdômen'],['prancha','Abdômen'],['lombar','Lombar']];
 function grupoDe(name,g){if(g&&GRUPOS.includes(g))return g;{const c=libEntrada(name);if(c&&c.grupo&&GRUPOS.includes(c.grupo))return c.grupo;}const f=libGif(name);if(f&&GMAP[f])return GMAP[f];const n=norm(name);for(const[k,v]of GKW)if(n.includes(k))return v;return 'Outros'}
 const AQUEC=['aquec','reconh'];
-function gruposDe(e){const a=grupoDe(e.name,e.g),b=e.g2&&GRUPOS.includes(e.g2)&&e.g2!==a?e.g2:null;return b?[a,b]:[a]}
+/* grupos de um exercício: os da biblioteca valem (o mesmo exercício conta igual em todas as fichas e no histórico); sem cadastro na biblioteca, vale o que está na ficha */
+function gruposLib(name){const le=libEntrada(name);if(!le||!le.grupo||!GRUPOS.includes(le.grupo))return null;const b=le.grupo2&&GRUPOS.includes(le.grupo2)&&le.grupo2!==le.grupo?le.grupo2:null;return b?[le.grupo,b]:[le.grupo]}
+function gruposDe(e){const L=gruposLib(e.name);if(L)return L;const a=grupoDe(e.name,e.g),b=e.g2&&GRUPOS.includes(e.g2)&&e.g2!==a?e.g2:null;return b?[a,b]:[a]}
 const g2Opts=(cur,excl)=>`<option value=""${!cur?' selected':''}>Nenhum</option>`+GRUPOS.filter(g=>g!=='Outros').map(g=>`<option${g===cur?' selected':''}>${g}</option>`).join('');
 // grupos de um exercício já feito: o que foi ajustado na edição da sessão vale; senão, segue o que está na ficha atual
-function gruposSessao(e,pm){const p=pm&&pm.get(gk(e.name));if(e.gEdit||!p)return gruposDe(e);return gruposDe({name:e.name,g:p.g||'',g2:p.g2||''})}
+function gruposSessao(e,pm){if(e.gEdit)return gruposDe({name:'',g:e.g,g2:e.g2});const p=pm&&pm.get(gk(e.name));if(!p)return gruposDe(e);return gruposDe({name:e.name,g:p.g||'',g2:p.g2||''})}
 function volGrupos(hist,plans){const ws=weekStart(),m={},pm=new Map();(plans||[]).forEach(p=>(p.ex||[]).forEach(x=>{if(x.name)pm.set(gk(x.name),x)}));hist.filter(h=>h.start>=ws).forEach(h=>h.ex.forEach(e=>{const sets=e.sets.filter(s=>!AQUEC.includes(s.m));if(!sets.length)return;gruposSessao(e,pm).forEach(g=>{const o=m[g]=m[g]||{s:0,r:0,v:0};sets.forEach(s=>{o.s++;o.r+=num(s.reps);o.v+=num(s.kg)*num(s.reps)})})}));return Object.entries(m).sort((a,b)=>b[1].s-a[1].s||b[1].v-a[1].v)}
 // meta da semana = séries prescritas × vezes que cada treino entra na semana.
 // Base: quantas vezes o treino cabe inteiro na frequência (5 treinos/4 fichas → 1x cada); se o aluno repetir o treino na semana, a meta acompanha.
@@ -1290,6 +1292,21 @@ function mapaCorpo(done, alvo) {
   const fig = (k, rot) => `<figure class="bm-f"><svg viewBox="20 6 160 400" role="img" aria-label="${rot}"><g class="bm-s">${ESP(BMS[k])}<ellipse cx="100" cy="32" rx="15" ry="19"/><path d="M90 46 L110 46 L111 58 L89 58 Z"/></g>${BM[k].map(([g, d]) => `<g ${cor(g)} data-act="bmInfo" data-g="${esc(g)}" tabindex="0" role="button" aria-label="${esc(g)}">${ESP(d)}</g>`).join('')}</svg><figcaption>${rot}</figcaption></figure>`;
   return `<div class="bmap">${fig('f', 'Frente')}${fig('c', 'Costas')}</div><div class="bm-lg"><span><i class="bm-p" style="opacity:.4"></i>Em andamento</span><span><i class="bm-ok"></i>Meta batida</span><span><i class="bm-n"></i>Sem meta</span></div>`;
 }
+/* troca de exercício pelo treinador: vale para a ficha inteira (todos os treinos A, B, C…) e para o histórico do aluno */
+async function trocaEmTudo(aid, velho, novo, dados, hist, pularPlano, pularIdx) {
+  const kv = gk(velho), le = libEntrada(novo), g2 = (le && le.grupo2) || ''; let nf = 0, ns = 0;
+  (dados.planos || []).forEach(p => (p.ex || []).forEach((x, i) => { if (gk(x.name) !== kv || (p.id === pularPlano && i === pularIdx)) return; x.name = novo; x.gif = ''; x.g = ''; x.g2 = g2; nf++; }));
+  const alvo = (hist || []).filter(h => h.ex.some(e => gk(e.name) === kv));
+  for (const h of alvo) {
+    try {
+      const r = await ok(sb.from('sessoes').select('exercicios').eq('id', h.id).maybeSingle()); if (!r) continue;
+      const ex = (r.exercicios || []).map(e => gk(e.name) === kv ? { ...e, name: novo, g: '', g2, gEdit: undefined } : e);
+      await ok(sb.from('sessoes').update({ exercicios: ex }).eq('id', h.id));
+      h.ex.forEach(e => { if (gk(e.name) === kv) { e.name = novo; e.g = ''; e.g2 = g2; delete e.gEdit; } }); ns++;
+    } catch (er) { }
+  }
+  return { nf, ns };
+}
 const A = {
   relAbrir: () => { if (!T.cur) return; ui.rel = { tipo: (ui.rel && ui.rel.tipo) || 'semana', i: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.i) || 0, obs: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.obs) || '', plano: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.plano) || '', de: ui.rel && ui.rel.de, ate: ui.rel && ui.rel.ate, aid: T.cur.aluno.id }; relSheet(); },
   relTipo: d => { relLer(); ui.rel.tipo = d.v; ui.rel.i = 0; relSheet(); },
@@ -1582,7 +1599,16 @@ const A = {
   pkOpen: d => { ui.pk = { mode: d.mode, i: +d.i, q: '' }; pkSheet(); setTimeout(() => { const q = $('#pkQ'); if (q) q.focus(); }, 60); },
   pkPick: d => {
     const P = ui.pk; if (!P) return; const n = d.n;
-    if (P.mode === 'plan') { const ex = curPlan().ex[P.i]; ex.name = n; ex.gif = ''; ex.g = ''; const le = libEntrada(n); ex.g2 = (le && le.grupo2) || ''; savePlanos(); ui.pk = null; closeSheet(); keepRender(); toast('Exercício substituído. Séries, cargas e descanso foram mantidos.'); agendaSinc(); }
+    if (P.mode === 'plan') {
+      const pl = curPlan(), ex = pl.ex[P.i], velho = ex.name; ex.name = n; ex.gif = ''; ex.g = ''; const le = libEntrada(n); ex.g2 = (le && le.grupo2) || ''; ui.pk = null; closeSheet();
+      if (gk(velho) === gk(n)) { savePlanos(); keepRender(); return; }
+      const c = T.cur; toast('Trocando o exercício na ficha e nos treinos já feitos…');
+      trocaEmTudo(c.aluno.id, velho, n, c.dados, c.hist, pl.id, P.i).then(({ nf, ns }) => {
+        savePlanos(); keepRender(); agendaSinc();
+        const partes = [nf ? `${nf + 1} ${nf + 1 === 1 ? 'treino' : 'treinos'} da ficha` : 'na ficha', ns ? `${ns} ${ns === 1 ? 'treino feito' : 'treinos feitos'}` : ''].filter(Boolean);
+        toast(`${U(velho)} virou ${U(n)} ${partes.join(' e em ')}. Séries, cargas e descanso mantidos.`);
+      });
+    }
     else if (P.mode === 'presAdd') {
       if (!ME.presencial || !S.active) return; const pv = prevFor(n, S.history), le = libEntrada(n);
       const e = { name: n, g: grupoDe(n, ''), g2: (le && le.grupo2) || '', reps: '10-12', rest: 60, ori: '', gif: '', sets: [0, 1, 2].map(i => { const q = pv && (pv[i] || pv[pv.length - 1]); return { kg: String(q ? num(q.kg) : 0).replace('.', ','), reps: q ? String(num(q.reps)) : '0', meta: '10-12', done: false, m: 'normal', md: '' }; }) };
@@ -1596,8 +1622,9 @@ const A = {
       (async () => { try {
         const r = await ok(sb.from('planos').select('dados').eq('aluno_id', ME.aluno.id).maybeSingle()); const dados = (r && r.dados) || {}; const pl = (dados.planos || []).find(x => x.id === S.active.planId);
         const fx = pl && (pl.ex || []).find(x => gk(x.name) === gk(velho)); if (!fx) return toast('Exercício trocado neste treino. Não achei o exercício na ficha para trocar.');
-        fx.name = n; fx.gif = ''; fx.g = ''; fx.g2 = e.g2; escritaLocal = Date.now(); await ok(sb.from('planos').update({ dados, atualizado_em: new Date().toISOString() }).eq('aluno_id', ME.aluno.id));
-        S.plans = (dados.planos || []).slice().sort(byName); planoJson = planoChave(dados); toast('Exercício trocado no treino e na ficha.');
+        const { ns } = await trocaEmTudo(ME.aluno.id, velho, n, dados, S.history);
+        escritaLocal = Date.now(); await ok(sb.from('planos').update({ dados, atualizado_em: new Date().toISOString() }).eq('aluno_id', ME.aluno.id));
+        S.plans = (dados.planos || []).slice().sort(byName); planoJson = planoChave(dados); toast(`Exercício trocado no treino, na ficha${ns ? ` e em ${ns} ${ns === 1 ? 'treino feito' : 'treinos feitos'}` : ''}.`);
       } catch (er) { toast('Exercício trocado neste treino. Não consegui salvar na ficha: ' + errMsg(er)); } })();
     }
     else if (P.mode === 'edhAdd') {
