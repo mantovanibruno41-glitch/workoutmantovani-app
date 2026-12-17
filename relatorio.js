@@ -239,21 +239,28 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, logoSrc = 
     });
     y = top + ch + 66 + nL * lhN + 10;
   } else if (r.n) {
-    const rh = 50, mx = Math.max(1, ...r.porTreino.map(x => x.v)), lx = MG + 130, nx = lx + 290, bx = nx + 16, bwM = W - MG - 150 - bx;
+    const rh = 50, mx = Math.max(1, ...r.porTreino.map(x => x.v)), lx = MG + 130, nx = lx + 40, bx = nx + 16, bwM = W - MG - 150 - bx;
     secao('Volume por treino', `kg levantados em cada treino ${P.tipo === 'mes' ? 'do mês' : 'do período'}`, 44 + Math.min(r.porTreino.length, 4) * rh);
     y += 10; legenda([['maxR', 'Preto com ponta amarela: treino de maior volume'], ['out', 'Cinza: demais treinos']]);
     y += 2;
-    r.porTreino.forEach((o, i) => {
+    /* agrupado pela ficha, na ordem A, B, C…, e por data dentro de cada treino */
+    r.porFicha.forEach((G, gi) => {
+      cabeNa(48 + rh); y += gi ? 14 : 0;
+      g.fillStyle = C.acc; g.fillRect(MG, y + 6, 8, 28);
+      const wn = txt(corta(G.nome, `500 26px ${OS}`, CW - 420), MG + 22, y + 30, `500 26px ${OS}`, C.tinta);
+      txt(`${G.itens.length} ${G.itens.length === 1 ? 'vez' : 'vezes'}`, MG + 22 + wn + 16, y + 29, `500 20px ${BA}`, C.mut);
+      y += 46;
+      G.itens.forEach((s, i) => { const o = { t: s.start, nome: s.nome || 'Treino', v: s.vol };
       cabeNa(rh);
       const d = new Date(o.t);
       if (i % 2 === 0) caixa(MG, y, CW, rh - 6, 10, C.fundo);
       txt(`${DSEM[d.getDay()]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}`, MG + 16, y + 30, `600 22px ${BA}`, C.tinta);
-      txt(corta(o.nome, `500 22px ${BA}`, nx - lx - 10), lx, y + 30, `500 22px ${BA}`, C.sec);
       const w = Math.max(10, o.v / mx * bwM);
       g.beginPath(); g.roundRect(bx, y + 12, w, 20, 10); g.fillStyle = o.v === mx ? C.tinta : '#3a3a3f'; g.fill();
       if (o.v === mx) { g.fillStyle = C.acc; g.fillRect(bx + w - 8, y + 12, 8, 20); }
       txt(`${fmt(o.v)} kg`, W - MG - 16, y + 30, `600 22px ${BA}`, C.tinta, 'right');
       y += rh;
+      });
     });
     y += 6;
   }
