@@ -1293,6 +1293,17 @@ function mapaCorpo(done, alvo) {
   return `<div class="bmap">${fig('f', 'Frente')}${fig('c', 'Costas')}</div><div class="bm-lg"><span><i class="bm-p" style="opacity:.4"></i>Em andamento</span><span><i class="bm-ok"></i>Meta batida</span><span><i class="bm-n"></i>Sem meta</span></div>`;
 }
 /* troca de exercício pelo treinador: vale para a ficha inteira (todos os treinos A, B, C…) e para o histórico do aluno */
+/* grupos corrigidos à mão passam a valer para o exercício na biblioteca */
+async function libGrupos(nome, g, g2) {
+  if (!g || !GRUPOS.includes(g)) return; g2 = g2 && g2 !== g && GRUPOS.includes(g2) ? g2 : null;
+  const own = libPorNome(nome), f = own ? null : baseExata(nome), b = f ? libBase(f) : null, alvo = own || b;
+  try {
+    let r;
+    if (alvo) { if (alvo.grupo === g && (alvo.grupo2 || null) === g2) return; r = await ok(sb.from('exercicios_lib').update({ grupo: g, grupo2: g2, atualizado_em: new Date().toISOString() }).eq('id', alvo.id).select().single()); }
+    else { const gl = f && GL.find(x => x[0] === f); r = await ok(sb.from('exercicios_lib').insert({ nome: gl ? gl[1] : String(nome).trim(), base: f || null, grupo: g, grupo2: g2, atualizado_em: new Date().toISOString() }).select().single()); }
+    if (r) { LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); Object.keys(libCache).forEach(k => delete libCache[k]); }
+  } catch (e) { }
+}
 async function trocaEmTudo(aid, velho, novo, dados, hist, pularPlano, pularIdx) {
   const kv = gk(velho), le = libEntrada(novo), g2 = (le && le.grupo2) || ''; let nf = 0, ns = 0;
   (dados.planos || []).forEach(p => (p.ex || []).forEach((x, i) => { if (gk(x.name) !== kv || (p.id === pularPlano && i === pularIdx)) return; x.name = novo; x.gif = ''; x.g = ''; x.g2 = g2; nf++; }));
@@ -1462,7 +1473,8 @@ const A = {
   edHAdd: d => { const e = ui.edH.ex[+d.ei], l = e.sets[e.sets.length - 1] || { kg: '0', reps: '0' }; e.sets.push({ kg: l.kg, reps: l.reps, ...(l.m && !AQUEC.includes(l.m) ? { m: l.m } : {}) }); edHSheet(true); },
   edHDel: d => { ui.edH.ex[+d.ei].sets.splice(+d.si, 1); edHSheet(true); },
   edHSave: async () => {
-    const E = ui.edH; if (!E) return; const nome = (E.nome || '').trim() || 'Treino', ex = E.ex.map(e => ({ ...e, g2: e.g2 && e.g2 !== e.g ? e.g2 : undefined, sets: e.sets.map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; if (s.mn) o.mn = s.mn; } return o; }).filter(s => s.reps > 0) })).filter(e => e.sets.length);
+    const E = ui.edH; if (!E) return; const trocas = E.ex.filter(e => e.troca && gk(e.troca) !== gk(e.name)).map(e => [e.troca, e.name]), gruposMao = E.ex.filter(e => e.gEdit).map(e => [e.name, e.g, e.g2]);
+    const nome = (E.nome || '').trim() || 'Treino', ex = E.ex.map(({ troca, ...e }) => ({ ...e, g2: e.g2 && e.g2 !== e.g ? e.g2 : undefined, sets: e.sets.map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; if (s.mn) o.mn = s.mn; } return o; }).filter(s => s.reps > 0) })).filter(e => e.sets.length);
     if (!ex.length) { toast('Deixe pelo menos uma série com repetições.'); return; }
     const isAluno = ME.role === 'aluno', H = isAluno ? S.history : T.cur.hist, h = H.find(x => x.id === E.id); if (!h) return;
     const nh = { ...h, ex, name: nome }, volume = Math.round(vol(nh)), pend = isAluno && pending.find(p => p.id === E.id);
@@ -1473,6 +1485,15 @@ const A = {
         escritaLocal = Date.now(); await ok(sb.from('sessoes').update({ nome, exercicios: ex, volume }).eq('id', E.id));
       }
       h.ex = ex; h.name = nome; if (isAluno) { writeLocal(); saveSnap(); } ui.edH = null; closeSheet(); keepRender(); toast('Treino atualizado.');
+      /* treinador: a troca feita aqui vale também na ficha e no resto do histórico; grupos corrigidos à mão vão para a biblioteca */
+      if (!isAluno && T.cur && (trocas.length || gruposMao.length)) {
+        const c = T.cur; let nf = 0, ns = 0;
+        for (const [velho, novo] of trocas) { const r = await trocaEmTudo(c.aluno.id, velho, novo, c.dados, c.hist); nf += r.nf; ns += r.ns; }
+        for (const [nm, g, g2] of gruposMao) { await libGrupos(nm, g, g2); (c.dados.planos || []).forEach(p => (p.ex || []).forEach(x => { if (gk(x.name) === gk(nm)) { x.g = ''; x.g2 = ''; nf++; } })); }
+        if (nf) savePlanos(); keepRender();
+        const partes = [trocas.length ? `troca feita${nf ? ' na ficha' : ''}${ns ? ` e em mais ${ns} ${ns === 1 ? 'treino' : 'treinos'} do histórico` : ''}` : '', gruposMao.length ? 'grupos salvos na biblioteca' : ''].filter(Boolean);
+        toast(`Treino atualizado: ${partes.join('; ')}.`);
+      }
     } catch (e) { toast(errMsg(e)); }
   },
   delHist: d => sheet(`<h2>Excluir este treino?</h2><p class="muted">${ME.role === 'aluno' ? 'O treino sai do seu histórico, dos gráficos e do que seu treinador vê.' : 'O treino sai do histórico e dos gráficos do aluno.'} Não dá para desfazer.</p><div class="stack"><button class="btn danger" data-act="delHistOk" data-id="${esc(d.id)}">Excluir treino</button><button class="btn ghost" data-act="close">Cancelar</button></div>`),
@@ -1635,7 +1656,7 @@ const A = {
       setTimeout(() => { const x = document.querySelectorAll('.panel .eh-x'), l = x[x.length - 1]; if (l) l.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60);
       toast(pv ? 'Exercício adicionado com as séries da última vez. Ajuste se precisar.' : 'Exercício adicionado. Preencha carga e repetições.');
     }
-    else { const e = ui.edH.ex[P.i]; e.name = n; e.g = grupoDe(n, ''); e.g2 = ''; ui.pk = null; edHSheet(); }
+    else { const e = ui.edH.ex[P.i]; if (!e.troca) e.troca = e.name; e.name = n; e.g = grupoDe(n, ''); const le = libEntrada(n); e.g2 = (le && le.grupo2) || ''; delete e.gEdit; ui.pk = null; edHSheet(); }
   },
   pkCancel: () => { const P = ui.pk; ui.pk = null; if (P && (P.mode === 'edh' || P.mode === 'edhAdd')) edHSheet(true); else closeSheet(); },
   edHMv: d => { const X = ui.edH.ex, i = +d.ei, j = i + +d.v; if (j < 0 || j >= X.length) return; [X[i], X[j]] = [X[j], X[i]]; edHSheet(true); setTimeout(() => { const el = document.querySelectorAll('.eh-x')[j]; if (el) el.scrollIntoView({ block: 'nearest' }); }, 30); },
