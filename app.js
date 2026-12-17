@@ -1178,10 +1178,11 @@ function relSheet() {
   sheet(`<h2>Relatório em PDF</h2><p class="muted" style="margin:4px 0 0">Resumo de ${esc(T.cur.aluno.nome)} para enviar ou guardar: treinos, volume, grupos musculares, recordes, evolução de carga e cardio.</p>
   <div class="seg" style="margin:20px 0 16px;grid-template-columns:repeat(3,1fr)">${[['semana', 'Semanal'], ['mes', 'Mensal'], ['livre', 'Por datas']].map(([k, l]) => `<button class="${R.tipo === k ? 'on' : ''}" data-act="relTipo" data-v="${k}">${l}</button>`).join('')}</div>
   ${R.tipo === 'livre' ? `<div class="row2" style="grid-template-columns:1fr 1fr"><label class="f">De<input type="date" id="relDe" value="${esc(R.de)}" max="${hoje}"></label><label class="f">Até<input type="date" id="relAte" value="${esc(R.ate)}" max="${hoje}"></label></div><p class="muted sm" style="margin:-4px 0 16px">Entram todos os treinos feitos entre as duas datas, incluindo o último dia.</p>` : `<label class="f">Período<select id="relPer">${L.map((p, i) => `<option value="${i}"${i === R.i ? ' selected' : ''}>${esc((p.rot ? p.rot + ' · ' : '') + p.txt)}</option>`).join('')}</select></label>`}
+  ${(() => { const PL = (T.cur.dados.planos || []).filter(p => p.ex && p.ex.length); return PL.length > 1 ? `<label class="f">Treinos<select id="relTreino"><option value="">Todos os treinos (relatório geral)</option>${PL.map(p => `<option value="${esc(p.id)}"${R.plano === p.id ? ' selected' : ''}>Só o ${esc(p.name)}${p.desc ? ' · ' + esc(p.desc) : ''}</option>`).join('')}</select></label>` : ''; })()}
   <label class="f">Comentário do treinador (opcional)<textarea id="relObs" rows="3" placeholder="Ex.: Ótima semana! Na próxima, vamos subir a carga do agachamento.">${esc(R.obs || '')}</textarea></label>
   <div class="stack"><button class="btn pri" data-act="relGerar">Gerar PDF</button><button class="btn ghost" data-act="close">Cancelar</button></div>`);
 }
-function relLer() { const s = $('#relPer'), o = $('#relObs'), de = $('#relDe'), at = $('#relAte'); if (s) ui.rel.i = +s.value; if (o) ui.rel.obs = o.value; if (de && de.value) ui.rel.de = de.value; if (at && at.value) ui.rel.ate = at.value; }
+function relLer() { const tr = $('#relTreino'); if (tr) ui.rel.plano = tr.value; const s = $('#relPer'), o = $('#relObs'), de = $('#relDe'), at = $('#relAte'); if (s) ui.rel.i = +s.value; if (o) ui.rel.obs = o.value; if (de && de.value) ui.rel.de = de.value; if (at && at.value) ui.rel.ate = at.value; }
 const slugArq = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /* tela sempre acesa durante o treino (Wake Lock); o sistema solta ao sair do app, então pede de novo ao voltar */
 let wakeL = null, wakeQ = false;
@@ -1290,7 +1291,7 @@ function mapaCorpo(done, alvo) {
   return `<div class="bmap">${fig('f', 'Frente')}${fig('c', 'Costas')}</div><div class="bm-lg"><span><i class="bm-p" style="opacity:.4"></i>Em andamento</span><span><i class="bm-ok"></i>Meta batida</span><span><i class="bm-n"></i>Sem meta</span></div>`;
 }
 const A = {
-  relAbrir: () => { if (!T.cur) return; ui.rel = { tipo: (ui.rel && ui.rel.tipo) || 'semana', i: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.i) || 0, obs: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.obs) || '', aid: T.cur.aluno.id }; relSheet(); },
+  relAbrir: () => { if (!T.cur) return; ui.rel = { tipo: (ui.rel && ui.rel.tipo) || 'semana', i: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.i) || 0, obs: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.obs) || '', plano: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.plano) || '', de: ui.rel && ui.rel.de, ate: ui.rel && ui.rel.ate, aid: T.cur.aluno.id }; relSheet(); },
   relTipo: d => { relLer(); ui.rel.tipo = d.v; ui.rel.i = 0; relSheet(); },
   relGerar: async (d, b) => {
     const c = T.cur; if (!c || !ui.rel) return; relLer();
@@ -1299,16 +1300,19 @@ const A = {
     if (b) { b.disabled = true; b.textContent = 'Gerando o PDF…'; }
     try {
       if (c.cardioLogs === undefined) { try { c.cardioLogs = await CD.loadLogs(c.aluno.id); } catch (e) { c.cardioLogs = []; } }
-      const r = calcular({ hist: c.hist, planos: c.dados.planos, meta: c.dados.meta, alvoSemana: metaGrupos(c.dados.planos, c.dados.meta, []), cardio: c.cardioLogs, P, num, gk, grupos: gruposSessao, AQUEC });
+      const PL = (c.dados.planos || []).filter(p => p.ex && p.ex.length), pl = R.plano ? PL.find(p => p.id === R.plano) : null;
+      /* relatório de um treino só: sessões dessa ficha e meta proporcional (meta semanal ÷ número de fichas) */
+      const metaT = pl ? (c.dados.meta || 4) / Math.max(1, PL.length) : c.dados.meta;
+      const r = calcular({ hist: c.hist, planos: c.dados.planos, meta: metaT, alvoSemana: metaGrupos(pl ? [pl] : c.dados.planos, metaT, []), cardio: pl ? [] : c.cardioLogs, P, num, gk, grupos: gruposSessao, AQUEC, filtro: pl ? (h => (h.planId && h.planId === pl.id) || (!h.planId && h.name === pl.name)) : null });
       const treinador = (ME.treinador && ME.treinador.nome) || NOME_TREINADOR;
-      const { blob, paginas } = await gerarPdf({ aluno: c.aluno, P, r, obs: R.obs, treinador, fmt, U });
+      const { blob, paginas } = await gerarPdf({ aluno: c.aluno, P, r, obs: R.obs, treinador, fmt, U, num, AQUEC, treino: pl ? pl.name : null });
       if (T.cur !== c) return;
       if (ui.relPdf) URL.revokeObjectURL(ui.relPdf.url);
-      const nome = `relatorio-${R.tipo === 'semana' ? 'semanal' : R.tipo === 'mes' ? 'mensal' : 'periodo'}-${slugArq(c.aluno.nome) || 'aluno'}-${new Date(P.ini).toLocaleDateString('sv')}.pdf`;
+      const nome = `relatorio-${pl ? slugArq(pl.name) + '-' : ''}${R.tipo === 'semana' ? 'semanal' : R.tipo === 'mes' ? 'mensal' : 'periodo'}-${slugArq(c.aluno.nome) || 'aluno'}-${new Date(P.ini).toLocaleDateString('sv')}.pdf`;
       ui.relPdf = { file: new File([blob], nome, { type: 'application/pdf' }), url: URL.createObjectURL(blob) };
       let share = false; try { share = !!(navigator.canShare && navigator.canShare({ files: [ui.relPdf.file] })); } catch (e) { }
       sheet(`<div class="fim-top"><span class="fim-ck">${CHECK}</span><div><div class="eyebrow">Relatório pronto</div><h2>${esc(c.aluno.nome)}</h2></div></div>
-      <p class="muted" style="margin:0 0 20px">${R.tipo === 'semana' ? 'Semanal' : R.tipo === 'mes' ? 'Mensal' : 'Período escolhido'} · ${esc(P.txt)} · ${paginas} página${paginas > 1 ? 's' : ''}${r.n ? ` · ${r.n} treino${r.n > 1 ? 's' : ''}` : ''}</p>
+      <p class="muted" style="margin:0 0 20px">${pl ? esc(pl.name) + ' · ' : ''}${R.tipo === 'semana' ? 'Semanal' : R.tipo === 'mes' ? 'Mensal' : 'Período escolhido'} · ${esc(P.txt)} · ${paginas} página${paginas > 1 ? 's' : ''}${r.n ? ` · ${r.n} treino${r.n > 1 ? 's' : ''}` : ''}</p>
       <div class="stack">${share ? '<button class="btn pri" data-act="relShare">Enviar (WhatsApp, e-mail…)</button>' : ''}<button class="btn ${share ? 'ghost' : 'pri'}" data-act="relBaixar">Baixar PDF</button><button class="btn ghost" data-act="relVer">Abrir para conferir</button><button class="btn ghost" data-act="relAbrir">Gerar outro período</button></div>`);
     } catch (e) { toast('Não foi possível gerar o PDF. Tente de novo.'); if (b && b.isConnected) { b.disabled = false; b.textContent = 'Gerar PDF'; } }
   },
