@@ -1045,7 +1045,7 @@ function tick() {
   if (!rest || ui.view !== 'workout') { el.hidden = true; if (!rest) return; }
   const left = rest.end - Date.now();
   if (left <= 0) {
-    rest = null; restBip = 0; beep();
+    rest = null; restBip = 0; dscAgendado = false; dscFim = 0; beep();
     if (ui.view === 'workout') { el.hidden = false; el.classList.add('fim'); $('#restT').textContent = 'Próxima série'; $('#restBar').style.width = '0%'; restFim = Date.now() + 3500; }
     else toast('Descanso encerrado. Hora da próxima série');
     return;
@@ -1068,8 +1068,12 @@ function proximaMsg() {
   return 'Hora da próxima série';
 }
 function enviaDsc(corpo) { if (!tokDsc) return; try { fetch(SUPABASE_URL + '/functions/v1/descanso', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tokDsc, apikey: SUPABASE_ANON_KEY }, body: JSON.stringify(corpo) }).catch(() => { }); } catch (e) { } }
-function saiuDaTela() { if (!rest || !dscOk() || rest.end - Date.now() < 2500) return; enviaDsc({ acao: 'agendar', fim: rest.end, titulo: 'Descanso encerrado', corpo: rest.msg || proximaMsg() }); dscAgendado = true; }
-function voltouPraTela() { if (!dscAgendado) return; dscAgendado = false; enviaDsc({ acao: 'cancelar' }); }
+/* o aviso é agendado assim que o descanso começa e vale mesmo com o app aberto; só é cancelado se o descanso for pulado ou o treino acabar */
+let dscFim = 0;
+function dscAgenda() { if (!rest || !dscOk() || rest.end - Date.now() < 2500 || dscFim === rest.end) return; enviaDsc({ acao: 'agendar', fim: rest.end, titulo: 'Descanso encerrado', corpo: rest.msg || proximaMsg() }); dscAgendado = true; dscFim = rest.end; }
+function dscCancela() { if (!dscAgendado) return; dscAgendado = false; dscFim = 0; enviaDsc({ acao: 'cancelar' }); }
+function saiuDaTela() { dscAgenda(); }
+function voltouPraTela() { if (tokDsc === '' ) pegaToken(); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saiuDaTela(); else voltouPraTela(); });
 window.addEventListener('pagehide', saiuDaTela);
 function cartaoDescanso() {
@@ -1098,7 +1102,7 @@ async function finish() {
   const row = { id: uuid(), aluno_id: ME.aluno.id, plano_id: a.planId, nome: a.name, inicio: new Date(a.start).toISOString(), fim: new Date().toISOString(), exercicios: ex, volume: 0, recordes: prs.length };
   const h = rowToHist(row); row.volume = Math.round(vol(h));
   const cqAntes = new Set(conquistas(S.history, S.goal));
-  S.history.unshift(h); ui.fimConq = ME.presencial ? [] : conquistas(S.history, S.goal).filter(c => !cqAntes.has(c)); ui.fimSid = row.id; S.active = null; rest = null; saveSnap();
+  S.history.unshift(h); ui.fimConq = ME.presencial ? [] : conquistas(S.history, S.goal).filter(c => !cqAntes.has(c)); ui.fimSid = row.id; S.active = null; rest = null; dscCancela(); saveSnap();
   let sent = true; try { escritaLocal = Date.now(); await ok(sb.from('sessoes').insert(row)); } catch (e) { sent = false; pending.push(row); }
   saveEstado(); ui.view = 'home'; render(); scrollTo(0, 0);
   telaConcluido(h, prs, ant, sent);
@@ -1400,7 +1404,7 @@ const A = {
     } catch (er) { toast('Ajuste aplicado neste treino. Não consegui salvar na ficha: ' + errMsg(er)); }
   },
   exPular: d => { const e = S.active.ex[+d.ei]; if (!e) return; if (e.sets.some(x => x.done)) return sheet(`<h2>Pular ${esc(U(e.name))}</h2><p class="muted">As séries já feitas ficam registradas. As que faltam não entram neste treino.</p><div class="stack"><button class="btn pri" data-act="exPularOk" data-ei="${d.ei}">Pular o restante</button><button class="btn ghost" data-act="close">Cancelar</button></div>`); A.exPularOk(d); },
-  exPularOk: d => { const e = S.active.ex[+d.ei]; closeSheet(); if (e.sets.some(x => x.done)) { e.sets = e.sets.filter(x => x.done); } else e.pulado = true; rest = null; saveEstado(); keepRender(); toast('Exercício pulado.'); },
+  exPularOk: d => { const e = S.active.ex[+d.ei]; closeSheet(); if (e.sets.some(x => x.done)) { e.sets = e.sets.filter(x => x.done); } else e.pulado = true; rest = null; dscCancela(); saveEstado(); keepRender(); toast('Exercício pulado.'); },
   exVoltar: d => { const e = S.active.ex[+d.ei]; if (!e) return; e.pulado = false; saveEstado(); keepRender(); },
   exDepois: d => { const i = +d.ei, ex = S.active.ex; if (i >= ex.length - 1) return; const [e] = ex.splice(i, 1); ex.push(e); saveEstado(); render(); toast('Exercício movido para o fim do treino.'); },
   chk: d => {
@@ -1408,7 +1412,7 @@ const A = {
     const e = S.active.ex[d.ei], s = e.sets[d.si];
     if (!s.done && !num(s.reps)) { toast('Digite as repetições que você fez nesta série.'); const inp = document.querySelector(`[data-f="reps"][data-ei="${d.ei}"][data-si="${d.si}"]`); if (inp) inp.focus(); return; }
     s.done = !s.done;
-    if (s.done) { const nxt = e.sets.slice(+d.si + 1).some(x => !x.done) || S.active.ex.slice(+d.ei + 1).length; if (nxt && s.m !== 'biset' && s.m !== 'drop') { rest = { end: Date.now() + e.rest * 1000, total: e.rest, msg: proximaMsg() }; restFim = 0; restBip = 0; $('#rest').classList.remove('fim'); pegaToken(); } }
+    if (s.done) { const nxt = e.sets.slice(+d.si + 1).some(x => !x.done) || S.active.ex.slice(+d.ei + 1).length; if (nxt && s.m !== 'biset' && s.m !== 'drop') { rest = { end: Date.now() + e.rest * 1000, total: e.rest, msg: proximaMsg() }; restFim = 0; restBip = 0; $('#rest').classList.remove('fim'); pegaToken().then(dscAgenda); } }
     saveEstado(); keepRender();
     if (s.done) { /* confirmação: o check "estala", o celular vibra de leve e, se fechou o exercício, o número acende */
       const b = document.querySelector(`.chk[data-ei="${d.ei}"][data-si="${d.si}"]`); if (b) b.classList.add('pop');
@@ -1430,7 +1434,7 @@ const A = {
   mSet: d => { ui.mSel = d.v; document.querySelectorAll('.mopt').forEach(b => b.classList.toggle('on', b.dataset.v === d.v)); },
   mSave: d => { const s = S.active.ex[d.ei].sets[d.si]; s.m = ui.mSel || 'normal'; s.md = s.m === 'normal' ? '' : $('#mDet').value.trim(); saveEstado(); closeSheet(); keepRender(); },
   cancel: () => sheet(`<h2>Descartar treino?</h2><p class="muted">As séries marcadas hoje não serão salvas.</p><div class="stack"><button class="btn pri" data-act="close">Continuar treinando</button><button class="btn danger" data-act="discard">Descartar</button></div>`),
-  discard: () => { S.active = null; rest = null; saveEstado(); closeSheet(); ui.view = 'home'; render(); },
+  discard: () => { S.active = null; rest = null; dscCancela(); saveEstado(); closeSheet(); ui.view = 'home'; render(); },
   finish: () => finish(),
   sugAplica: d => { const e = S.active.ex[+d.ei], prev = prevFor(e.name, S.history), sg = sugCarga(e, prev); if (!sg) return; e.sets.forEach((x, i) => { if (!x.done && !AQUEC.includes(x.m)) x.kg = String(Math.max(num(x.kg), num((prev[i] || {}).kg) + sg.inc)).replace('.', ','); }); saveEstado(); keepRender(); toast(`Carga ajustada: +${fmt(sg.inc)} kg nas séries que faltam.`); },
   focoTg: () => { ui.foco = !ui.foco; ui.focoI = null; try { localStorage.setItem('mt:foco', ui.foco ? '1' : ''); } catch (e) { } render(); },
@@ -1456,8 +1460,8 @@ const A = {
     toast('Imagem salva. Poste nos Stories marcando @workoutmantovani');
   },
   dscX: () => { try { localStorage.setItem('mt:dsc-x', '1'); } catch (e) { } keepRender(); },
-  restAdd: d => { if (!rest) return; rest.end += +d.v * 1000; rest.total = Math.max(rest.total + +d.v, 1); tick(); },
-  restSkip: () => { rest = null; tick(); },
+  restAdd: d => { if (!rest) return; rest.end += +d.v * 1000; rest.total = Math.max(rest.total + +d.v, 1); tick(); if (rest.end - Date.now() < 2500) dscCancela(); else dscAgenda(); },
+  restSkip: () => { rest = null; dscCancela(); tick(); },
   hm: d => { ui.hm = d.v; render(); },
   cstMes: () => { ui.cstMes = !ui.cstMes; keepRender(); },
   evo: async d => { if (d.v === 'fotos' || d.v === 'medidas') { ui.ftab = d.v; ui.md = null; await A.tab({ v: 'fotos' }); if (d.v === 'medidas') A.ftab({ v: 'medidas' }); return; } ui.hm = d.v; if (ui.view !== 'hist') A.tab({ v: 'hist' }); else render(); },
@@ -1565,7 +1569,7 @@ const A = {
     presFim();
   },
   presVoltaTreino: () => { closeSheet(); ui.view = 'workout'; render(); },
-  presDescarta: () => { S.active = null; rest = null; writeLocal(); closeSheet(); presFim(); },
+  presDescarta: () => { S.active = null; rest = null; dscCancela(); writeLocal(); closeSheet(); presFim(); },
   mxEditBase: d => { const m = METHODS.find(x => x[0] === d.id); if (!m) return; const r = mxBase(d.id); ui.mxAlvo = null; ui.mxEd = { base: d.id, id: r && r.id, row: r || null, nome: m[1], descricao: m[2] || '' }; mxSheet(); },
   mxRestaurar: async () => { const D = ui.mxEd; if (!D || !D.row) return; try { await ok(sb.from('metodos_lib').delete().eq('id', D.row.id)); MX = MX.filter(x => x.id !== D.row.id); aplicaMetodos(); ui.mxEd = null; closeSheet(); render(); toast('Método voltou ao original.'); } catch (e) { toast('Não consegui restaurar: ' + errMsg(e)); } },
   mxEdit: d => { const x = MX.find(m => m.id === d.id); if (!x) return; ui.mxAlvo = null; ui.mxEd = { id: x.id, nome: x.nome, descricao: x.descricao || '' }; mxSheet(); },
