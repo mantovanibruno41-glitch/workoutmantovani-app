@@ -429,7 +429,7 @@ div.f{display:block;font-size:13px;color:var(--sec);font-weight:500}div.f .stepp
 .alist .card .bd2{flex:none}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;background:#4a4a4f}.dot.on{background:#4cc38a}
 .pause{opacity:.55}
-.bd2{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--neg);color:#fff;font:600 11px/1 var(--body);letter-spacing:0}
+.bd2{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#c92a2f;color:#fff;font:600 11px/1 var(--body);letter-spacing:0}
 .bd2[hidden],.tbd[hidden]{display:none}
 .ib-btn{position:relative}
 .ib-r{display:grid;justify-items:end;gap:4px;flex:none}
@@ -1042,7 +1042,7 @@ button.pf-it:active{opacity:.6}
 .rel-r{display:flex;align-items:center;gap:16px;margin:0 0 16px}
 /* alertas no painel */
 .al-fx{display:flex;gap:8px;overflow-x:auto;margin:0 0 16px;padding-bottom:2px;scrollbar-width:none}
-.al-fb{flex:none;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:17px;background:var(--s1);border:1px solid rgba(237,237,237,.08);color:var(--sec);font:600 13px Barlow,sans-serif}
+.al-fb{flex:none;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:17px;background:var(--s1);border:1px solid rgba(237,237,237,.08);color:var(--sec);font:600 13px Barlow,sans-serif}
 .al-fb b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .al-fb.on{background:var(--ink);color:#17170f}.al-fb.on b{color:#17170f}
 .al-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
@@ -1104,3 +1104,7 @@ body.kb .pk-sh .pk-l{max-height:none}
 /* lista de sugestões do campo de exercício: só a parte visível acima do teclado */
 .sug{max-height:var(--sugh,320px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .sug .sug-i{min-height:52px}
+
+/* grupos vindos da biblioteca no editor da ficha */
+.g-lib{display:grid;gap:2px;margin-top:16px;padding:12px 14px;border-radius:var(--r-ctl);background:var(--s2);border:1px solid var(--line)}
+.g-lib .lb{font-size:13px;color:var(--sec)}.g-lib b{font-weight:600;color:var(--ink)}.g-lib small{font-size:12px;color:var(--mut)}
