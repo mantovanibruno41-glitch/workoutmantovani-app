@@ -1073,7 +1073,8 @@ let dscFim = 0;
 function dscAgenda() { if (!rest || !dscOk() || rest.end - Date.now() < 2500 || dscFim === rest.end) return; enviaDsc({ acao: 'agendar', fim: rest.end, titulo: 'Descanso encerrado', corpo: rest.msg || proximaMsg() }); dscAgendado = true; dscFim = rest.end; }
 function dscCancela() { if (!dscAgendado) return; dscAgendado = false; dscFim = 0; enviaDsc({ acao: 'cancelar' }); }
 function saiuDaTela() { dscAgenda(); }
-function voltouPraTela() { if (tokDsc === '' ) pegaToken(); }
+/* ao voltar para o app, tira da central os avisos de descanso que já tocaram */
+function voltouPraTela() { if (tokDsc === '') pegaToken(); try { if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(r => r.getNotifications ? r.getNotifications() : []).then(L => L.forEach(n => { if (String(n.tag || '').startsWith('descanso')) n.close(); })).catch(() => { }); } catch (e) { } }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saiuDaTela(); else voltouPraTela(); });
 window.addEventListener('pagehide', saiuDaTela);
 function cartaoDescanso() {
