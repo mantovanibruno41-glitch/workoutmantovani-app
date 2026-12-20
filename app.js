@@ -78,17 +78,24 @@ const libPend = new Set(); let libSincT = 0;
 /* já está no banco padrão com esse nome exato (nome ou apelido), ou num ajuste do treinador */
 const libExato = k => GL.some(([f, pt, al]) => norm(pt) === k || al.some(a => norm(a) === k)) || LIBX.some(x => x.base && norm(x.nome) === k);
 const agendaSinc = (ms = 1500) => { clearTimeout(libSincT); libSincT = setTimeout(sincLib, ms); };
+/* o vídeo já é de outro exercício da biblioteca (sobrou na ficha depois de trocar o nome) */
+const midiaDeOutro = (url, k) => LIBX.some(x => !x.excluido && x.midia === url && norm(x.nome) !== k);
+const nomeIncompleto = k => { const t = k.trim(); return GL.some(([, pt, al]) => [pt, ...al].some(a => { const n = norm(a).trim(); return n.length > t.length && n.startsWith(t); })) || LIBX.some(x => { const n = norm(x.nome).trim(); return n.length > t.length && n.startsWith(t); }); };
+/* ainda digitando o nome de um exercício ou com a lista de sugestões aberta */
+const digitando = () => { const a = document.activeElement; return !!(a && a.dataset && a.dataset.pe === 'name') || [...document.querySelectorAll('.sug')].some(x => !x.hidden); };
 async function sincLib() {
   if (ME.role !== 'treinador' || !T.cur || T.cur.loading) return;
   const novos = [];
   for (const p of T.cur.dados.planos || []) for (const e of p.ex || []) {
     const nm = String(e.name || '').trim(), k = norm(nm), meu = nm && libPorNome(nm);
-    if (meu && !okUrl(meu.midia) && okUrl(e.gif) && !libPend.has('m:' + meu.id)) { libPend.add('m:' + meu.id); ok(sb.from('exercicios_lib').update({ midia: e.gif, atualizado_em: new Date().toISOString() }).eq('id', meu.id)).then(() => { meu.midia = e.gif; }).catch(() => libPend.delete('m:' + meu.id)); }
+    if (meu && !okUrl(meu.midia) && okUrl(e.gif) && !midiaDeOutro(e.gif, k) && !libPend.has('m:' + meu.id)) { libPend.add('m:' + meu.id); ok(sb.from('exercicios_lib').update({ midia: e.gif, atualizado_em: new Date().toISOString() }).eq('id', meu.id)).then(() => { meu.midia = e.gif; }).catch(() => libPend.delete('m:' + meu.id)); }
     if (nm.length < 4 || libPend.has(k) || meu || libExato(k) || AQUEC.some(a => k.includes(a))) continue;
     if (LIBX.some(x => (x.apelidos || '').split(',').some(a => a.trim() && norm(a) === k))) continue;
-    if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.pe === 'name' && norm(document.activeElement.value) === k) continue;
+    if (digitando()) { agendaSinc(2500); return; }
+    /* nome incompleto (começo de outro já conhecido), ex.: "Rema" enquanto digita "Remada…" */
+    if (nomeIncompleto(k)) continue;
     libPend.add(k); const g = grupoDe(nm, e.g || '');
-    novos.push({ nome: nm, grupo: g !== 'Outros' ? g : null, grupo2: e.g2 && GRUPOS.includes(e.g2) && e.g2 !== g ? e.g2 : null, midia: okUrl(e.gif) ? e.gif : null, oculto: false, atualizado_em: new Date().toISOString() });
+    novos.push({ nome: nm, grupo: g !== 'Outros' ? g : null, grupo2: e.g2 && GRUPOS.includes(e.g2) && e.g2 !== g ? e.g2 : null, midia: okUrl(e.gif) && !midiaDeOutro(e.gif, k) ? e.gif : null, oculto: false, atualizado_em: new Date().toISOString() });
   }
   if (!novos.length) return;
   try {
