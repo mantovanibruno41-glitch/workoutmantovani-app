@@ -1330,10 +1330,12 @@ async function trocaEmTudo(aid, velho, novo, dados, hist, pularPlano, pularIdx) 
 /* relatório pronto: só em PDF */
 function relProntoSheet() {
   const p = ui.relPdf; if (!p) return;
+  /* no iPhone, "Baixar" e "Abrir" entregam o link blob: (só existe dentro do app e chega em branco): lá o arquivo sai só pela folha de compartilhar */
+  const soShare = ui.relShareOk && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   sheet(`<div class="fim-top"><span class="fim-ck">${CHECK}</span><div><div class="eyebrow">Relatório pronto</div><h2>${esc(ui.relNome || '')}</h2></div></div>
       <p class="muted" style="margin:0 0 16px">${ui.relInfo || ''}</p>
       <p class="note" style="margin:0 0 16px">PDF com ${p.paginas} página${p.paginas > 1 ? 's' : ''}.</p>
-      <div class="stack">${ui.relShareOk ? '<button class="btn pri" data-act="relShare">Enviar (WhatsApp, e-mail…)</button>' : ''}<button class="btn ${ui.relShareOk ? 'ghost' : 'pri'}" data-act="relBaixar">Baixar</button><button class="btn ghost" data-act="relVer">Abrir para conferir</button><button class="btn ghost" data-act="relAbrir">Gerar outro período</button></div>`);
+      <div class="stack">${ui.relShareOk ? `<button class="btn pri" data-act="relShare">${soShare ? 'Salvar ou enviar PDF' : 'Enviar (WhatsApp, e-mail…)'}</button>` : ''}${soShare ? '' : `<button class="btn ${ui.relShareOk ? 'ghost' : 'pri'}" data-act="relBaixar">Baixar</button><button class="btn ghost" data-act="relVer">Abrir para conferir</button>`}<button class="btn ghost" data-act="relAbrir">Gerar outro período</button></div>`);
 }
 const A = {
   relAbrir: () => { if (!T.cur) return; ui.rel = { tipo: (ui.rel && ui.rel.tipo) || 'semana', i: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.i) || 0, obs: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.obs) || '', plano: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.plano) || '', de: ui.rel && ui.rel.de, ate: ui.rel && ui.rel.ate, aid: T.cur.aluno.id }; relSheet(); },
@@ -1360,7 +1362,7 @@ const A = {
       return relProntoSheet();
     } catch (e) { toast('Não foi possível gerar o PDF. Tente de novo.'); if (b && b.isConnected) { b.disabled = false; b.textContent = 'Gerar PDF'; } }
   },
-  relShare: async () => { const p = ui.relPdf; if (!p) return; try { await navigator.share({ files: [p.file], title: p.file.name }); } catch (e) { if (e && e.name !== 'AbortError') A.relBaixar(); } },
+  relShare: async () => { const p = ui.relPdf; if (!p) return; try { await navigator.share({ files: [p.file] }); } catch (e) { if (e && e.name !== 'AbortError') A.relBaixar(); } },
   relBaixar: () => { const p = ui.relPdf; if (!p) return; const a = document.createElement('a'); a.href = p.url; a.download = p.file.name; document.body.appendChild(a); a.click(); a.remove(); },
   relVer: () => { const p = ui.relPdf; if (p) window.open(p.url, '_blank'); },
   tab: async d => {
