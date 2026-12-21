@@ -1798,13 +1798,28 @@ document.addEventListener('focusin', e => {
 document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('.ex-name')) { const sg = $('#sug' + e.target.dataset.xi); if (sg) setTimeout(() => { sg.hidden = true; }, 220); } });
 document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('.ex-name') && !e.target.value.trim()) { const sg = $('#sug' + e.target.dataset.xi); if (sg) { sg.innerHTML = sugHTML(e.target.dataset.xi, ''); sg.hidden = false; } } });
 document.addEventListener('focusin', e => { if (e.target.matches('.sr input')) setTimeout(() => { try { e.target.select(); } catch (x) { } }, 30); });
-/* teclado aberto no celular: esconde a barra de abas e o descanso (que subiam por cima dos campos) e centraliza o campo */
+/* teclado aberto no celular: esconde a barra de abas e o descanso (que subiam por cima dos campos).
+   A página só se mexe se a série ficar escondida (atrás do teclado ou do topo), e só o necessário: nada de recentralizar a cada toque. */
+function serieAVista() {
+  const t = document.activeElement; if (!t || !t.matches || !t.matches('.sr input, .eh-r input, .sp-r input')) return;
+  const r = (t.closest('.sr, .eh-r, .sp-r') || t).getBoundingClientRect(), v = window.visualViewport, folha = t.closest('#sheet .panel');
+  let topo = v ? v.offsetTop : 0, base = topo + (v ? v.height : innerHeight);
+  if (folha) { const f = folha.getBoundingClientRect(); topo = Math.max(topo, f.top); base = Math.min(base, f.bottom); }
+  /* folga no topo para a barra fixa e embaixo para enxergar a próxima série */
+  const min = topo + (folha ? 8 : 72), max = base - 24;
+  const d = r.bottom > max ? r.bottom - max : r.top < min ? r.top - min : 0;
+  if (Math.abs(d) > 1) (folha || window).scrollBy({ top: d, behavior: calmo.matches ? 'auto' : 'smooth' });
+}
+let serieT = 0;
+const serieDepois = ms => { clearTimeout(serieT); serieT = setTimeout(serieAVista, ms); };
+/* o teclado termina de abrir depois do toque: confere de novo quando a área visível muda */
+if (window.visualViewport) visualViewport.addEventListener('resize', () => serieDepois(80));
 const toque = matchMedia('(pointer: coarse)').matches;
 let kbT = 0;
 document.addEventListener('focusin', e => {
   const t = e.target; if (!toque || !t.matches || !t.matches('input:not([type=checkbox]):not([type=file]):not([type=radio]):not([type=range]), textarea')) return;
   clearTimeout(kbT); document.body.classList.add('kb');
-  if (t.closest('.sr, .eh-r, .sp-r')) setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (x) { } }, 320);
+  serieDepois(350);
 });
 document.addEventListener('focusout', () => { clearTimeout(kbT); kbT = setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches('input, textarea')) document.body.classList.remove('kb'); }, 120); });
 if (sb) sb.auth.onAuthStateChange((ev, ses) => {

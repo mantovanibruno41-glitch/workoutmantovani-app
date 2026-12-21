@@ -633,7 +633,7 @@ body.wide .wrap{max-width:800px}
    23. Teclado aberto no celular
    ========================================================= */
 body.kb .tabs,body.kb #rest{display:none!important}
-body.kb .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 280px)}
+body.kb .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + max(280px, var(--kb, 0px) + 96px))}
 body.kb.in-chat .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
 body.kb .cmp-bar{bottom:calc(env(safe-area-inset-bottom) + 8px)}
 
