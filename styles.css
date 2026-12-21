@@ -1053,7 +1053,7 @@ button.pf-it:active{opacity:.6}
 /* mapa do corpo */
 .vg-sw{margin:0 0 12px}
 .vg-map{padding:16px 12px 12px}
-.vg-map{background:#11161a}
+.vg-map{background:#13171a}
 .bmap svg{display:block;width:100%;max-width:420px;height:auto;margin:0 auto}
 .bm-g{cursor:pointer;outline:none}
 .bmap svg>image,.bm-g image{pointer-events:none}
