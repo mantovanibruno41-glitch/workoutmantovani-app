@@ -139,12 +139,12 @@ function metaData(hist,plans,meta){
  return{done,alvo,gs,tA,tD,pct,okN,nA};
 }
 function ring(pct,big,cap){const r=44,c=2*Math.PI*r,o=c*(1-Math.min(100,pct)/100);return `<div class="ring" role="img" aria-label="${esc(big)} ${esc(cap)}"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="${r}" fill="none" stroke="rgba(237,237,237,.08)" stroke-width="4"/><circle cx="48" cy="48" r="${r}" fill="none" stroke="#ffde00" stroke-width="4" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${o.toFixed(2)}" style="--c:${c.toFixed(2)}"/></svg><div><b data-conta>${esc(big)}</b><span>${esc(cap)}</span></div></div>`}
-function volCard(hist,plans,meta){
+function volCard(hist,plans,meta,quem){
  const{done,alvo,gs,tA,tD,okN,nA}=metaData(hist,plans,meta);
  const head=`<div class="sec"><h2>Meta de séries</h2>${gs.length?`<span class="muted sm" style="margin:0">${okN} de ${nA} grupos</span>`:''}</div>`;
  if(!gs.length)return head+`<div class="card"><p class="muted" style="margin:0">Quando os treinos forem publicados, a meta de séries por grupo muscular aparece aqui.</p></div>`;
  const tg=`<div class="seg vg-sw" role="group" aria-label="Visualização">${[['lista','Lista'],['mapa','Mapa do corpo']].map(([k,l])=>`<button class="${ui.vgm===k?'on':''}" data-act="vgModo" data-v="${k}" aria-pressed="${ui.vgm===k}">${l}</button>`).join('')}</div>`;
- if(ui.vgm==='mapa')return head+tg+`<div class="card vg-map">${mapaCorpo(done,alvo)}</div><p class="note">Toque numa região para ver as séries da semana. A cor fica mais forte conforme o grupo se aproxima da meta.</p>`;
+ if(ui.vgm==='mapa'){if(quem&&quem.carrega)bmCarregaAnam();return head+tg+`<div class="card vg-map">${mapaCorpo(done,alvo,quem)}</div><p class="note">Toque numa região para ver as séries da semana. A cor fica mais forte conforme o grupo se aproxima da meta.</p>`;}
  return head+tg+`<div class="card vg">${gs.map(g=>{const o=done[g]||{s:0,r:0,v:0},a=alvo[g]||0,ok=a&&o.s>=a,w=a?Math.min(100,o.s/a*100):0;return `<div class="vg-r${ok?' hit':''}${a?'':' extra'}"><div class="nm">${esc(g)}${o.s?`<span class="dt">${fmt(o.r)} reps · ${fmt(Math.round(o.v))} kg</span>`:''}</div><div class="vl">${o.s}${a?`<small> / ${a}</small>`:'<small> fora da ficha</small>'}</div><div class="bar"><i style="width:${w}%"></i></div></div>`}).join('')}</div>
  <p class="note">A meta soma as séries prescritas em cada treino da semana. Se um treino for repetido, ele conta de novo. Aquecimento e reconhecimento ficam de fora. A semana começa na segunda.</p>`}
 const grupoOpts=(name,cur)=>`<option value=""${!cur?' selected':''}>${esc(grupoDe(name,''))} (auto)</option>`+GRUPOS.map(g=>`<option${g===cur?' selected':''}>${g}</option>`).join('');
@@ -531,7 +531,7 @@ function vHome() {
   ${constancia()}
   ${S.anam && !S.anam.length ? `<div class="card cta-an"><div><h3>Anamnese pendente</h3><p class="muted sm">Seu treinador usa essas informações para ajustar o treino com segurança.</p></div><button class="btn pri small" data-act="tab" data-v="anamnese">Preencher</button></div>` : ''}
   ${CD.painelHome(S)}
-  ${volCard(S.history, S.plans, S.goal)}
+  ${volCard(S.history, S.plans, S.goal, { id: ME.aluno && ME.aluno.id, anam: S.anam, medidas: S.medidas })}
   ${S.plans.length ? `<div class="sec"><h2>Seus treinos</h2></div>${planList()}` : ''}`;
 }
 function planList() {
@@ -722,7 +722,7 @@ function vAluno() {
     const rp7 = c.hist.filter(h => h.rpe && h.start >= weekStart()), sn7 = c.hist.filter(h => h.sono && h.start >= weekStart());
     const esf = rp7.length || sn7.length ? `<div class="card stats s3 esf" style="margin-bottom:16px"><div class="stat"><div class="lb">Esforço médio</div><div class="big">${rp7.length ? (rp7.reduce((n, h) => n + h.rpe, 0) / rp7.length).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—'}<small>/10</small></div></div><div class="stat"><div class="lb">Dormiu mal</div><div class="big">${sn7.filter(h => h.sono === 'mal').length}<small>de ${sn7.length}</small></div></div><div class="stat"><div class="lb">Treinos</div><div class="big">${c.hist.filter(h => h.start >= weekStart()).length}<small>na semana</small></div></div></div>` : '';
     const rel = '';
-    return head + rel + esf + (c.ativo ? `<div class="card" style="margin-bottom:16px"><span class="dot on"></span>Treinando agora: <b>${esc(c.ativo.name || '')}</b></div>` : '') + volCard(c.hist, c.dados.planos, c.dados.meta) + '<div style="height:24px"></div>' + histView(c.hist, true) +
+    return head + rel + esf + (c.ativo ? `<div class="card" style="margin-bottom:16px"><span class="dot on"></span>Treinando agora: <b>${esc(c.ativo.name || '')}</b></div>` : '') + volCard(c.hist, c.dados.planos, c.dados.meta, { id: c.aluno.id, anam: c.anam, medidas: c.medidas, carrega: c.anam == null }) + '<div style="height:24px"></div>' + histView(c.hist, true) +
       (notas.length ? `<div class="sec" style="margin-top:24px"><h2>Notas do aluno</h2></div><div class="card sess-b notes-ro" style="padding-top:4px">${notas.map(([k, n]) => `<div class="exr"><span>${esc(U(k))}</span><span>${esc([n.ajuste && 'Ajuste: ' + n.ajuste, n.obs && 'Obs.: ' + n.obs].filter(Boolean).join('\n'))}</span></div>`).join('')}</div>` : '');
   }
   if (ui.atab === 'dados') return head + `<div class="fields"><label class="f">Nome<input data-af="nome" value="${esc(a.nome)}"></label><label class="f">Objetivo<input data-af="objetivo" value="${esc(a.objetivo || '')}" placeholder="Ex.: hipertrofia, emagrecimento"></label><label class="f">WhatsApp (com DDD)<input data-af="telefone" inputmode="tel" value="${esc(a.telefone || '')}" placeholder="11 99999-9999"></label><label class="f">E-mail de login<input value="${esc(a.email)}" disabled></label></div>
@@ -1269,11 +1269,22 @@ async function modelosSheet() {
   ${L.length ? `<div class="card mx-l">${L.map(m => { const n = ((m.dados && m.dados.planos) || []).length; return `<div class="mx-i md-i"><button class="mx-t" data-act="fmAplicar" data-id="${esc(m.id)}"><b>${esc(m.nome)}</b><small>${n} ${n === 1 ? 'treino' : 'treinos'} · meta ${(m.dados && m.dados.meta) || 4} por semana</small></button><button class="link mute" data-act="fmDel" data-id="${esc(m.id)}" aria-label="Excluir modelo ${esc(m.nome)}">Excluir</button></div>`; }).join('')}</div>` : '<div class="card empty">Nenhum modelo salvo ainda.</div>'}
   <div class="stack" style="margin-top:16px">${(T.cur.dados.planos || []).length ? `<button class="btn pri" data-act="fmSalvar">Salvar a ficha de ${esc(String(T.cur.aluno.nome || '').split(' ')[0])} como modelo</button>` : ''}<button class="link mute" data-act="close">Fechar</button></div>`);
 }
-/* mapa do corpo: ilustração em grafite; cada grupo acende em amarelo conforme a meta semanal de séries */
-function mapaCorpo(done, alvo) {
+/* mapa do corpo: ilustração em grafite (masculina ou feminina); cada grupo acende em amarelo conforme a meta semanal de séries */
+const BMIMG = { M: ['img/corpo-base.webp', 'img/corpo-ama.webp'], F: ['img/corpo-base-f.webp', 'img/corpo-ama-f.webp'] };
+/* sexo do aluno: escolha feita no mapa > avaliação física > anamnese; sem informação, masculino */
+function bmSexo(q) {
+  q = q || {}; try { const v = q.id && localStorage.getItem('mt:bmsx:' + q.id); if (v === 'M' || v === 'F') return v; } catch (e) { }
+  const m = (q.medidas || []).find(x => x.sexo === 'M' || x.sexo === 'F'); if (m) return m.sexo;
+  const d = ((q.anam || [])[0] || {}).dados || {}; return d.sexo === 'Feminino' ? 'F' : 'M';
+}
+let bmAnamPend = false;
+function bmCarregaAnam() { const c = T.cur; if (!c || c.anam != null || bmAnamPend) return; bmAnamPend = true; X.loadAnam(c.aluno.id).then(r => { c.anam = r || []; }).catch(() => { c.anam = []; }).finally(() => { bmAnamPend = false; if (T.cur === c) keepRender(); }); }
+function mapaCorpo(done, alvo, quem) {
+  const sx = bmSexo(quem), P = BMP[sx] || BMP.M, [base, ama] = BMIMG[P === BMP.M ? 'M' : sx], [w, h] = P._wh || [820, 1058];
   const op = g => { const a = alvo[g] || 0, s = (done[g] || {}).s || 0; if (!a) return s ? .2 : 0; const p = Math.min(1, s / a); return p >= 1 ? 1 : +(.22 + p * .6).toFixed(2); };
-  const G = Object.keys(BMP);
-  return `<div class="bmap"><svg viewBox="0 0 820 1058" role="img" aria-label="Mapa do corpo, frente e costas"><defs>${G.map((g, i) => `<clipPath id="bmc${i}"><path d="${BMP[g]}"/></clipPath>`).join('')}</defs><image href="img/corpo-base.webp" width="820" height="1058"/>${G.map((g, i) => { const o = op(g); return `<g class="bm-g${o >= 1 ? ' ok' : ''}" data-act="bmInfo" data-g="${esc(g)}" tabindex="0" role="button" aria-label="${esc(g)}">${o ? `<image href="img/corpo-ama.webp" width="820" height="1058" clip-path="url(#bmc${i})" opacity="${o}"/>` : ''}<path d="${BMP[g]}"/></g>`; }).join('')}</svg><div class="bm-cap"><span>Frente</span><span>Costas</span></div></div><div class="bm-lg"><span><i class="bm-p"></i>Em andamento</span><span><i class="bm-ok"></i>Meta batida</span><span><i class="bm-n"></i>Sem meta</span></div>`;
+  const G = Object.keys(P).filter(g => g !== '_wh');
+  const sw = `<div class="seg bm-sx" role="group" aria-label="Modelo do mapa">${[['M', 'Masculino'], ['F', 'Feminino']].map(([k, l]) => `<button class="${sx === k ? 'on' : ''}" data-act="bmSexo" data-v="${k}" data-id="${esc((quem && quem.id) || '')}" aria-pressed="${sx === k}">${l}</button>`).join('')}</div>`;
+  return `${sw}<div class="bmap"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Mapa do corpo, frente e costas"><defs>${G.map((g, i) => `<clipPath id="bmc${i}"><path d="${P[g]}"/></clipPath>`).join('')}</defs><image href="${base}" width="${w}" height="${h}"/>${G.map((g, i) => { const o = op(g); return `<g class="bm-g${o >= 1 ? ' ok' : ''}" data-act="bmInfo" data-g="${esc(g)}" tabindex="0" role="button" aria-label="${esc(g)}">${o ? `<image href="${ama}" width="${w}" height="${h}" clip-path="url(#bmc${i})" opacity="${o}"/>` : ''}<path d="${P[g]}"/></g>`; }).join('')}</svg><div class="bm-cap"><span>Frente</span><span>Costas</span></div></div><div class="bm-lg"><span><i class="bm-p"></i>Em andamento</span><span><i class="bm-ok"></i>Meta batida</span><span><i class="bm-n"></i>Sem meta</span></div>`;
 }
 /* troca de exercício pelo treinador: vale para a ficha inteira (todos os treinos A, B, C…) e para o histórico do aluno */
 /* grupos corrigidos à mão passam a valer para o exercício na biblioteca */
@@ -1422,6 +1433,7 @@ const A = {
   cqShare: async d => { const f = await storyConquista(d.id); if (!f) return toast('Não foi possível gerar a imagem.'); try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; } const u = URL.createObjectURL(f), a2 = document.createElement('a'); a2.href = u; a2.download = f.name; a2.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); },
   rpeSet: d => { document.querySelectorAll('#sheet .rpe').forEach(b => { const on = b.dataset.v === d.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); salvaSessao('rpe', +d.v); },
   sonoSet: d => { document.querySelectorAll('#sheet .sono').forEach(b => { const on = b.dataset.v === d.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); salvaSessao('sono', d.v); },
+  bmSexo: d => { try { if (d.id) localStorage.setItem('mt:bmsx:' + d.id, d.v); } catch (e) { } keepRender(); },
   vgModo: d => { ui.vgm = d.v; try { localStorage.setItem('mt:vgm', d.v); } catch (e) { } keepRender(); },
   bmInfo: d => { const c = ME.role === 'aluno' ? null : T.cur; const md = c ? metaData(c.hist, c.dados.planos, c.dados.meta) : metaData(S.history, S.plans, S.goal); const o = md.done[d.g] || { s: 0 }, a = md.alvo[d.g] || 0; toast(a ? `${d.g}: ${o.s} de ${a} séries nesta semana` : `${d.g}: ${o.s} ${o.s === 1 ? 'série' : 'séries'} nesta semana, sem meta na ficha`); },
   alFiltro: d => { ui.alf = ui.alf === d.v ? '' : d.v; render(); },
