@@ -1066,9 +1066,11 @@ button.pf-it:active{opacity:.6}
 .bm-lg i.bm-p{background:#9d813a;opacity:.6}.bm-lg i.bm-ok{background:#d2ae45}.bm-lg i.bm-n{background:#4a4f58}
 
 /* ---------- relatório em PDF (treinador) ---------- */
-.rel-btn{display:inline-flex;align-items:center;gap:6px;padding:0 12px}
+.rel-btn{display:inline-flex;align-items:center;gap:6px;padding:0 14px;min-height:44px;white-space:nowrap}
 .rel-btn svg{flex:none}
-@media(max-width:380px){.rel-btn span{display:none}.rel-btn{padding:0 10px}}
+.al-top .link,.rel-btn{flex:none;white-space:nowrap}
+/* no celular o aviso de salvamento fica embaixo do cabeçalho, para não espremer o botão */
+@media(max-width:480px){.al-top{position:relative}.al-top #saveSt{position:absolute;right:0;top:100%;max-width:100%;font-size:12px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 
 /* ---------- recorde: a linha da série acende ---------- */
 @media(prefers-reduced-motion:no-preference){
