@@ -781,7 +781,7 @@ function vPlanEdit() {
     ${spOf(e).map((x, si) => `<div class="sp-r"><b>${si + 1}</b><input value="${esc(x.reps)}" data-ps="reps" data-xi="${xi}" data-si="${si}" aria-label="Reps da série ${si + 1}" placeholder="10"><input inputmode="decimal" value="${esc(x.kg || '')}" data-ps="kg" data-xi="${xi}" data-si="${si}" aria-label="Carga da série ${si + 1}" placeholder="kg"><select data-ps="m" data-xi="${xi}" data-si="${si}" aria-label="Método da série ${si + 1}">${methodOpts(x.m)}</select>${x.m && x.m !== 'normal' ? `<input class="sp-md" value="${esc(x.md || '')}" data-ps="md" data-xi="${xi}" data-si="${si}" placeholder="Detalhe do método (ex.: 2 drops de 20%)">` : ''}</div>`).join('')}
     <div class="ex-f"><button class="link" data-act="spAdd" data-xi="${xi}">Adicionar série</button>${spOf(e).length > 1 ? `<button class="link mute" data-act="spDel" data-xi="${xi}">Remover série</button>` : ''}</div></div>
     <label class="f">Descanso entre séries (segundos)<input inputmode="numeric" value="${esc(e.rest)}" data-pe="rest" data-xi="${xi}"></label>
-    ${(() => { const L = gruposLib(e.name); return L ? `<div class="g-lib"><span class="lb">Grupos musculares</span><b>${L.map(esc).join(' + ')}</b><small>Definidos na biblioteca e usados no volume de todos os alunos</small></div>` : `<div class="g2f"><label class="f">Grupo muscular<select data-pe="g" data-xi="${xi}">${grupoOpts(e.name, e.g)}</select></label><label class="f">2º grupo (opcional)<select data-pe="g2" data-xi="${xi}">${g2Opts(e.g2)}</select></label></div>`; })()}
+    ${(() => { const L = gruposLib(e.name), g1 = L ? L[0] : e.g, g2 = L ? (L[1] || '') : e.g2; return `<div class="g2f"><label class="f">Grupo muscular<select data-pe="g" data-xi="${xi}">${grupoOpts(e.name, g1)}</select></label><label class="f">2º grupo (opcional)<select data-pe="g2" data-xi="${xi}">${g2Opts(g2)}</select></label></div><p class="note g-nota">Ao trocar os grupos, o exercício passa a contar para eles no volume semanal de todos os alunos.</p>`; })()}
     <label class="f">Orientações para o aluno<textarea data-pe="ori" data-xi="${xi}" rows="2" placeholder="Ex.: escápulas encaixadas, descer em 3s">${esc(e.ori || '')}</textarea></label>
     <div class="exe-a"><button class="icon" data-act="mv" data-xi="${xi}" data-v="-1" aria-label="Subir">↑</button><button class="icon" data-act="mv" data-xi="${xi}" data-v="1" aria-label="Descer">↓</button><span style="flex:1"></span><button class="btn ghost small" data-act="pkOpen" data-mode="plan" data-i="${xi}">Substituir</button><button class="btn danger small" data-act="rmExAsk" data-xi="${xi}">Excluir</button></div></div>`; }).join('')}</div>
   <button class="btn ghost wide" style="margin-top:16px" data-act="planAddEx">Adicionar exercício</button>
@@ -1299,6 +1299,20 @@ async function libGrupos(nome, g, g2) {
     if (r) { LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); Object.keys(libCache).forEach(k => delete libCache[k]); }
   } catch (e) { }
 }
+/* deixa os grupos do exercício iguais em todas as fichas de todos os alunos */
+async function propagaGrupos(nome, g, g2) {
+  if (ME.role !== 'treinador') return; const k = gk(nome);
+  try {
+    const rows = (await ok(sb.from('planos').select('aluno_id,dados'))) || [];
+    for (const r of rows) {
+      let mud = false; for (const p of (r.dados && r.dados.planos) || []) for (const e of p.ex || []) { if (gk(e.name) !== k) continue; if ((e.g || '') !== g || (e.g2 || '') !== (g2 || '')) { e.g = g; e.g2 = g2 || ''; mud = true; } }
+      if (!mud) continue;
+      if (T.cur && T.cur.aluno && T.cur.aluno.id === r.aluno_id) continue;
+      await ok(sb.from('planos').update({ dados: r.dados, atualizado_em: new Date().toISOString() }).eq('aluno_id', r.aluno_id));
+      const cc = T.res && T.res[r.aluno_id]; if (cc && cc.dados) cc.dados = r.dados;
+    }
+  } catch (e) { }
+}
 async function trocaEmTudo(aid, velho, novo, dados, hist, pularPlano, pularIdx) {
   const kv = gk(velho), le = libEntrada(novo), g2 = (le && le.grupo2) || ''; let nf = 0, ns = 0;
   (dados.planos || []).forEach(p => (p.ex || []).forEach((x, i) => { if (gk(x.name) !== kv || (p.id === pularPlano && i === pularIdx)) return; x.name = novo; x.gif = ''; x.g = ''; x.g2 = g2; nf++; }));
@@ -1747,6 +1761,8 @@ document.addEventListener('change', async e => {
   if (CH.onChange(t) || X.onChange(t) || M.onChange(t)) return;
   if (t.dataset && t.dataset.pref && ME.aluno) { S.prefs = { ...(S.prefs || {}), [t.dataset.pref]: t.checked }; try { await ok(sb.from('aluno_estado').upsert({ aluno_id: ME.aluno.id, prefs: S.prefs })); toast(t.checked ? 'Aviso ligado.' : 'Aviso desligado.'); } catch (err) { t.checked = !t.checked; S.prefs[t.dataset.pref] = t.checked; toast('Não foi possível salvar: ' + errMsg(err)); } return; }
   if (t.dataset && t.dataset.pe === 'name') agendaSinc(900);
+  /* grupos trocados na ficha: viram o cadastro do exercício na biblioteca, que vale para o volume semanal de todos os alunos */
+  if (t.dataset && (t.dataset.pe === 'g' || t.dataset.pe === 'g2') && ME.role === 'treinador') { const p = curPlan(), ex = p && p.ex[+t.dataset.xi]; if (ex && ex.name && ex.name.trim()) { const L = gruposLib(ex.name), g1 = ex.g || (L && L[0]) || grupoDe(ex.name, ''), g2 = t.dataset.pe === 'g2' ? ex.g2 : (ex.g2 != null ? ex.g2 : (L && L[1]) || ''); ex.g = g1; ex.g2 = g2 && g2 !== g1 ? g2 : ''; savePlanos(); await libGrupos(ex.name, g1, ex.g2); propagaGrupos(ex.name, g1, ex.g2); toast('Grupos atualizados. O volume semanal já conta pela nova seleção.'); keepRender(); } }
   if (t.dataset && t.dataset.libup && t.files && t.files[0] && ui.lb) {
     const f = t.files[0]; if (f.size > 25 * 1024 * 1024) return toast('Arquivo muito grande (máx. 25 MB).');
     const ext = (f.name.split('.').pop() || 'gif').toLowerCase().replace(/[^a-z0-9]/g, '') || 'gif', path = 'biblioteca/' + Date.now() + '-' + rid() + '.' + ext;
