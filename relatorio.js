@@ -151,6 +151,11 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
   const hm = ms => { const m = Math.round(ms / 6e4); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${p2(m % 60)}`; };
   const pct = (a, b) => b ? Math.round((a - b) / b * 100) : null;
   const ton = v => v >= 10000 ? `${fmt(Math.round(v / 100) / 10)} t` : `${fmt(Math.round(v))} kg`;
+  /* eixo vertical dos gráficos: linhas em números redondos (0, 10 t, 20 t…) com o valor à esquerda */
+  const rotEixo = v => v === 0 ? '0' : v >= 1000 ? `${fmt(+(v / 1000).toFixed(1))} t` : `${fmt(v)} kg`;
+  const nice = (mx, n = 4) => { mx = Math.max(1, mx); const raw = mx / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw); const hi = Math.ceil(mx / st) * st, t = []; for (let v = 0; v <= hi + st / 2; v += st) t.push(+v.toFixed(6)); return { hi, t }; };
+  const eixoLw = (mx, fs, n) => Math.max(...nice(mx, n).t.map(v => larg(rotEixo(v), `500 ${fs}px ${BA}`))) + 14;
+  const eixo = (x0, top, w, ch, mx, fs = 17, n = 4) => { const E = nice(mx, n), lw = eixoLw(mx, fs, n); E.t.forEach(v => { const yy = top + ch - v / E.hi * ch; g.fillStyle = v ? '#ececef' : C.linha; g.fillRect(x0 + lw, yy - (v ? 1 : 0), w - lw, v ? 1.5 : 2); txt(rotEixo(v), x0 + lw - 10, yy + fs * .35, `500 ${fs}px ${BA}`, C.mut, 'right'); }); return { hi: E.hi, lw }; };
   const tipoTxt = P.tipo === 'semana' ? 'Relatório semanal' : P.tipo === 'mes' ? 'Relatório mensal' : 'Relatório do período';
   const compara = P.tipo === 'semana' ? 'semana anterior' : P.tipo === 'mes' ? 'mês anterior' : 'período anterior';
   const paginas = []; let g, y;
@@ -259,15 +264,14 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
 
   /* ---- volume: dia a dia na semana; nos períodos longos, um quadro por treino (A, B, C…) ---- */
   if (r.n && r.diario) {
-    const ch = 260, n = r.barras.length, slot = CW / n, bw = Math.min(100, slot * .5), fN = `500 18px ${BA}`, lhN = 22;
+    const ch = 300, n = r.barras.length, mxD = Math.max(1, ...r.barras.map(b => b.v)), lwD = eixoLw(mxD, 17), slot = (CW - lwD) / n, bw = Math.min(100, slot * .5), fN = `500 18px ${BA}`, lhN = 22;
     const nomes = r.barras.map(b => b.treinos.flatMap(t => quebra(t, fN, slot - 12)).slice(0, 3)), nL = Math.max(1, ...nomes.map(x => x.length));
     bloco(130 + ch + 70 + nL * lhN, () => {
       titulo('Volume por dia', 'kg levantados · carga × repetições');
       legenda([[amostra(C.tinta, true), 'dia de maior volume'], [amostra(C.nev), 'demais dias com treino']]);
-      const top = y + 34, mx = Math.max(1, ...r.barras.map(b => b.v));
-      g.fillStyle = C.linha; g.fillRect(MG, top + ch, CW, 2);
+      const top = y + 34, mx = mxD, E = eixo(MG, top, CW, ch, mxD, 17);
       r.barras.forEach((b, i) => {
-        const cx = MG + slot * i + slot / 2, h = b.v ? Math.max(8, b.v / mx * ch) : 0, top1 = b.v === mx;
+        const cx = MG + E.lw + slot * i + slot / 2, h = b.v ? Math.max(8, b.v / E.hi * ch) : 0, top1 = b.v === mx;
         if (h) { g.beginPath(); g.roundRect(cx - bw / 2, top + ch - h, bw, h, [8, 8, 0, 0]); g.fillStyle = top1 ? C.tinta : C.nev; g.fill(); if (top1) { g.fillStyle = C.acc; g.fillRect(cx - bw / 2, top + ch - h, bw, 8); } txt(fmt(b.v), cx, top + ch - h - 12, `600 20px ${BA}`, C.tinta, 'center'); }
         txt(`${b.rot} ${b.sub}`, cx, top + ch + 36, `600 20px ${BA}`, b.futuro ? C.nev : C.tinta, 'center');
         if (nomes[i].length) nomes[i].forEach((l, k) => txt(l, cx, top + ch + 64 + k * lhN, fN, C.sec, 'center'));
@@ -276,7 +280,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
       y = top + ch + 64 + nL * lhN + 50;
     });
   } else if (r.n) {
-    const F = r.porFicha, cols = Math.min(3, F.length), lin = Math.ceil(F.length / cols), gap = 26, cw = (CW - gap * (cols - 1)) / cols, chh = 170, cardH = 58 + chh + 40 + 70;
+    const F = r.porFicha, cols = Math.min(3, F.length), lin = Math.ceil(F.length / cols), gap = 26, cw = (CW - gap * (cols - 1)) / cols, chh = 200, cardH = 58 + chh + 40 + 70;
     const mxAll = Math.max(1, ...F.flatMap(f => f.itens.map(s => s.vol)));
     bloco(110 + lin * (cardH + gap), () => {
       titulo('Volume por treino', 'cada barra é um dia em que o treino foi feito');
@@ -287,14 +291,13 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
         caixa(x, yy, cw, cardH, 16, C.fundo);
         txt(corta(f.nome, `500 26px ${OS}`, cw - 140), x + 24, yy + 44, `500 26px ${OS}`, C.tinta);
         txt(`${f.itens.length} ${f.itens.length === 1 ? 'vez' : 'vezes'}`, x + cw - 24, yy + 43, `500 18px ${BA}`, C.mut, 'right');
-        const n = f.itens.length, ix = x + 24, iw = cw - 48, gb = n > 10 ? 4 : 8, bw = Math.min(46, (iw - gb * (n - 1)) / n), base = yy + 58 + chh, gmx = Math.max(...f.itens.map(s => s.vol));
+        const n = f.itens.length, gmx = Math.max(...f.itens.map(s => s.vol)), base = yy + 58 + chh, E = eixo(x + 20, yy + 70, cw - 40, chh - 12, gmx, 15, 3), ix = x + 20 + E.lw, iw = cw - 40 - E.lw, gb = n > 10 ? 4 : 8, bw = Math.min(46, (iw - gb * (n - 1)) / n);
         const off = (iw - (bw * n + gb * (n - 1))) / 2;
         f.itens.forEach((s, k) => {
-          const h = Math.max(6, s.vol / mxAll * (chh - 18)), bx = ix + off + k * (bw + gb), top1 = n > 1 && s.vol === gmx;
+          const h = Math.max(6, s.vol / E.hi * (chh - 12)), bx = ix + off + k * (bw + gb), top1 = n > 1 && s.vol === gmx;
           g.beginPath(); g.roundRect(bx, base - h, bw, h, [Math.min(6, bw / 2), Math.min(6, bw / 2), 0, 0]); g.fillStyle = top1 ? C.tinta : C.nev; g.fill();
           if (top1) { g.fillStyle = C.acc; g.fillRect(bx, base - h, bw, 6); }
         });
-        g.fillStyle = '#dcdce0'; g.fillRect(ix, base, iw, 2);
         const d0 = new Date(f.itens[0].start), d1 = new Date(f.itens[n - 1].start);
         txt(`${p2(d0.getDate())}/${p2(d0.getMonth() + 1)}`, ix, base + 26, `500 16px ${BA}`, C.mut);
         if (n > 1) txt(`${p2(d1.getDate())}/${p2(d1.getMonth() + 1)}`, ix + iw, base + 26, `500 16px ${BA}`, C.mut, 'right');
@@ -313,21 +316,20 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
     const fichas = [...new Set(M.flatMap(m => Object.keys(m.ficha)))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
     const CORES = [C.tinta, '#7d7d85', C.nev, '#9c8400', '#4a4a50', '#e5d98f'];
     const grafico = (series, comRotulos) => {
-      const top = y + 40, slot = CW / nM, gap = 10, nS = series.length, bw = Math.min(nS > 1 ? 70 : 120, (slot * .66 - gap * (nS - 1)) / nS), mx = Math.max(1, ...series.flatMap(s => s.vals));
-      g.fillStyle = C.linha; g.fillRect(MG, top + ch, CW, 2);
+      const top = y + 40, mx = Math.max(1, ...series.flatMap(s => s.vals)), E = eixo(MG, top, CW, ch, mx, 17), X0 = MG + E.lw, slot = (CW - E.lw) / nM, gap = 10, nS = series.length, bw = Math.min(nS > 1 ? 70 : 120, (slot * .66 - gap * (nS - 1)) / nS);
       M.forEach((m, i) => {
-        const gx = MG + slot * i + (slot - (bw * nS + gap * (nS - 1))) / 2;
+        const gx = X0 + slot * i + (slot - (bw * nS + gap * (nS - 1))) / 2;
         series.forEach((s, k) => {
-          const v = s.vals[i], h = v ? Math.max(6, v / mx * ch) : 0, x = gx + k * (bw + gap), best = s.destaque && v === Math.max(...s.vals);
+          const v = s.vals[i], h = v ? Math.max(6, v / E.hi * ch) : 0, x = gx + k * (bw + gap), best = s.destaque && v === Math.max(...s.vals);
           if (h) { g.beginPath(); g.roundRect(x, top + ch - h, bw, h, [8, 8, 0, 0]); g.fillStyle = s.destaque ? (best ? C.tinta : C.nev) : s.cor; g.fill(); if (best) { g.fillStyle = C.acc; g.fillRect(x, top + ch - h, bw, 8); } }
           txt(v ? ton(v) : '—', x + bw / 2, top + ch - h - 12, `600 ${nS > 2 ? 16 : 20}px ${BA}`, C.tinta, 'center');
         });
-        txt(m.rot + (m.parcial ? '*' : ''), MG + slot * i + slot / 2, top + ch + 36, `600 21px ${BA}`, C.tinta, 'center');
+        txt(m.rot + (m.parcial ? '*' : ''), X0 + slot * i + slot / 2, top + ch + 36, `600 21px ${BA}`, C.tinta, 'center');
         if (comRotulos) {
           const a = i ? M[i - 1].vol : null, p = a ? Math.round((m.vol - a) / a * 100) : null;
           const t1 = `${m.n} ${m.n === 1 ? 'treino' : 'treinos'}`;
-          txt(t1, MG + slot * i + slot / 2, top + ch + 64, `400 18px ${BA}`, C.sec, 'center');
-          if (p != null) seta(p, MG + slot * i + slot / 2, top + ch + 90, 'center', 18);
+          txt(t1, X0 + slot * i + slot / 2, top + ch + 64, `400 18px ${BA}`, C.sec, 'center');
+          if (p != null) seta(p, X0 + slot * i + slot / 2, top + ch + 90, 'center', 18);
         }
       });
       y = top + ch + (comRotulos ? 120 : 64);

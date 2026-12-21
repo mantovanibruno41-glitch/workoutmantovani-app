@@ -992,7 +992,7 @@ function depoisDoRender(entra) {
 }
 function drawChart() { drawSvg($('#chart'), ui.pts); drawBars($('#chart2'), ui.pts2 || []); }
 const dd = t => { const d = new Date(t); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };
-const TX = 'fill="#85858b" font-size="11" font-family="Barlow,sans-serif" style="font-variant-numeric:tabular-nums"';
+const TX = 'fill="#8e8e94" font-size="12" font-family="Barlow,sans-serif" style="font-variant-numeric:tabular-nums"';
 function smooth(pts) {
   if (pts.length < 3) return pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
   const n = pts.length, dx = [], m = [], t = [];
@@ -1014,13 +1014,13 @@ const rotuloKg = v => v >= 1000 ? (v % 1000 ? fmt(Math.round(v / 100) / 10) : fm
 function marcasX(n, cabe) { if (n <= cabe) return [...Array(n).keys()]; const st = (n - 1) / (cabe - 1), r = new Set(); for (let k = 0; k < cabe; k++) r.add(Math.round(k * st)); return [...r]; }
 function drawSvg(s, P) {
   if (!s) return; const W = s.clientWidth, H = s.clientHeight; if (!W || !P.length) { s.innerHTML = ''; return; }
-  let lo = Math.min(...P.map(p => p.y)), hi = Math.max(...P.map(p => p.y)); if (lo === hi) { lo -= 5; hi += 5; } const pad = (hi - lo) * .15; const E = escala(Math.max(0, lo - pad), hi + pad, 4);
-  const R = 16, Tp = 30, B = 26, L = 10 + 7 * Math.max(...E.t.map(v => rotuloKg(v).length));
-  const x = i => P.length === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (P.length - 1), y = v => Tp + (E.hi - v) / (E.hi - E.lo) * (H - Tp - B);
+  let lo = Math.min(...P.map(p => p.y)), hi = Math.max(...P.map(p => p.y)); if (lo === hi) { lo -= 5; hi += 5; } const pad = (hi - lo) * .08; const E = escala(Math.max(0, lo - pad), hi + pad, 5);
+  const R = 16, Tp = 32, B = 28, L = 12 + 7.5 * Math.max(...E.t.map(v => rotuloKg(v).length));
+  const PX = 20, x = i => P.length === 1 ? (L + W - R) / 2 : L + PX + i * (W - L - R - 2 * PX) / (P.length - 1), y = v => Tp + (E.hi - v) / (E.hi - E.lo) * (H - Tp - B);
   const pts = P.map((p, i) => [x(i), y(p.y)]), line = smooth(pts);
   const ticks = E.t.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="rgba(237,237,237,${v === E.lo ? .14 : .06})"/><text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" ${TX}>${rotuloKg(v)}</text>`).join('') + `<text x="${L - 8}" y="${Tp - 16}" text-anchor="end" ${TX}>kg</text>`;
-  const cabe = Math.max(2, Math.min(6, Math.floor((W - L - R) / 44) + 1));
-  const xs = marcasX(P.length, cabe).map(i => `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="${P.length === 1 ? 'middle' : i === 0 ? 'start' : i === P.length - 1 ? 'end' : 'middle'}" ${TX}>${dd(P[i].t)}</text>`).join('');
+  const cabe = Math.max(2, Math.min(8, Math.floor((W - L - R - 2 * PX) / 36) + 1));
+  const xs = marcasX(P.length, cabe).map(i => `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" ${TX}>${dd(P[i].t)}</text>`).join('');
   let bi = 0; P.forEach((p, i) => { if (p.y >= P[bi].y) bi = i; });
   const bx = x(bi), by = y(P[bi].y), anc = bx > W - 80 ? 'end' : bx < L + 60 ? 'start' : 'middle';
   const rec = `<line x1="${bx}" x2="${bx}" y1="${by}" y2="${H - B}" stroke="rgba(255,222,0,.35)" stroke-dasharray="2 3"/><text x="${bx}" y="${by - 12}" text-anchor="${anc}" fill="#ffde00" font-size="11" font-weight="600" font-family="Barlow,sans-serif">Recorde ${fmt(P[bi].y)} kg</text>`;
@@ -1029,12 +1029,14 @@ function drawSvg(s, P) {
 }
 function drawBars(s, P) {
   if (!s) return; const W = s.clientWidth, H = s.clientHeight; if (!W || !P.length) { s.innerHTML = ''; return; }
-  const E = escala(0, Math.max(...P.map(p => p.y)) * 1.12 || 1, 3), Tp = 22, B = 26, L = 10 + 7 * Math.max(...E.t.map(v => rotuloKg(v).length)), R = 4;
+  const mxB = Math.max(...P.map(p => p.y)) || 1, E = escala(0, mxB, 4), Tp = 24, B = 28, L = 12 + 7.5 * Math.max(...E.t.map(v => rotuloKg(v).length)), R = 4;
   const bw = (W - L - R) / P.length, w = Math.min(28, bw * .62), y = v => Tp + (1 - v / E.hi) * (H - Tp - B);
   const ticks = E.t.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="rgba(237,237,237,${v ? .06 : .14})"/><text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" ${TX}>${rotuloKg(v)}</text>`).join('');
-  const cabe = Math.max(2, Math.min(P.length, Math.floor((W - L - R) / 40)));
-  const mx = new Set(marcasX(P.length, cabe)), mostraValor = bw >= 30;
-  s.innerHTML = ticks + P.map((p, i) => { const cx = L + bw * i + bw / 2, last = i === P.length - 1, h = Math.max(2, H - B - y(p.y)); return `<rect x="${(cx - w / 2).toFixed(1)}" y="${(H - B - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${last ? '#ffde00' : '#3a3a3e'}"><title>${p.lab}: ${fmt(p.y)} kg</title></rect>${mostraValor || last ? `<text x="${cx}" y="${(H - B - h - 6).toFixed(1)}" text-anchor="middle" fill="${last ? '#ffde00' : '#a1a1a6'}" font-size="10" font-weight="600" font-family="Barlow,sans-serif" style="font-variant-numeric:tabular-nums">${rotuloKg(Math.round(p.y / 100) * 100)}</text>` : ''}${mx.has(i) ? `<text x="${cx}" y="${H - 6}" text-anchor="middle" ${TX}>${p.lab}</text>` : ''}`; }).join('');
+  const cabe = bw >= 34 ? P.length : Math.max(2, Math.floor((W - L - R) / 40));
+  /* valor em cima da barra só quando cabe; senão, só na última e na maior */
+  const lv = p => rotuloKg(Math.round(p.y / 100) * 100), cabeV = P.every(p => lv(p).length * 6.2 <= bw - 2), mxI = P.findIndex(p => p.y === mxB);
+  const mx = new Set(marcasX(P.length, cabe));
+  s.innerHTML = ticks + P.map((p, i) => { const cx = L + bw * i + bw / 2, last = i === P.length - 1, h = Math.max(2, H - B - y(p.y)); return `<rect x="${(cx - w / 2).toFixed(1)}" y="${(H - B - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${last ? '#ffde00' : '#3a3a3e'}"><title>${p.lab}: ${fmt(p.y)} kg</title></rect>${cabeV || last || i === mxI ? `<text x="${cx}" y="${(H - B - h - 6).toFixed(1)}" text-anchor="middle" fill="${last ? '#ffde00' : '#a1a1a6'}" font-size="11" font-weight="600" font-family="Barlow,sans-serif" style="font-variant-numeric:tabular-nums">${lv(p)}</text>` : ''}${mx.has(i) ? `<text x="${cx}" y="${H - 6}" text-anchor="middle" ${TX}>${p.lab}</text>` : ''}`; }).join('');
 }
 
 /* ================= descanso ================= */

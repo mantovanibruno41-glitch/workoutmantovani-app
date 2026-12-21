@@ -341,7 +341,7 @@ select{width:100%;height:48px;border-radius:var(--r-ctl);border:1px solid var(--
 .chart-h .t{font-size:13px;color:var(--sec)}
 .chart-h .v{font:500 24px/1 var(--head)}
 .chart-h .v small{font:400 13px var(--body);color:var(--mut);margin-left:4px}
-.fig{position:relative;height:224px;margin:12px -4px 0}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig{position:relative;height:250px;margin:12px -4px 0}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .fig.sm{height:168px}
 .g2f,.cmp-sel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .g2f select,.cmp-sel select{margin:4px 0 16px;font-size:14px}
@@ -981,7 +981,7 @@ button.pf-it:active{opacity:.6}
 .h2-pf:active{transform:scale(.97)}
 @media(hover:hover){.h2-pf:hover{background:rgba(255,222,0,.14)}}
 /* gráficos da Evolução um pouco mais altos para caber a escala */
-.fig.sm{height:184px}
+.fig.sm{height:210px}
 /* Início: logo com o nome e anel da semana no cartão do treino */
 .h2-logo{height:40px;width:auto;max-width:180px;display:block;object-fit:contain;object-position:left center}
 .hero:not(.solo){grid-template-columns:minmax(0,1fr) auto;align-items:start}
