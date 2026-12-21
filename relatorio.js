@@ -420,12 +420,10 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
     txt(`${i + 1} / ${paginas.length}`, W - MG, H - 56, `500 20px ${BA}`, C.mut, 'right');
   });
 
-  const jpgs = [], fotos = [];
+  const jpgs = [];
   for (const c of paginas) {
     const b = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
-    fotos.push(b); jpgs.push({ w: W * ESC, h: H * ESC, bytes: new Uint8Array(await b.arrayBuffer()) });
+    jpgs.push({ w: W * ESC, h: H * ESC, bytes: new Uint8Array(await b.arrayBuffer()) });
   }
-  /* imagem única: as páginas uma embaixo da outra, para mandar no WhatsApp ou mostrar no celular */
-  const imagemUnica = async () => { const gp = 24, c = document.createElement('canvas'); c.width = W; c.height = paginas.length * H + (paginas.length - 1) * gp; const k = c.getContext('2d'); k.fillStyle = '#d9d9dd'; k.fillRect(0, 0, c.width, c.height); k.imageSmoothingQuality = 'high'; paginas.forEach((p, i) => k.drawImage(p, 0, i * (H + gp), W, H)); return await new Promise(res => c.toBlob(res, 'image/png')); };
-  return { blob: montarPdf(jpgs, `${treino ? treino + ' - ' : ''}${tipoTxt} - ${aluno.nome || ''} - ${P.txt}`), paginas: paginas.length, fotos, imagemUnica };
+  return { blob: montarPdf(jpgs, `${treino ? treino + ' - ' : ''}${tipoTxt} - ${aluno.nome || ''} - ${P.txt}`), paginas: paginas.length };
 }
