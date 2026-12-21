@@ -1,5 +1,5 @@
-// Relatório do aluno em imagem única (JPG) (semanal ou mensal), gerado pelo treinador quando precisar.
-// Desenha as páginas A4 em canvas e monta a imagem no próprio aparelho: não depende de biblioteca nem de servidor.
+// Relatório do aluno em PDF (semanal ou mensal), gerado pelo treinador quando precisar.
+// Desenha as páginas A4 em canvas e monta o PDF no próprio aparelho: não depende de biblioteca nem de servidor.
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MESL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const DSEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -114,11 +114,35 @@ export function calcular({ hist, planos, meta, alvoSemana, cardio, P, num, gk, g
   return r;
 }
 
-/* ---------- imagem única: páginas A4 desenhadas e empilhadas num JPG ----------
+function montarPdf(paginas, titulo) {
+  const enc = new TextEncoder(), partes = [], offs = [];
+  let tam = 0;
+  const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; partes.push(b); tam += b.length; };
+  const obj = (i, corpo) => { offs[i] = tam; put(`${i} 0 obj\n`); corpo(); put('\nendobj\n'); };
+  const pw = 595.28, ph = 841.89, n = paginas.length, kids = paginas.map((_, i) => `${4 + i * 3} 0 R`).join(' ');
+  const txtPdf = s => '(' + String(s).replace(/[^\x20-\x7e]/g, c => ({ 'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'é': 'e', 'ê': 'e', 'í': 'i', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ú': 'u', 'ç': 'c', 'Á': 'A', 'É': 'E', 'Í': 'I', 'Ó': 'O', 'Ú': 'U', 'Ç': 'C' }[c] || ' ')).replace(/[()\\]/g, '\\$&') + ')';
+  put('%PDF-1.4\n'); put(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+  obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => put(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+  obj(3, () => put(`<< /Title ${txtPdf(titulo)} /Producer (Mantovani Team) /CreationDate (D:${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}) >>`));
+  paginas.forEach((pg, i) => {
+    const o = 4 + i * 3, cs = `q ${pw} 0 0 ${ph} 0 0 cm /Im${i} Do Q`;
+    obj(o, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im${i} ${o + 2} 0 R >> >> /Contents ${o + 1} 0 R >>`));
+    obj(o + 1, () => put(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(o + 2, () => { put(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`); put(pg.bytes); put('\nendstream'); });
+  });
+  const total = 4 + n * 3, xref = tam;
+  put(`xref\n0 ${total}\n0000000000 65535 f \n`);
+  for (let i = 1; i < total; i++) put(String(offs[i]).padStart(10, '0') + ' 00000 n \n');
+  put(`trailer\n<< /Size ${total} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(partes, { type: 'application/pdf' });
+}
+
+/* ---------- PDF: uma imagem JPEG por página A4 ----------
    Direção visual ("Caderno de evolução", ver RELATORIO-DESIGN.md):
    papel branco, tinta quase preta, cinza-névoa para o que é secundário e o amarelo da marca só para destacar o que importa.
    Cada bloco é medido antes de desenhar e nunca é partido entre páginas; cada número aparece uma vez só. */
-export async function gerarImagem({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC = [], treino = null, logoSrc = 'logo.png' }) {
+export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC = [], treino = null, logoSrc = 'logo.png' }) {
   const ESC = 1.6, W = 1240, H = 1754, MG = 104, CW = W - 2 * MG, BASE = H - 140;
   const C = { barra: '#55555d', dest: '#ffd400', tinta: '#141415', graf: '#3a3a3f', sec: '#55555c', mut: '#8e8e96', nev: '#c9c9cf', linha: '#e6e6ea', fundo: '#f5f5f3', acc: '#ffde00', ouro: '#b89a00', sobe: '#167a4a', desce: '#b3261e' };
   const OS = "'Bebas Neue', Impact, sans-serif", BA = 'Poppins, system-ui, sans-serif';
@@ -396,13 +420,10 @@ export async function gerarImagem({ aluno, P, r, obs, treinador, fmt, U, num, AQ
     txt(`${i + 1} / ${paginas.length}`, W - MG, H - 56, `500 20px ${BA}`, C.mut, 'right');
   });
 
-  /* junta as páginas num JPG só; o iPhone não aceita canvas acima de ~16 milhões de pixels, então relatórios longos saem um pouco menores */
-  const GP = 24, total = paginas.length * H + (paginas.length - 1) * GP, k = Math.min(1, Math.sqrt(15e6 / (W * total)));
-  const final = document.createElement('canvas'); final.width = Math.floor(W * k); final.height = Math.floor(total * k);
-  const f = final.getContext('2d'); f.scale(k, k); f.imageSmoothingQuality = 'high'; f.fillStyle = '#d9d9dd'; f.fillRect(0, 0, W, total);
-  paginas.forEach((p, i) => { f.drawImage(p, 0, i * (H + GP), W, H); p.width = p.height = 0; });
-  const blob = await new Promise(res => final.toBlob(res, 'image/jpeg', 0.92));
-  final.width = final.height = 0;
-  if (!blob) throw new Error('imagem vazia');
-  return { blob };
+  const jpgs = [];
+  for (const c of paginas) {
+    const b = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
+    jpgs.push({ w: W * ESC, h: H * ESC, bytes: new Uint8Array(await b.arrayBuffer()) });
+  }
+  return { blob: montarPdf(jpgs, `${treino ? treino + ' - ' : ''}${tipoTxt} - ${aluno.nome || ''} - ${P.txt}`), paginas: paginas.length };
 }

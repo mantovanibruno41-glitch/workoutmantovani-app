@@ -6,7 +6,7 @@ import { makeExtras } from './extras.js';
 import { makeMedidas } from './medidas.js';
 import { makeChat } from './chat.js';
 import { makeCardio } from './cardio.js';
-import { periodos, periodoLivre, calcular, gerarImagem } from './relatorio.js';
+import { periodos, periodoLivre, calcular, gerarPdf } from './relatorio.js';
 
 /* ================= utilidades ================= */
 const $ = s => document.querySelector(s);
@@ -1193,12 +1193,12 @@ const curPlan = () => T.cur && T.cur.dados.planos.find(x => x.id === ui.pid);
 function relSheet() {
   const R = ui.rel, L = R.tipo === 'livre' ? [] : periodos(R.tipo), hoje = new Date().toLocaleDateString('sv');
   if (!R.de) { const d = new Date(); d.setDate(1); R.de = d.toLocaleDateString('sv'); } if (!R.ate) R.ate = hoje;
-  sheet(`<h2>Relatório em imagem</h2><p class="muted" style="margin:4px 0 0">Resumo de ${esc(T.cur.aluno.nome)} para enviar ou guardar: treinos, volume, grupos musculares, recordes, evolução de carga e cardio.</p>
+  sheet(`<h2>Relatório em PDF</h2><p class="muted" style="margin:4px 0 0">Resumo de ${esc(T.cur.aluno.nome)} para enviar ou guardar: treinos, volume, grupos musculares, recordes, evolução de carga e cardio.</p>
   <div class="seg" style="margin:20px 0 16px;grid-template-columns:repeat(3,1fr)">${[['semana', 'Semanal'], ['mes', 'Mensal'], ['livre', 'Por datas']].map(([k, l]) => `<button class="${R.tipo === k ? 'on' : ''}" data-act="relTipo" data-v="${k}">${l}</button>`).join('')}</div>
   ${R.tipo === 'livre' ? `<div class="row2" style="grid-template-columns:1fr 1fr"><label class="f">De<input type="date" id="relDe" value="${esc(R.de)}" max="${hoje}"></label><label class="f">Até<input type="date" id="relAte" value="${esc(R.ate)}" max="${hoje}"></label></div><p class="muted sm" style="margin:-4px 0 16px">Entram todos os treinos feitos entre as duas datas, incluindo o último dia.</p>` : `<label class="f">Período<select id="relPer">${L.map((p, i) => `<option value="${i}"${i === R.i ? ' selected' : ''}>${esc((p.rot ? p.rot + ' · ' : '') + p.txt)}</option>`).join('')}</select></label>`}
   ${(() => { const PL = (T.cur.dados.planos || []).filter(p => p.ex && p.ex.length); return PL.length > 1 ? `<label class="f">Treinos<select id="relTreino"><option value="">Todos os treinos (relatório geral)</option>${PL.map(p => `<option value="${esc(p.id)}"${R.plano === p.id ? ' selected' : ''}>Só o ${esc(p.name)}${p.desc ? ' · ' + esc(p.desc) : ''}</option>`).join('')}</select></label>` : ''; })()}
   <label class="f">Comentário do treinador (opcional)<textarea id="relObs" rows="3" placeholder="Ex.: Ótima semana! Na próxima, vamos subir a carga do agachamento.">${esc(R.obs || '')}</textarea></label>
-  <div class="stack"><button class="btn pri" data-act="relGerar">Gerar imagem</button><button class="btn ghost" data-act="close">Cancelar</button></div>`);
+  <div class="stack"><button class="btn pri" data-act="relGerar">Gerar PDF</button><button class="btn ghost" data-act="close">Cancelar</button></div>`);
 }
 function relLer() { const tr = $('#relTreino'); if (tr) ui.rel.plano = tr.value; const s = $('#relPer'), o = $('#relObs'), de = $('#relDe'), at = $('#relAte'); if (s) ui.rel.i = +s.value; if (o) ui.rel.obs = o.value; if (de && de.value) ui.rel.de = de.value; if (at && at.value) ui.rel.ate = at.value; }
 const slugArq = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -1327,15 +1327,15 @@ async function trocaEmTudo(aid, velho, novo, dados, hist, pularPlano, pularIdx) 
   }
   return { nf, ns };
 }
-/* relatório pronto: uma imagem só, já visível na própria tela */
+/* relatório pronto: só em PDF */
 function relProntoSheet() {
   const p = ui.relPdf; if (!p) return;
-  /* no iPhone o download entrega o link blob: (chega em branco): lá o arquivo sai só pela folha de compartilhar */
+  /* no iPhone, "Baixar" e "Abrir" entregam o link blob: (só existe dentro do app e chega em branco): lá o arquivo sai só pela folha de compartilhar */
   const soShare = ui.relShareOk && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   sheet(`<div class="fim-top"><span class="fim-ck">${CHECK}</span><div><div class="eyebrow">Relatório pronto</div><h2>${esc(ui.relNome || '')}</h2></div></div>
       <p class="muted" style="margin:0 0 16px">${ui.relInfo || ''}</p>
-      <img src="${p.url}" alt="Prévia do relatório" style="display:block;width:100%;height:auto;border-radius:10px;margin:0 0 16px">
-      <div class="stack">${ui.relShareOk ? `<button class="btn pri" data-act="relShare">${soShare ? 'Salvar ou enviar imagem' : 'Enviar (WhatsApp, e-mail…)'}</button>` : ''}${soShare ? '' : `<button class="btn ${ui.relShareOk ? 'ghost' : 'pri'}" data-act="relBaixar">Baixar</button>`}<button class="btn ghost" data-act="relAbrir">Gerar outro período</button></div>`);
+      <p class="note" style="margin:0 0 16px">PDF com ${p.paginas} página${p.paginas > 1 ? 's' : ''}.</p>
+      <div class="stack">${ui.relShareOk ? `<button class="btn pri" data-act="relShare">${soShare ? 'Salvar ou enviar PDF' : 'Enviar (WhatsApp, e-mail…)'}</button>` : ''}${soShare ? '' : `<button class="btn ${ui.relShareOk ? 'ghost' : 'pri'}" data-act="relBaixar">Baixar</button><button class="btn ghost" data-act="relVer">Abrir para conferir</button>`}<button class="btn ghost" data-act="relAbrir">Gerar outro período</button></div>`);
 }
 const A = {
   relAbrir: () => { if (!T.cur) return; ui.rel = { tipo: (ui.rel && ui.rel.tipo) || 'semana', i: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.i) || 0, obs: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.obs) || '', plano: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.plano) || '', de: ui.rel && ui.rel.de, ate: ui.rel && ui.rel.ate, aid: T.cur.aluno.id }; relSheet(); },
@@ -1344,7 +1344,7 @@ const A = {
     const c = T.cur; if (!c || !ui.rel) return; relLer();
     const R = ui.rel, P = R.tipo === 'livre' ? periodoLivre(R.de, R.ate) : periodos(R.tipo)[R.i] || periodos(R.tipo)[0];
     if (!P) return toast('Escolha as duas datas.');
-    if (b) { b.disabled = true; b.textContent = 'Gerando a imagem…'; }
+    if (b) { b.disabled = true; b.textContent = 'Gerando o PDF…'; }
     try {
       if (c.cardioLogs === undefined) { try { c.cardioLogs = await CD.loadLogs(c.aluno.id); } catch (e) { c.cardioLogs = []; } }
       const PL = (c.dados.planos || []).filter(p => p.ex && p.ex.length), pl = R.plano ? PL.find(p => p.id === R.plano) : null;
@@ -1352,18 +1352,19 @@ const A = {
       const metaT = pl ? (c.dados.meta || 4) / Math.max(1, PL.length) : c.dados.meta;
       const r = calcular({ hist: c.hist, planos: c.dados.planos, meta: metaT, alvoSemana: metaGrupos(pl ? [pl] : c.dados.planos, metaT, []), cardio: pl ? [] : c.cardioLogs, P, num, gk, grupos: gruposSessao, AQUEC, filtro: pl ? (h => (h.planId && h.planId === pl.id) || (!h.planId && h.name === pl.name)) : null });
       const treinador = (ME.treinador && ME.treinador.nome) || NOME_TREINADOR;
-      const { blob } = await gerarImagem({ aluno: c.aluno, P, r, obs: R.obs, treinador, fmt, U, num, AQUEC, treino: pl ? pl.name : null });
+      const { blob, paginas } = await gerarPdf({ aluno: c.aluno, P, r, obs: R.obs, treinador, fmt, U, num, AQUEC, treino: pl ? pl.name : null });
       if (T.cur !== c) return;
       if (ui.relPdf) URL.revokeObjectURL(ui.relPdf.url);
-      const nome = `relatorio-${pl ? slugArq(pl.name) + '-' : ''}${R.tipo === 'semana' ? 'semanal' : R.tipo === 'mes' ? 'mensal' : 'periodo'}-${slugArq(c.aluno.nome) || 'aluno'}-${new Date(P.ini).toLocaleDateString('sv')}.jpg`;
-      ui.relPdf = { file: new File([blob], nome, { type: 'image/jpeg' }), url: URL.createObjectURL(blob) };
+      const nome = `relatorio-${pl ? slugArq(pl.name) + '-' : ''}${R.tipo === 'semana' ? 'semanal' : R.tipo === 'mes' ? 'mensal' : 'periodo'}-${slugArq(c.aluno.nome) || 'aluno'}-${new Date(P.ini).toLocaleDateString('sv')}.pdf`;
+      ui.relPdf = { file: new File([blob], nome, { type: 'application/pdf' }), url: URL.createObjectURL(blob), paginas };
       let share = false; try { share = !!(navigator.canShare && navigator.canShare({ files: [ui.relPdf.file] })); } catch (e) { }
       ui.relInfo = `${pl ? esc(pl.name) + ' · ' : ''}${R.tipo === 'semana' ? 'Semanal' : R.tipo === 'mes' ? 'Mensal' : 'Período escolhido'} · ${esc(P.txt)}${r.n ? ` · ${r.n} treino${r.n > 1 ? 's' : ''}` : ''}`; ui.relNome = c.aluno.nome; ui.relShareOk = share;
       return relProntoSheet();
-    } catch (e) { toast('Não foi possível gerar a imagem. Tente de novo.'); if (b && b.isConnected) { b.disabled = false; b.textContent = 'Gerar imagem'; } }
+    } catch (e) { toast('Não foi possível gerar o PDF. Tente de novo.'); if (b && b.isConnected) { b.disabled = false; b.textContent = 'Gerar PDF'; } }
   },
   relShare: async () => { const p = ui.relPdf; if (!p) return; try { await navigator.share({ files: [p.file] }); } catch (e) { if (e && e.name !== 'AbortError') A.relBaixar(); } },
   relBaixar: () => { const p = ui.relPdf; if (!p) return; const a = document.createElement('a'); a.href = p.url; a.download = p.file.name; document.body.appendChild(a); a.click(); a.remove(); },
+  relVer: () => { const p = ui.relPdf; if (p) window.open(p.url, '_blank'); },
   tab: async d => {
     if (ME.role !== 'aluno') return; ui.view = d.v; ui.hm = ui.hm || 'list';
     if (d.v === 'anamnese' && !ui.anamEdit && (!S.anam || !S.anam.length)) { ui.anamDraft = {}; }
