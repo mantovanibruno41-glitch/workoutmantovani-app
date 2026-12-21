@@ -66,7 +66,7 @@ async function libMidiaDe(name, url) {
   try {
     if (own) { velho = own.midia; if (velho === url) return; const r = await ok(sb.from('exercicios_lib').update({ midia: url, atualizado_em: new Date().toISOString() }).eq('id', own.id).select().single()); LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); }
     else { const f = baseExata(name); if (!f) return; const ob = libBase(f); velho = ob && ob.midia; if (velho === url) return;
-      const r = ob ? await ok(sb.from('exercicios_lib').update({ midia: url, atualizado_em: new Date().toISOString() }).eq('id', ob.id).select().single()) : await ok(sb.from('exercicios_lib').insert({ base: f, nome: (GL.find(g => g[0] === f) || [])[1] || name, midia: url, oculto: false, atualizado_em: new Date().toISOString() }).select().single());
+      const r = ob ? await ok(sb.from('exercicios_lib').update({ midia: url, atualizado_em: new Date().toISOString() }).eq('id', ob.id).select().single()) : await ok(sb.from('exercicios_lib').insert({ base: f, nome: UP((GL.find(g => g[0] === f) || [])[1] || name), midia: url, oculto: false, atualizado_em: new Date().toISOString() }).select().single());
       LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); }
     Object.keys(libCache).forEach(k => delete libCache[k]);
     await propagaMidia(velho, url, name);
@@ -95,7 +95,7 @@ async function sincLib() {
     /* nome incompleto (começo de outro já conhecido), ex.: "Rema" enquanto digita "Remada…" */
     if (nomeIncompleto(k)) continue;
     libPend.add(k); const g = grupoDe(nm, e.g || '');
-    novos.push({ nome: nm, grupo: g !== 'Outros' ? g : null, grupo2: e.g2 && GRUPOS.includes(e.g2) && e.g2 !== g ? e.g2 : null, midia: okUrl(e.gif) && !midiaDeOutro(e.gif, k) ? e.gif : null, oculto: false, atualizado_em: new Date().toISOString() });
+    novos.push({ nome: UP(nm), grupo: g !== 'Outros' ? g : null, grupo2: e.g2 && GRUPOS.includes(e.g2) && e.g2 !== g ? e.g2 : null, midia: okUrl(e.gif) && !midiaDeOutro(e.gif, k) ? e.gif : null, oculto: false, atualizado_em: new Date().toISOString() });
   }
   if (!novos.length) return;
   try {
@@ -394,6 +394,7 @@ let plT = null, plBusy = false, plAgain = false;
 function savePlanos() { ui.saving = 'Salvando…'; setSaveSt(); clearTimeout(plT); plT = setTimeout(pushPlanos, 800); }
 async function pushPlanos() {
   if (!T.cur) return; if (plBusy) { plAgain = true; return; } plBusy = true;
+  (T.cur.dados.planos || []).forEach(p => (p.ex || []).forEach(e => { if (e.name) e.name = UP(e.name); }));
   try { await ok(sb.from('planos').upsert({ aluno_id: T.cur.aluno.id, dados: T.cur.dados, atualizado_em: new Date().toISOString() })); ui.saving = 'Salvo ✓'; }
   catch (e) { ui.saving = 'Erro ao salvar — ' + errMsg(e); }
   plBusy = false; setSaveSt(); if (plAgain) { plAgain = false; pushPlanos(); }
@@ -859,7 +860,7 @@ function libSheet() {
   <div class="stack"><button class="btn pri" data-act="libSalvar">Salvar</button>${padrao ? `<button class="btn ghost" data-act="libOcultar">${D.oculto ? 'Mostrar na busca' : 'Ocultar da busca'}</button><button class="btn danger" data-act="libExcluir">Excluir exercício</button>${D.id ? '<button class="link mute" data-act="libRestaurar">Restaurar original</button>' : ''}` : D.id ? '<button class="btn danger" data-act="libExcluir">Excluir exercício</button>' : ''}<button class="btn ghost" data-act="close">Cancelar</button></div>`);
 }
 async function libGravar(extra) {
-  const D = { ...ui.lb, ...(extra || {}) }; const nome = (D.nome || '').trim(); if (!nome) return toast('Dê um nome ao exercício.');
+  const D = { ...ui.lb, ...(extra || {}) }; const nome = UP((D.nome || '').trim()); if (!nome) return toast('Dê um nome ao exercício.');
   if (!D.base && LIBX.some(x => !x.base && x.id !== D.id && norm(x.nome) === norm(nome))) return toast('Já existe um exercício seu com esse nome.');
   const row = { nome, grupo: D.grupo || null, grupo2: D.grupo2 && D.grupo2 !== D.grupo ? D.grupo2 : null, midia: okUrl(D.midia) ? D.midia : null, apelidos: (D.apelidos || '').trim() || null, oculto: !!D.oculto, excluido: !!D.excluido, base: D.base || null, atualizado_em: new Date().toISOString() };
   try {
@@ -1103,7 +1104,7 @@ function startPlan(id) {
   rest = null; saveEstado(); ui.view = 'workout'; render(); scrollTo(0, 0);
 }
 async function finish() {
-  const a = S.active, ex = a.ex.map(e => ({ name: e.name, g: e.g || grupoDe(e.name, ''), ...(e.g2 ? { g2: e.g2 } : {}), sets: e.sets.filter(s => s.done).map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; if (String(s.m).startsWith('c_')) o.mn = mNome(s); } return o; }) })).filter(e => e.sets.length);
+  const a = S.active, ex = a.ex.map(e => ({ name: UP(e.name), g: e.g || grupoDe(e.name, ''), ...(e.g2 ? { g2: e.g2 } : {}), sets: e.sets.filter(s => s.done).map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; if (String(s.m).startsWith('c_')) o.mn = mNome(s); } return o; }) })).filter(e => e.sets.length);
   if (!ex.length) { sheet(`<h2>Nenhuma série concluída</h2><p class="muted">Marque o ✓ nas séries feitas antes de finalizar.</p><div class="stack"><button class="btn pri" data-act="close">Voltar ao treino</button><button class="btn danger" data-act="discard">Descartar treino</button></div>`); return; }
   const prs = []; ex.forEach(e => { let old = 0, seen = false; S.history.forEach(h => h.ex.forEach(x => { if (gk(x.name) === gk(e.name)) { seen = true; x.sets.forEach(s => old = Math.max(old, num(s.kg))); } })); const m = Math.max(...e.sets.map(s => s.kg)); if (seen && m > old) prs.push({ n: U(e.name), kg: m, d: m - old }); });
   const ant = S.history.find(x => (a.planId && x.planId === a.planId) || gk(x.name) === gk(a.name));
@@ -1312,7 +1313,7 @@ async function libGrupos(nome, g, g2) {
   try {
     let r;
     if (alvo) { if (alvo.grupo === g && (alvo.grupo2 || null) === g2) return; r = await ok(sb.from('exercicios_lib').update({ grupo: g, grupo2: g2, atualizado_em: new Date().toISOString() }).eq('id', alvo.id).select().single()); }
-    else { const gl = f && GL.find(x => x[0] === f); r = await ok(sb.from('exercicios_lib').insert({ nome: gl ? gl[1] : String(nome).trim(), base: f || null, grupo: g, grupo2: g2, atualizado_em: new Date().toISOString() }).select().single()); }
+    else { const gl = f && GL.find(x => x[0] === f); r = await ok(sb.from('exercicios_lib').insert({ nome: UP(gl ? gl[1] : String(nome).trim()), base: f || null, grupo: g, grupo2: g2, atualizado_em: new Date().toISOString() }).select().single()); }
     if (r) { LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); Object.keys(libCache).forEach(k => delete libCache[k]); }
   } catch (e) { }
 }
@@ -1486,7 +1487,7 @@ const A = {
   edHDel: d => { ui.edH.ex[+d.ei].sets.splice(+d.si, 1); edHSheet(true); },
   edHSave: async () => {
     const E = ui.edH; if (!E) return; const trocas = E.ex.filter(e => e.troca && gk(e.troca) !== gk(e.name)).map(e => [e.troca, e.name]), gruposMao = E.ex.filter(e => e.gEdit).map(e => [e.name, e.g, e.g2]);
-    const nome = (E.nome || '').trim() || 'Treino', ex = E.ex.map(({ troca, ...e }) => ({ ...e, g2: e.g2 && e.g2 !== e.g ? e.g2 : undefined, sets: e.sets.map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; if (s.mn) o.mn = s.mn; } return o; }).filter(s => s.reps > 0) })).filter(e => e.sets.length);
+    const nome = (E.nome || '').trim() || 'Treino', ex = E.ex.map(({ troca, ...e }) => ({ ...e, name: UP(e.name), g2: e.g2 && e.g2 !== e.g ? e.g2 : undefined, sets: e.sets.map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; if (s.mn) o.mn = s.mn; } return o; }).filter(s => s.reps > 0) })).filter(e => e.sets.length);
     if (!ex.length) { toast('Deixe pelo menos uma série com repetições.'); return; }
     const isAluno = ME.role === 'aluno', H = isAluno ? S.history : T.cur.hist, h = H.find(x => x.id === E.id); if (!h) return;
     const nh = { ...h, ex, name: nome }, volume = Math.round(vol(nh)), pend = isAluno && pending.find(p => p.id === E.id);
