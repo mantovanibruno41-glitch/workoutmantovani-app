@@ -415,7 +415,7 @@ async function criarAluno(f) {
   if (error) throw error;
   if (!data.user || (data.user.identities && data.user.identities.length === 0)) throw new Error('Esse e-mail já tem uma conta.');
   const semConfirmar = !!data.session;
-  const row = await ok(sb.from('alunos').insert({ treinador_id: ME.user.id, user_id: data.user.id, nome: f.nome, email: f.email, objetivo: f.objetivo, telefone: f.telefone }).select().single());
+  const row = await ok(sb.from('alunos').insert({ treinador_id: ME.user.id, user_id: data.user.id, nome: f.nome, email: f.email, objetivo: f.objetivo, telefone: f.telefone, sexo: f.sexo || null }).select().single());
   let dados = { meta: 4, planos: [] };
   if (f.modelo === 'abc') dados = MODELO();
   else if (f.modelo && f.modelo.startsWith('copy:')) { const src = await ok(sb.from('planos').select('dados').eq('aluno_id', f.modelo.slice(5)).maybeSingle()); if (src && src.dados) dados = JSON.parse(JSON.stringify(src.dados)); }
@@ -531,7 +531,7 @@ function vHome() {
   ${constancia()}
   ${S.anam && !S.anam.length ? `<div class="card cta-an"><div><h3>Anamnese pendente</h3><p class="muted sm">Seu treinador usa essas informações para ajustar o treino com segurança.</p></div><button class="btn pri small" data-act="tab" data-v="anamnese">Preencher</button></div>` : ''}
   ${CD.painelHome(S)}
-  ${volCard(S.history, S.plans, S.goal, { id: ME.aluno && ME.aluno.id, anam: S.anam, medidas: S.medidas })}
+  ${volCard(S.history, S.plans, S.goal, { id: ME.aluno && ME.aluno.id, sexo: ME.aluno && ME.aluno.sexo, anam: S.anam, medidas: S.medidas })}
   ${S.plans.length ? `<div class="sec"><h2>Seus treinos</h2></div>${planList()}` : ''}`;
 }
 function planList() {
@@ -722,10 +722,10 @@ function vAluno() {
     const rp7 = c.hist.filter(h => h.rpe && h.start >= weekStart()), sn7 = c.hist.filter(h => h.sono && h.start >= weekStart());
     const esf = rp7.length || sn7.length ? `<div class="card stats s3 esf" style="margin-bottom:16px"><div class="stat"><div class="lb">Esforço médio</div><div class="big">${rp7.length ? (rp7.reduce((n, h) => n + h.rpe, 0) / rp7.length).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—'}<small>/10</small></div></div><div class="stat"><div class="lb">Dormiu mal</div><div class="big">${sn7.filter(h => h.sono === 'mal').length}<small>de ${sn7.length}</small></div></div><div class="stat"><div class="lb">Treinos</div><div class="big">${c.hist.filter(h => h.start >= weekStart()).length}<small>na semana</small></div></div></div>` : '';
     const rel = '';
-    return head + rel + esf + (c.ativo ? `<div class="card" style="margin-bottom:16px"><span class="dot on"></span>Treinando agora: <b>${esc(c.ativo.name || '')}</b></div>` : '') + volCard(c.hist, c.dados.planos, c.dados.meta, { id: c.aluno.id, anam: c.anam, medidas: c.medidas, carrega: c.anam == null }) + '<div style="height:24px"></div>' + histView(c.hist, true) +
+    return head + rel + esf + (c.ativo ? `<div class="card" style="margin-bottom:16px"><span class="dot on"></span>Treinando agora: <b>${esc(c.ativo.name || '')}</b></div>` : '') + volCard(c.hist, c.dados.planos, c.dados.meta, { id: c.aluno.id, sexo: c.aluno.sexo, anam: c.anam, medidas: c.medidas, carrega: !c.aluno.sexo && c.anam == null }) + '<div style="height:24px"></div>' + histView(c.hist, true) +
       (notas.length ? `<div class="sec" style="margin-top:24px"><h2>Notas do aluno</h2></div><div class="card sess-b notes-ro" style="padding-top:4px">${notas.map(([k, n]) => `<div class="exr"><span>${esc(U(k))}</span><span>${esc([n.ajuste && 'Ajuste: ' + n.ajuste, n.obs && 'Obs.: ' + n.obs].filter(Boolean).join('\n'))}</span></div>`).join('')}</div>` : '');
   }
-  if (ui.atab === 'dados') return head + `<div class="fields"><label class="f">Nome<input data-af="nome" value="${esc(a.nome)}"></label><label class="f">Objetivo<input data-af="objetivo" value="${esc(a.objetivo || '')}" placeholder="Ex.: hipertrofia, emagrecimento"></label><label class="f">WhatsApp (com DDD)<input data-af="telefone" inputmode="tel" value="${esc(a.telefone || '')}" placeholder="11 99999-9999"></label><label class="f">E-mail de login<input value="${esc(a.email)}" disabled></label></div>
+  if (ui.atab === 'dados') return head + `<div class="fields"><label class="f">Nome<input data-af="nome" value="${esc(a.nome)}"></label><label class="f">Sexo<select data-af="sexo"><option value="">Não informado</option><option value="F"${a.sexo === 'F' ? ' selected' : ''}>Feminino</option><option value="M"${a.sexo === 'M' ? ' selected' : ''}>Masculino</option></select></label><label class="f">Objetivo<input data-af="objetivo" value="${esc(a.objetivo || '')}" placeholder="Ex.: hipertrofia, emagrecimento"></label><label class="f">WhatsApp (com DDD)<input data-af="telefone" inputmode="tel" value="${esc(a.telefone || '')}" placeholder="11 99999-9999"></label><label class="f">E-mail de login<input value="${esc(a.email)}" disabled></label></div>
   <button class="btn pri wide" data-act="saveAluno">Salvar dados</button>
   <div class="list" style="margin-top:24px"><button class="btn ghost wide" data-act="resetPass">Gerar nova senha e enviar</button><button class="btn ghost wide" data-act="toggleAtivo">${a.ativo ? 'Pausar acesso do aluno' : 'Reativar acesso do aluno'}</button><button class="btn danger wide" data-act="delAluno">Excluir aluno</button></div>`;
   const P = c.dados.planos;
@@ -1271,9 +1271,9 @@ async function modelosSheet() {
 }
 /* mapa do corpo: ilustração em grafite (masculina ou feminina); cada grupo acende em amarelo conforme a meta semanal de séries */
 const BMIMG = { M: ['img/corpo-base.webp', 'img/corpo-ama.webp'], F: ['img/corpo-base-f.webp', 'img/corpo-ama-f.webp'] };
-/* sexo do aluno: escolha feita no mapa > avaliação física > anamnese; sem informação, masculino */
+/* sexo do aluno: cadastro > avaliação física > anamnese; sem informação, masculino */
 function bmSexo(q) {
-  q = q || {}; try { const v = q.id && localStorage.getItem('mt:bmsx:' + q.id); if (v === 'M' || v === 'F') return v; } catch (e) { }
+  q = q || {}; if (q.sexo === 'M' || q.sexo === 'F') return q.sexo;
   const m = (q.medidas || []).find(x => x.sexo === 'M' || x.sexo === 'F'); if (m) return m.sexo;
   const d = ((q.anam || [])[0] || {}).dados || {}; return d.sexo === 'Feminino' ? 'F' : 'M';
 }
@@ -1283,8 +1283,7 @@ function mapaCorpo(done, alvo, quem) {
   const sx = bmSexo(quem), P = BMP[sx] || BMP.M, [base, ama] = BMIMG[P === BMP.M ? 'M' : sx], [w, h] = P._wh || [820, 1058];
   const op = g => { const a = alvo[g] || 0, s = (done[g] || {}).s || 0; if (!a) return s ? .2 : 0; const p = Math.min(1, s / a); return p >= 1 ? 1 : +(.22 + p * .6).toFixed(2); };
   const G = Object.keys(P).filter(g => g !== '_wh');
-  const sw = `<div class="seg bm-sx" role="group" aria-label="Modelo do mapa">${[['M', 'Masculino'], ['F', 'Feminino']].map(([k, l]) => `<button class="${sx === k ? 'on' : ''}" data-act="bmSexo" data-v="${k}" data-id="${esc((quem && quem.id) || '')}" aria-pressed="${sx === k}">${l}</button>`).join('')}</div>`;
-  return `${sw}<div class="bmap"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Mapa do corpo, frente e costas"><defs>${G.map((g, i) => `<clipPath id="bmc${i}"><path d="${P[g]}"/></clipPath>`).join('')}</defs><image href="${base}" width="${w}" height="${h}"/>${G.map((g, i) => { const o = op(g); return `<g class="bm-g${o >= 1 ? ' ok' : ''}" data-act="bmInfo" data-g="${esc(g)}" tabindex="0" role="button" aria-label="${esc(g)}">${o ? `<image href="${ama}" width="${w}" height="${h}" clip-path="url(#bmc${i})" opacity="${o}"/>` : ''}<path d="${P[g]}"/></g>`; }).join('')}</svg><div class="bm-cap"><span>Frente</span><span>Costas</span></div></div><div class="bm-lg"><span><i class="bm-p"></i>Em andamento</span><span><i class="bm-ok"></i>Meta batida</span><span><i class="bm-n"></i>Sem meta</span></div>`;
+  return `<div class="bmap"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Mapa do corpo, frente e costas"><defs>${G.map((g, i) => `<clipPath id="bmc${i}"><path d="${P[g]}"/></clipPath>`).join('')}</defs><image href="${base}" width="${w}" height="${h}"/>${G.map((g, i) => { const o = op(g); return `<g class="bm-g${o >= 1 ? ' ok' : ''}" data-act="bmInfo" data-g="${esc(g)}" tabindex="0" role="button" aria-label="${esc(g)}">${o ? `<image href="${ama}" width="${w}" height="${h}" clip-path="url(#bmc${i})" opacity="${o}"/>` : ''}<path d="${P[g]}"/></g>`; }).join('')}</svg><div class="bm-cap"><span>Frente</span><span>Costas</span></div></div><div class="bm-lg"><span><i class="bm-p"></i>Em andamento</span><span><i class="bm-ok"></i>Meta batida</span><span><i class="bm-n"></i>Sem meta</span></div>`;
 }
 /* troca de exercício pelo treinador: vale para a ficha inteira (todos os treinos A, B, C…) e para o histórico do aluno */
 /* grupos corrigidos à mão passam a valer para o exercício na biblioteca */
@@ -1433,7 +1432,6 @@ const A = {
   cqShare: async d => { const f = await storyConquista(d.id); if (!f) return toast('Não foi possível gerar a imagem.'); try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; } const u = URL.createObjectURL(f), a2 = document.createElement('a'); a2.href = u; a2.download = f.name; a2.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); },
   rpeSet: d => { document.querySelectorAll('#sheet .rpe').forEach(b => { const on = b.dataset.v === d.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); salvaSessao('rpe', +d.v); },
   sonoSet: d => { document.querySelectorAll('#sheet .sono').forEach(b => { const on = b.dataset.v === d.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); salvaSessao('sono', d.v); },
-  bmSexo: d => { try { if (d.id) localStorage.setItem('mt:bmsx:' + d.id, d.v); } catch (e) { } keepRender(); },
   vgModo: d => { ui.vgm = d.v; try { localStorage.setItem('mt:vgm', d.v); } catch (e) { } keepRender(); },
   bmInfo: d => { const c = ME.role === 'aluno' ? null : T.cur; const md = c ? metaData(c.hist, c.dados.planos, c.dados.meta) : metaData(S.history, S.plans, S.goal); const o = md.done[d.g] || { s: 0 }, a = md.alvo[d.g] || 0; toast(a ? `${d.g}: ${o.s} de ${a} séries nesta semana` : `${d.g}: ${o.s} ${o.s === 1 ? 'série' : 'séries'} nesta semana, sem meta na ficha`); },
   alFiltro: d => { ui.alf = ui.alf === d.v ? '' : d.v; render(); },
@@ -1525,10 +1523,10 @@ const A = {
     try { if (d.v === 'fotos' && c.fotos == null) { c.fotos = await X.loadFotos(c.aluno.id); render(); } if (d.v === 'anam' && c.anam == null) { c.anam = await X.loadAnam(c.aluno.id); render(); } }
     catch (e) { if (d.v === 'fotos') c.fotos = []; else c.anam = []; toast('Não consegui carregar: ' + errMsg(e)); render(); }
   },
-  novoAluno: () => sheet(`<h2>Novo aluno</h2><form id="fNovo" class="fields" style="margin-top:16px"><label class="f">Nome completo<input id="naNome" required></label><label class="f">E-mail (será o login)<input id="naEmail" type="email" inputmode="email" required></label><label class="f">WhatsApp (com DDD)<input id="naTel" inputmode="tel" placeholder="11 99999-9999"></label><label class="f">Objetivo<input id="naObj" placeholder="Ex.: hipertrofia"></label>
+  novoAluno: () => sheet(`<h2>Novo aluno</h2><form id="fNovo" class="fields" style="margin-top:16px"><label class="f">Nome completo<input id="naNome" required></label><label class="f">E-mail (será o login)<input id="naEmail" type="email" inputmode="email" required></label><label class="f">WhatsApp (com DDD)<input id="naTel" inputmode="tel" placeholder="11 99999-9999"></label><label class="f">Sexo<select id="naSexo" required><option value="">Selecione</option><option value="F">Feminino</option><option value="M">Masculino</option></select></label><label class="f">Objetivo<input id="naObj" placeholder="Ex.: hipertrofia"></label>
     <label class="f">Começar com<select id="naMod"><option value="vazio">Treino em branco</option><option value="abc">Modelo ABC (exemplo)</option>${T.alunos.map(a => `<option value="copy:${esc(a.id)}">Copiar de ${esc(a.nome)}</option>`).join('')}</select></label>
     <p class="err" id="naErr"></p><button class="btn pri wide" type="submit">Cadastrar e gerar acesso</button><button class="btn ghost wide" type="button" data-act="close">Cancelar</button></form>`),
-  saveAluno: async () => { const a = T.cur.aluno, f = {}; document.querySelectorAll('[data-af]').forEach(i => f[i.dataset.af] = i.value.trim()); if (!f.nome) return toast('O nome não pode ficar vazio.');
+  saveAluno: async () => { const a = T.cur.aluno, f = {}; document.querySelectorAll('[data-af]').forEach(i => f[i.dataset.af] = i.value.trim()); if ('sexo' in f) f.sexo = f.sexo || null; if (!f.nome) return toast('O nome não pode ficar vazio.');
     try { const r = await ok(sb.from('alunos').update(f).eq('id', a.id).select().single()); Object.assign(a, r); const i = T.alunos.findIndex(x => x.id === a.id); if (i >= 0) T.alunos[i] = a; toast('Dados salvos.'); render(); } catch (e) { toast(errMsg(e)); } },
   resetPass: async () => { const a = T.cur.aluno, senha = genPass(); try { await ok(sb.rpc('redefinir_senha_aluno', { p_aluno: a.id, p_senha: senha })); a.trocar_senha = true; conviteSheet(a, senha, false); } catch (e) { toast(errMsg(e)); } },
   toggleAtivo: async () => { const a = T.cur.aluno; try { const r = await ok(sb.from('alunos').update({ ativo: !a.ativo }).eq('id', a.id).select().single()); Object.assign(a, r); toast(a.ativo ? 'Acesso reativado.' : 'Acesso pausado.'); render(); } catch (e) { toast(errMsg(e)); } },
@@ -1700,7 +1698,7 @@ document.addEventListener('submit', async e => {
       await ok(sb.rpc('senha_trocada')); ME.aluno.trocar_senha = false; toast('Senha salva.'); await loadAluno(); ui.view = 'home'; render();
     }
     else if (f.id === 'fNovo') {
-      const v = { nome: $('#naNome').value.trim(), email: $('#naEmail').value.trim().toLowerCase(), telefone: $('#naTel').value.trim(), objetivo: $('#naObj').value.trim(), modelo: $('#naMod').value };
+      const v = { nome: $('#naNome').value.trim(), email: $('#naEmail').value.trim().toLowerCase(), telefone: $('#naTel').value.trim(), objetivo: $('#naObj').value.trim(), sexo: $('#naSexo').value || null, modelo: $('#naMod').value };
       const r = await criarAluno(v); T.alunos.push(r.row); T.alunos.sort((a, b) => a.nome.localeCompare(b.nome)); render();
       conviteSheet(r.row, r.senha, true, r.semConfirmar ? '' : 'Atenção: o Supabase está pedindo confirmação de e-mail, então o aluno ainda não consegue entrar. Desative “Confirm email” (veja o guia).');
       return;
