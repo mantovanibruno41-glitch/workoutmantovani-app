@@ -873,6 +873,15 @@ async function libGravar(extra) {
 }
 
 /* ================= render ================= */
+/* abertura animada: fica o tempo de completar, sai quando a tela está pronta (ou ao toque) */
+function fechaAbertura(agora) {
+  const el = document.getElementById('abertura'); if (!el || el.dataset.fim) return;
+  el.dataset.fim = '1';
+  const falta = agora || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0, 1800 - performance.now());
+  setTimeout(() => { el.classList.add('pronto'); setTimeout(() => { el.classList.add('sai'); setTimeout(() => el.remove(), 400); }, 220); }, falta);
+}
+document.getElementById('abertura')?.addEventListener('click', () => fechaAbertura(true));
+setTimeout(() => fechaAbertura(true), 4500);
 const chartRO = new ResizeObserver(() => drawChart());
 /* ================= modo presencial: o treinador conduz o treino do aluno no próprio aparelho ================= */
 const presBar = () => `<div class="pres-bar" role="status"><span class="dot on"></span><span>Presencial com <b>${esc(ME.aluno ? ME.aluno.nome : '')}</b></span><button class="link" data-act="presSair">Encerrar</button></div>`;
@@ -903,6 +912,7 @@ function render() {
   if (entra) { void M.offsetWidth; M.classList.add('enter'); }
   document.body.classList.toggle('wk-on', v === 'workout' && !!S.active);
   telaAcesa(v === 'workout' && !!S.active);
+  if (v !== 'loading') fechaAbertura();
   depoisDoRender(entra); if (entra) contaNumeros(M);
   /* o campo com foco pode ter sido trocado pela nova tela sem aviso de 'perdeu o foco' (iPhone): devolve a barra de abas */
   const fa = document.activeElement; if (!fa || fa === document.body || !fa.isConnected || !fa.matches('input, textarea')) document.body.classList.remove('kb');

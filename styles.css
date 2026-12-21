@@ -770,6 +770,37 @@ body.kb .cmp-bar{bottom:calc(env(safe-area-inset-bottom) + 8px)}
 @keyframes spIn{from{opacity:0;transform:scale(.96)}}
 @keyframes spFita{0%{transform:scaleX(0)}55%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
 
+/* abertura animada: as peças da marca se encaixam, a placa abre e a barra de carregamento enche */
+.ab{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:#141415;overflow:hidden;cursor:pointer;animation:abSeguro 0s 9s forwards;transition:opacity .32s var(--ease),visibility 0s .32s}
+.ab.sai{opacity:0;visibility:hidden;pointer-events:none}
+.ab.sai .ab-logo,.ab.sai .ab-barra{transform:scale(1.12);transition:transform .32s var(--ease)}
+.ab-luz{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;background:radial-gradient(closest-side,rgba(255,222,0,.17),rgba(255,222,0,0) 62%);animation:abLuz 1.1s var(--ease) .5s both}
+.ab-logo{position:relative;width:min(78vw,320px);aspect-ratio:640/229}
+.ab-mk{display:block;width:100%;height:100%;overflow:visible}
+.ab-mk .p1{animation:abP1 .6s var(--ease) .05s both}
+.ab-mk .p2{animation:abP2 .6s var(--ease) .14s both}
+.ab-mk .p3{animation:abP3 .45s var(--ease-sheet) .34s both}
+.ab-onda{position:absolute;left:17.4%;top:50%;width:52%;aspect-ratio:216/224;margin:-26.8% 0 0 -26%;overflow:visible;fill:none;stroke:#ffde00;stroke-width:3;opacity:0;animation:abOnda .7s var(--ease) .62s forwards}
+.ab-logo img{position:absolute;inset:0;width:100%;height:100%}
+.ab-n1{animation:abN1 .5s var(--ease-sheet) .66s both}
+.ab-n2{animation:abN2 .55s var(--ease) .9s both}
+.ab-barra{position:relative;width:min(56vw,220px);height:5px;border-radius:3px;background:rgba(255,222,0,.16);overflow:hidden;animation:fade .3s var(--ease) .55s both}
+.ab-barra i,.ab-barra::after{content:"";position:absolute;inset:0;background:var(--acc);border-radius:3px;transform-origin:left}
+.ab-barra i{animation:abEnche 2.4s var(--ease) .6s both}
+.ab-barra::after{transform:scaleX(0);transition:transform .22s var(--ease)}
+.ab.pronto .ab-barra::after{transform:none}
+@keyframes abP1{from{opacity:0;transform:translate(-90px,52px)}}
+@keyframes abP2{from{opacity:0;transform:translate(90px,-52px)}}
+@keyframes abP3{from{opacity:0;transform:translateY(-90px)}}
+@keyframes abOnda{0%{opacity:.9;transform:scale(.9)}100%{opacity:0;transform:scale(2.3)}}
+@keyframes abLuz{0%{opacity:0;transform:scale(.5)}40%{opacity:1}100%{opacity:.6;transform:scale(1)}}
+@keyframes abN1{from{clip-path:inset(0 60% 0 40%)}to{clip-path:inset(0 0 42% 40%)}}
+.ab-n1{clip-path:inset(0 0 42% 40%)}
+.ab-n2{clip-path:inset(60% 0 0 40%)}
+@keyframes abN2{from{opacity:0;transform:translateY(-12px)}}
+@keyframes abEnche{from{transform:scaleX(0)}to{transform:scaleX(.92)}}
+@keyframes abSeguro{to{visibility:hidden;pointer-events:none}}
+
 /* =========================================================
    26. Auditoria (dez/2026): navegação, Início e consistência
    ========================================================= */
