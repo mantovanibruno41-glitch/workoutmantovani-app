@@ -30,3 +30,6 @@ Números grandes e finos em Oswald carregam a informação; Barlow sussurra os r
 | fundo | #f5f5f3 | cartões |
 | acento | #ffde00 | destaque (uso raro) |
 | sobe / desce | #167a4a / #b3261e | variações |
+
+- **Tamanho das páginas:** canvas de 1240 × 1754 (escala 1). Em 1984 × 2806 o PDF salvo no iPhone abria em branco.
+- **Leitura no celular:** números, datas e rótulos dos gráficos com 22 px ou mais (página de 1240 px).
