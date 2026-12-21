@@ -1,5 +1,5 @@
-// Relatório do aluno em PDF (semanal ou mensal), gerado pelo treinador quando precisar.
-// Desenha as páginas A4 em canvas e monta o PDF no próprio aparelho: não depende de biblioteca nem de servidor.
+// Relatório do aluno em imagem única (JPG) (semanal ou mensal), gerado pelo treinador quando precisar.
+// Desenha as páginas A4 em canvas e monta a imagem no próprio aparelho: não depende de biblioteca nem de servidor.
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MESL = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const DSEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -114,39 +114,15 @@ export function calcular({ hist, planos, meta, alvoSemana, cardio, P, num, gk, g
   return r;
 }
 
-function montarPdf(paginas, titulo) {
-  const enc = new TextEncoder(), partes = [], offs = [];
-  let tam = 0;
-  const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; partes.push(b); tam += b.length; };
-  const obj = (i, corpo) => { offs[i] = tam; put(`${i} 0 obj\n`); corpo(); put('\nendobj\n'); };
-  const pw = 595.28, ph = 841.89, n = paginas.length, kids = paginas.map((_, i) => `${4 + i * 3} 0 R`).join(' ');
-  const txtPdf = s => '(' + String(s).replace(/[^\x20-\x7e]/g, c => ({ 'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'é': 'e', 'ê': 'e', 'í': 'i', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ú': 'u', 'ç': 'c', 'Á': 'A', 'É': 'E', 'Í': 'I', 'Ó': 'O', 'Ú': 'U', 'Ç': 'C' }[c] || ' ')).replace(/[()\\]/g, '\\$&') + ')';
-  put('%PDF-1.4\n'); put(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
-  obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
-  obj(2, () => put(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
-  obj(3, () => put(`<< /Title ${txtPdf(titulo)} /Producer (Mantovani Team) /CreationDate (D:${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}) >>`));
-  paginas.forEach((pg, i) => {
-    const o = 4 + i * 3, cs = `q ${pw} 0 0 ${ph} 0 0 cm /Im${i} Do Q`;
-    obj(o, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im${i} ${o + 2} 0 R >> >> /Contents ${o + 1} 0 R >>`));
-    obj(o + 1, () => put(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
-    obj(o + 2, () => { put(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`); put(pg.bytes); put('\nendstream'); });
-  });
-  const total = 4 + n * 3, xref = tam;
-  put(`xref\n0 ${total}\n0000000000 65535 f \n`);
-  for (let i = 1; i < total; i++) put(String(offs[i]).padStart(10, '0') + ' 00000 n \n');
-  put(`trailer\n<< /Size ${total} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-  return new Blob(partes, { type: 'application/pdf' });
-}
-
-/* ---------- PDF: uma imagem JPEG por página A4 ----------
+/* ---------- imagem única: páginas A4 desenhadas e empilhadas num JPG ----------
    Direção visual ("Caderno de evolução", ver RELATORIO-DESIGN.md):
    papel branco, tinta quase preta, cinza-névoa para o que é secundário e o amarelo da marca só para destacar o que importa.
    Cada bloco é medido antes de desenhar e nunca é partido entre páginas; cada número aparece uma vez só. */
-export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC = [], treino = null, logoSrc = 'logo.png' }) {
+export async function gerarImagem({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC = [], treino = null, logoSrc = 'logo.png' }) {
   const ESC = 1.6, W = 1240, H = 1754, MG = 104, CW = W - 2 * MG, BASE = H - 140;
   const C = { barra: '#55555d', dest: '#ffd400', tinta: '#141415', graf: '#3a3a3f', sec: '#55555c', mut: '#8e8e96', nev: '#c9c9cf', linha: '#e6e6ea', fundo: '#f5f5f3', acc: '#ffde00', ouro: '#b89a00', sobe: '#167a4a', desce: '#b3261e' };
-  const OS = 'Oswald, Impact, sans-serif', BA = 'Barlow, system-ui, sans-serif';
-  try { await Promise.all(['500 60px Oswald', '300 60px Oswald', '600 30px Barlow', '400 30px Barlow', '500 30px Barlow'].map(f => document.fonts.load(f))); } catch (e) { }
+  const OS = "'Bebas Neue', Impact, sans-serif", BA = 'Poppins, system-ui, sans-serif';
+  try { await Promise.all(["400 60px 'Bebas Neue'", '400 30px Poppins', '500 30px Poppins', '600 30px Poppins'].map(f => document.fonts.load(f))); } catch (e) { }
   const logo = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = logoSrc; });
   const hm = ms => { const m = Math.round(ms / 6e4); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${p2(m % 60)}`; };
   const pct = (a, b) => b ? Math.round((a - b) / b * 100) : null;
@@ -178,18 +154,18 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
       g.fillStyle = C.tinta; g.fillRect(0, 0, W, 300); g.fillStyle = C.acc; g.fillRect(0, 300, W, 8);
       if (logo) { const lh = 132, lw = lh * logo.width / logo.height; g.drawImage(logo, MG - 6, 84, lw, lh); }
       txt(treino ? `${treino} · ${tipoTxt}` : tipoTxt, W - MG, 120, `600 22px ${BA}`, C.acc, 'right');
-      txt(P.txt, W - MG, 182, cabe(P.txt, `300 54px ${OS}`, 600), '#f2f2f2', 'right');
+      txt(P.txt, W - MG, 182, cabe(P.txt, `400 62px ${OS}`, 600), '#f2f2f2', 'right');
       txt(r.parcial ? `Em andamento · dados até ${dmy(r.ate)}` : `Gerado em ${dmy(Date.now())}`, W - MG, 226, `400 21px ${BA}`, '#9d9da4', 'right');
       y = 392;
       txt('Aluno', MG, y - 22, `600 19px ${BA}`, C.mut);
-      const nm = U(aluno.nome || 'Aluno'); txt(nm, MG, y + 52, cabe(nm, `500 70px ${OS}`, CW - 360), C.tinta);
+      const nm = U(aluno.nome || 'Aluno'); txt(nm, MG, y + 52, cabe(nm, `400 80px ${OS}`, CW - 360), C.tinta);
       txt('Treinador', W - MG, y - 22, `600 19px ${BA}`, C.mut, 'right'); txt(treinador, W - MG, y + 22, `500 28px ${BA}`, C.tinta, 'right');
       y += 52; if (aluno.objetivo) { y += 44; txt(corta(aluno.objetivo, `400 25px ${BA}`, CW), MG, y, `400 25px ${BA}`, C.sec); }
       y += 58;
     } else {
       g.fillStyle = C.tinta; g.fillRect(0, 0, W, 104); g.fillStyle = C.acc; g.fillRect(0, 104, W, 5);
       if (logo) { const lh = 64, lw = lh * logo.width / logo.height; g.drawImage(logo, MG - 4, 20, lw, lh); }
-      const cab2 = `${U(aluno.nome || '')} · ${treino ? treino + ' · ' : ''}${P.txt}`; txt(cab2, W - MG, 64, cabe(cab2, `500 26px ${OS}`, 700), '#ededed', 'right');
+      const cab2 = `${U(aluno.nome || '')} · ${treino ? treino + ' · ' : ''}${P.txt}`; txt(cab2, W - MG, 64, cabe(cab2, `400 30px ${OS}`, 700), '#ededed', 'right');
       y = 178;
     }
   }
@@ -198,7 +174,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
   const titulo = (t, sub) => {
     y += 24;
     g.fillStyle = C.acc; g.fillRect(MG, y - 28, 8, 34);
-    txt(t, MG + 24, y, `500 34px ${OS}`, C.tinta);
+    txt(t, MG + 24, y, `400 39px ${OS}`, C.tinta);
     if (sub) txt(sub, W - MG, y - 2, `400 20px ${BA}`, C.mut, 'right');
     y += 30;
   };
@@ -224,8 +200,8 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
       const x = MG + i * kw + (i ? 28 : 0);
       if (i) { g.fillStyle = C.linha; g.fillRect(MG + i * kw, y + 26, 2, kh - 46); }
       txt(l, x, y + 48, `600 19px ${BA}`, C.mut);
-      txt(v, x, y + 118, cabe(v, `400 64px ${OS}`, kw - 40, 30), C.tinta);
-      if (dvv !== undefined) seta(dvv, x, y + 152, 'left', 19) || txt(`sem dados do ${compara}`, x, y + 152, `400 18px ${BA}`, C.mut);
+      txt(v, x, y + 118, cabe(v, `400 74px ${OS}`, kw - 40, 30), C.tinta);
+      if (dvv !== undefined) seta(dvv, x, y + 152, 'left', 19) || txt(`sem dados do ${compara}`, x, y + 152, cabe(`sem dados do ${compara}`, `400 18px ${BA}`, kw - 40, 11), C.mut);
       else txt(sub, x, y + 152, cabe(sub, `500 19px ${BA}`, kw - 40, 14), cor);
     });
     if (dv != null) { const x0 = MG + kw + 28 + larg(dv === 0 ? '= igual' : `${dv > 0 ? '▲ +' : '▼ '}${dv}%`, `600 19px ${BA}`) + 10, t = P.tipo === 'semana' ? 'vs semana ant.' : P.tipo === 'mes' ? 'vs mês ant.' : 'vs período ant.'; txt(t, x0, y + 152, cabe(t, `400 17px ${BA}`, MG + 2 * kw - 24 - x0, 12), C.mut); }
@@ -287,7 +263,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
       if (!i) { titulo('Volume por treino', 'cada barra é um dia em que o treino foi feito'); legenda([[amostra(C.dest, true), 'maior volume do treino'], [amostra(C.barra), 'demais dias']]); y += 6; }
       const x = MG, yy = y, cw = CW;
       caixa(x, yy, cw, cardH, 16, C.fundo);
-      txt(corta(f.nome, `500 28px ${OS}`, cw - 200), x + 28, yy + 46, `500 28px ${OS}`, C.tinta);
+      txt(corta(f.nome, `400 32px ${OS}`, cw - 200), x + 28, yy + 46, `400 32px ${OS}`, C.tinta);
       txt(`${f.itens.length} ${f.itens.length === 1 ? 'vez' : 'vezes'}`, x + cw - 28, yy + 45, `500 19px ${BA}`, C.mut, 'right');
       const n = f.itens.length, gmx = Math.max(...f.itens.map(s => s.vol)), top = yy + 98, base = top + chh, E = eixo(x + 24, top, cw - 52, chh, gmx, 16, 4), ix = x + 24 + E.lw, iw = cw - 52 - E.lw, slot = iw / n, bw = Math.min(64, slot * .62);
       const fV = `600 16px ${BA}`, fD = `500 16px ${BA}`, vira = f.itens.some(s => larg(fmt(Math.round(s.vol)), fV) > slot - 6) || larg('00/00', fD) > slot - 6;
@@ -299,7 +275,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
       });
       const sm = f.itens.find(s => s.vol === gmx), dm1 = new Date(sm.start), fy = yy + cardH - 26;
       txt('Total', x + 28, fy, `600 18px ${BA}`, C.mut);
-      txt(ton(f.itens.reduce((t, s) => t + s.vol, 0)), x + 28 + larg('Total', `600 18px ${BA}`) + 12, fy + 2, `500 30px ${OS}`, C.tinta);
+      txt(ton(f.itens.reduce((t, s) => t + s.vol, 0)), x + 28 + larg('Total', `600 18px ${BA}`) + 12, fy + 2, `400 34px ${OS}`, C.tinta);
       txt(`maior volume ${p2(dm1.getDate())}/${p2(dm1.getMonth() + 1)} · ${ton(gmx)}`, x + cw - 28, fy, `500 18px ${BA}`, C.sec, 'right');
       y += cardH + gap;
     }));
@@ -355,7 +331,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
       L.forEach((o, i) => {
         regua(y);
         if (o.rec) { g.fillStyle = C.acc; g.beginPath(); g.moveTo(MG + 4, y + 36); g.lineTo(MG + 26, y + 36); g.lineTo(MG + 15, y + 16); g.closePath(); g.fill(); }
-        txt(corta(U(o.n), `500 25px ${OS}`, cR - cE - 150), cE, y + 36, `500 25px ${OS}`, C.tinta);
+        txt(corta(U(o.n), `400 29px ${OS}`, cR - cE - 150), cE, y + 36, `400 29px ${OS}`, C.tinta);
         txt(o.ref != null ? `${fmt(o.ref)} kg` : '—', cR, y + 36, `400 22px ${BA}`, C.sec, 'right');
         txt(`${fmt(o.kg)} kg × ${o.reps}`, cA, y + 36, `600 22px ${BA}`, C.tinta, 'right');
         txt(o.d == null ? 'primeira vez' : o.d === 0 ? 'mantida' : `${o.d > 0 ? '+' : ''}${fmt(o.d)} kg`, cV, y + 36, `600 22px ${BA}`, o.d > 0 ? C.sobe : o.d < 0 ? C.desce : C.mut, 'right');
@@ -380,7 +356,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
       bloco(alt, () => {
         if (primeiro) { titulo('Exercícios do treino', 'séries válidas de cada dia · kg × repetições'); y += 12; primeiro = false; }
         const d0 = linhas[0].mx, d1 = linhas[linhas.length - 1].mx, dif = d1 - d0;
-        txt(corta(U(nm), `500 26px ${OS}`, CW - 380), MG, y + 30, `500 26px ${OS}`, C.tinta);
+        txt(corta(U(nm), `400 30px ${OS}`, CW - 380), MG, y + 30, `400 30px ${OS}`, C.tinta);
         if (linhas.length > 1) txt(dif === 0 ? `carga mantida em ${fmt(d1)} kg` : `${fmt(d0)} → ${fmt(d1)} kg (${dif > 0 ? '+' : ''}${fmt(dif)})`, W - MG, y + 29, `600 20px ${BA}`, dif > 0 ? C.sobe : dif < 0 ? C.desce : C.mut, 'right');
         y += 46;
         const vmx = Math.max(...linhas.map(l => l.v));
@@ -415,15 +391,18 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
   paginas.forEach((c, i) => {
     g = c.getContext('2d');
     g.fillStyle = C.linha; g.fillRect(MG, H - 100, CW, 2);
-    txt('@workoutmantovani', MG, H - 56, `500 23px ${OS}`, C.tinta);
-    txt(`Assessoria ${treinador}`, MG + larg('@workoutmantovani', `500 23px ${OS}`) + 20, H - 56, `400 20px ${BA}`, C.mut);
+    txt('@workoutmantovani', MG, H - 56, `400 26px ${OS}`, C.tinta);
+    txt(`Assessoria ${treinador}`, MG + larg('@workoutmantovani', `400 26px ${OS}`) + 20, H - 56, `400 20px ${BA}`, C.mut);
     txt(`${i + 1} / ${paginas.length}`, W - MG, H - 56, `500 20px ${BA}`, C.mut, 'right');
   });
 
-  const jpgs = [];
-  for (const c of paginas) {
-    const b = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
-    jpgs.push({ w: W * ESC, h: H * ESC, bytes: new Uint8Array(await b.arrayBuffer()) });
-  }
-  return { blob: montarPdf(jpgs, `${treino ? treino + ' - ' : ''}${tipoTxt} - ${aluno.nome || ''} - ${P.txt}`), paginas: paginas.length };
+  /* junta as páginas num JPG só; o iPhone não aceita canvas acima de ~16 milhões de pixels, então relatórios longos saem um pouco menores */
+  const GP = 24, total = paginas.length * H + (paginas.length - 1) * GP, k = Math.min(1, Math.sqrt(15e6 / (W * total)));
+  const final = document.createElement('canvas'); final.width = Math.floor(W * k); final.height = Math.floor(total * k);
+  const f = final.getContext('2d'); f.scale(k, k); f.imageSmoothingQuality = 'high'; f.fillStyle = '#d9d9dd'; f.fillRect(0, 0, W, total);
+  paginas.forEach((p, i) => { f.drawImage(p, 0, i * (H + GP), W, H); p.width = p.height = 0; });
+  const blob = await new Promise(res => final.toBlob(res, 'image/jpeg', 0.92));
+  final.width = final.height = 0;
+  if (!blob) throw new Error('imagem vazia');
+  return { blob };
 }
