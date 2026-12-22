@@ -15,7 +15,7 @@ Números grandes e finos em Oswald carregam a informação; Barlow sussurra os r
 - **Menos poluição:** listas curtas (no máximo 12 linhas), sem tabelas que repetem o que o gráfico já mostra.
 - **Hierarquia:** 4 indicadores no topo (treinos, volume, tempo, recordes) → séries por grupo → volume → evolução mês a mês → cargas → cardio em uma linha → comentário.
 - **Legenda em todo gráfico** que usa cor (preto com amarelo = destaque; cinza = demais).
-- **Escala dos volumes (por dia e por treino):** com valores próximos, o eixo começa em número redondo abaixo do menor, com marca de corte e kg em cada coluna (pedido do Bruno). Mês a mês continua em zero.
+- **Escala dos volumes:** o eixo começa sempre em zero (barras proporcionais, pedido do Bruno). A progressão aparece em % em cada treino (sobre o mesmo treino anterior) e do 1º ao último no topo do quadro.
 - **Volume e séries** nunca contam aquecimento e reconhecimento.
 - **Séries previstas entre datas:** séries da ficha × vezes que o aluno fez cada treino no período. Semanal e mensal usam a meta da semana. Exercício sem nome não entra na meta.
 - Texto em maiúsculas, exceto o comentário do treinador (pedido do Bruno).
