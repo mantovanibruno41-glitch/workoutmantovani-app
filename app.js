@@ -179,6 +179,8 @@ function setTn(el, s) { if (el.classList.contains('tn')) el.innerHTML = tnum(s);
 const errMsg = e => { const m = (e && (e.message || e.error_description)) || String(e); if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/row-level security|violates row|permission denied|JWT/i.test(m)) return 'sem permissão para esta conta. Saia e entre de novo com o login de treinador.'; if (/already registered|already been registered/i.test(m)) return 'Esse e-mail já tem uma conta.'; if (/fetch|network/i.test(m)) return 'Sem conexão com a internet.'; if (/password.*(6|short)/i.test(m)) return 'A senha precisa ter pelo menos 6 caracteres.'; return m; };
 
 /* ================= Supabase ================= */
+/* cópia da abertura, para repetir quando o app volta do segundo plano */
+const abMolde = document.getElementById('abertura')?.cloneNode(true);
 /* antes de baixar a biblioteca do Supabase: quem já está logado vê o contorno da tela em vez da abertura */
 { const sk = esqueleto(), m = document.getElementById('main'); if (sk && m && m.querySelector('.splash')) m.innerHTML = sk; }
 const configured = !/COLE_AQUI/.test(SUPABASE_URL + SUPABASE_ANON_KEY);
@@ -893,11 +895,20 @@ async function libGravar(extra) {
 function fechaAbertura(agora) {
   const el = document.getElementById('abertura'); if (!el || el.dataset.fim) return;
   el.dataset.fim = '1';
-  const falta = agora || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0, 1200 - (performance.now() - (window.abT0 ?? performance.now())));
+  const falta = agora ? 0 : Math.max(0, 1200 - (performance.now() - (window.abT0 ?? performance.now())));
   setTimeout(() => { el.classList.add('pronto'); setTimeout(() => { el.classList.add('sai'); setTimeout(() => el.remove(), 400); }, 220); }, falta);
 }
 document.getElementById('abertura')?.addEventListener('click', () => fechaAbertura(true));
 setTimeout(() => fechaAbertura(true), 4500);
+/* o iPhone não recarrega o app que ficou aberto em segundo plano: depois de 1 min fora, a logo entra de novo (nunca no meio de um treino ou de uma janela aberta) */
+let saiuEm = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { saiuEm = Date.now(); return; }
+  const fora = saiuEm ? Date.now() - saiuEm : 0; saiuEm = 0;
+  if (fora < 60000 || !abMolde || document.getElementById('abertura') || S.active || rest || !$('#sheet').hidden || document.body.classList.contains('kb')) return;
+  const el = abMolde.cloneNode(true); el.addEventListener('click', () => fechaAbertura(true));
+  document.body.appendChild(el); window.abT0 = performance.now(); fechaAbertura();
+});
 const chartRO = new ResizeObserver(() => drawChart());
 /* ================= modo presencial: o treinador conduz o treino do aluno no próprio aparelho ================= */
 const presBar = () => `<div class="pres-bar" role="status"><span class="dot on"></span><span>Presencial com <b>${esc(ME.aluno ? ME.aluno.nome : '')}</b></span><button class="link" data-act="presSair">Encerrar</button></div>`;
