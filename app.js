@@ -1817,7 +1817,8 @@ function serieAVista() {
   let topo = v ? v.offsetTop : 0, base = topo + (v ? v.height : innerHeight);
   if (folha) { const f = folha.getBoundingClientRect(); topo = Math.max(topo, f.top); base = Math.min(base, f.bottom); }
   /* folga no topo para a barra fixa e embaixo para enxergar a próxima série */
-  const min = topo + (folha ? 8 : 72), max = base - 24;
+  const barra = !folha && document.querySelector('.pres-bar');
+  const min = topo + (folha ? 8 : barra ? barra.offsetHeight + 8 : 72), max = base - 24;
   const d = r.bottom > max ? r.bottom - max : r.top < min ? r.top - min : 0;
   if (Math.abs(d) > 1) (folha || window).scrollBy({ top: d, behavior: calmo.matches ? 'auto' : 'smooth' });
 }
@@ -1825,6 +1826,8 @@ let serieT = 0;
 const serieDepois = ms => { clearTimeout(serieT); serieT = setTimeout(serieAVista, ms); };
 /* o teclado termina de abrir depois do toque: confere de novo quando a área visível muda */
 if (window.visualViewport) visualViewport.addEventListener('resize', () => serieDepois(80));
+/* digitou com o campo fora da tela (a pessoa rolou): traz a série de volta */
+document.addEventListener('input', () => serieDepois(0));
 const toque = matchMedia('(pointer: coarse)').matches;
 let kbT = 0;
 document.addEventListener('focusin', e => {
