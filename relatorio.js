@@ -45,7 +45,7 @@ const anterior = P => P.tipo === 'livre' ? { ini: P.ini - (P.fim - P.ini), fim: 
   : (() => { const a = new Date(P.ini); return { ini: new Date(a.getFullYear(), a.getMonth() - 1, 1).getTime(), fim: P.ini }; })();
 
 /* ---------- números do período ---------- */
-export function calcular({ hist, planos, meta, alvoSemana, cardio, P, num, gk, grupos, AQUEC, filtro = null, agora = Date.now() }) {
+export function calcular({ hist, planos, meta, alvoSemana, cardio, P, num, gk, grupos, AQUEC, alvoTreino = null, filtro = null, agora = Date.now() }) {
   /* período em andamento: conta até agora e compara com o mesmo ponto do período anterior */
   const parcial = agora < P.fim, ate = parcial ? agora : P.fim, Pa = anterior(P);
   if (parcial) Pa.fim = Math.min(Pa.fim, Pa.ini + (ate - P.ini));
@@ -81,7 +81,10 @@ export function calcular({ hist, planos, meta, alvoSemana, cardio, P, num, gk, g
   S.forEach(h => h.ex.forEach(e => { const ss = e.sets.filter(s => !AQUEC.includes(s.m)); if (!ss.length) return; grupos(e, pm).forEach(g => { const o = G[g] = G[g] || { s: 0, v: 0 }; o.s += ss.length; o.v += ss.reduce((a, s) => a + num(s.kg) * num(s.reps), 0); }); }));
   /* séries previstas no período inteiro: meta semanal de cada grupo × número de semanas do período */
   const diasP = Math.max(1, Math.round((P.fim - P.ini) / 864e5));
-  Object.entries(alvoSemana || {}).forEach(([g, n]) => { const o = G[g] = G[g] || { s: 0, v: 0 }; o.a = Math.round(n * diasP / 7); });
+  /* entre datas (período escolhido): previstas = séries da ficha × vezes que o aluno fez cada treino */
+  r.porFeitos = P.tipo === 'livre' && !!alvoTreino;
+  if (r.porFeitos) S.forEach(h => { const p = (planos || []).find(p => h.planId && p.id === h.planId) || (planos || []).find(p => p.name === h.name); if (p) Object.entries(alvoTreino(p)).forEach(([g, n]) => { const o = G[g] = G[g] || { s: 0, v: 0 }; o.a = (o.a || 0) + n; }); });
+  else Object.entries(alvoSemana || {}).forEach(([g, n]) => { const o = G[g] = G[g] || { s: 0, v: 0 }; o.a = Math.round(n * diasP / 7); });
   r.grupos = Object.entries(G).sort((a, b) => b[1].s - a[1].s || (b[1].a || 0) - (a[1].a || 0) || b[1].v - a[1].v);
   r.serA = r.grupos.reduce((t, [, o]) => t + (o.a || 0), 0); r.serG = r.grupos.reduce((t, [, o]) => t + o.s, 0); r.volG = r.grupos.reduce((t, [, o]) => t + o.v, 0);
   /* recordes: carga acima da melhor marca anterior (primeira vez no exercício não conta) */
@@ -242,7 +245,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
   if (r.grupos.length) {
     const G = r.grupos.slice(0, 12), livre = BASE - y - 150, rh = Math.max(40, Math.min(54, Math.floor(livre / (G.length + 1)))), fz = rh >= 48 ? 28 : rh >= 44 ? 26 : 24;
     bloco(110 + G.length * rh + 60, () => {
-      titulo('Séries por grupo muscular', 'sem aquecimento e reconhecimento');
+      titulo('Séries por grupo muscular', r.porFeitos ? 'previstas: ficha × treinos feitos · sem aquecimento e reconhecimento' : 'sem aquecimento e reconhecimento');
       legenda([[(x, yy) => { caixa(x, yy + 3, 30, 16, 8, C.nev); caixa(x, yy + 3, 19, 16, 8, C.tinta); }, 'feitas'], [(x, yy) => caixa(x, yy + 3, 30, 16, 8, C.nev), 'previstas'], [(x, yy) => caixa(x, yy + 3, 30, 16, 8, C.acc), 'meta batida']]);
       const nW = 250, cKg = W - MG, cSer = cKg - 200, lx = MG + nW + 12, bwM = cSer - 160 - lx, mx = Math.max(1, ...G.map(([, o]) => Math.max(o.s, o.a || 0)));
       G.forEach(([gr, o]) => {

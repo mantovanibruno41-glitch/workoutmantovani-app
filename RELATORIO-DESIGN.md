@@ -16,6 +16,7 @@ Números grandes e finos em Oswald carregam a informação; Barlow sussurra os r
 - **Hierarquia:** 4 indicadores no topo (treinos, volume, tempo, recordes) → séries por grupo → volume → evolução mês a mês → cargas → cardio em uma linha → comentário.
 - **Legenda em todo gráfico** que usa cor (preto com amarelo = destaque; cinza = demais).
 - **Volume e séries** nunca contam aquecimento e reconhecimento.
+- **Séries previstas entre datas:** séries da ficha × vezes que o aluno fez cada treino no período. Semanal e mensal usam a meta da semana. Exercício sem nome não entra na meta.
 - Texto em maiúsculas, exceto o comentário do treinador (pedido do Bruno).
 
 ## Tokens
