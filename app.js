@@ -563,16 +563,21 @@ function vWorkout() {
 }
 function notesBox(e) {
   const k = gk(e.name), n = S.notes[k] || {}, open = ui.open['w:' + k];
-  const pv = [n.ajuste, n.obs].filter(x => x && x.trim())[0] || (e.ori ? 'orientações do treinador' : '');
-  return `<details class="notes" data-nk="${esc('w:' + k)}"${open ? ' open' : ''}><summary><span>Notas</span><span class="pv">${pv ? esc(pv) : 'ajuste do aparelho, observações'}</span><span class="chev">›</span></summary><div class="nbody">
-  ${e.ori ? `<div class="ori"><b>Orientações do treinador</b>${esc(e.ori)}</div>` : ''}
+  const pv = [n.ajuste, n.obs].filter(x => x && x.trim())[0] || '';
+  /* orientação do treinador sempre à vista; as anotações do aluno ficam numa linha discreta e abrem ao tocar */
+  return `${e.ori ? `<div class="ori ori-tr"><b>Orientações do treinador</b>${esc(e.ori)}</div>` : ''}<details class="notes${pv ? '' : ' vazia'}" data-nk="${esc('w:' + k)}"${open ? ' open' : ''}><summary><span>${pv ? 'Notas' : 'Adicionar nota'}</span><span class="pv">${esc(pv)}</span><span class="chev">›</span></summary><div class="nbody">
   <label>Ajuste do aparelho<textarea data-note="${esc(e.name)}" data-nf="ajuste" rows="2" placeholder="Ex.: banco no furo 4, encosto a 45°">${esc(n.ajuste || '')}</textarea></label>
   <label>Observações<textarea data-note="${esc(e.name)}" data-nf="obs" rows="2" placeholder="Ex.: senti o ombro, subir carga na próxima">${esc(n.obs || '')}</textarea></label></div></details>`;
 }
 /* proporção de cada GIF/vídeo (largura/altura), guardada para a moldura já nascer no formato certo */
 const GAR = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem('mt:gar') || '{}'))); } catch (e) { return new Map(); } })();
 function guardaAR(src, w, h) { if (!w || !h) return; const v = w + '/' + h; if (GAR.get(src) === v) return; GAR.set(src, v); try { localStorage.setItem('mt:gar', JSON.stringify(Object.fromEntries([...GAR].slice(-400)))); } catch (e) { } }
-function gifBlock(ex) { const src = gifSrc(ex); if (!src) return ''; return `<div class="gif" data-act="gifZoom" data-src="${esc(src)}" role="button" aria-label="Ampliar execução de ${esc(ex.name)}" style="--ar:${GAR.get(src) || '3/2'}">${isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline preload="auto" aria-label="Execução de ${esc(ex.name)}"></video>` : `<img src="${esc(src)}" alt="Execução de ${esc(ex.name)}" loading="lazy">`}</div>`; }
+/* exercícios com a execução recolhida (cada aparelho lembra a escolha) */
+const GMIN = (() => { try { return new Set(JSON.parse(localStorage.getItem('mt:gmin') || '[]')); } catch (e) { return new Set(); } })();
+function gifBlock(ex) {
+  const src = gifSrc(ex); if (!src) return ''; const k = gk(ex.name), min = GMIN.has(k), ic = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  return `<div class="gif${min ? ' min' : ''}" data-src="${esc(src)}" style="--ar:${GAR.get(src) || '3/2'}"><div class="gif-m" data-act="gifZoom" data-src="${esc(src)}">${isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline preload="auto" aria-label="Execução de ${esc(ex.name)}"></video>` : `<img src="${esc(src)}" alt="Execução de ${esc(ex.name)}" loading="lazy">`}</div><div class="gif-b"><button class="gif-z" data-act="gifZoom" data-src="${esc(src)}" aria-label="Ampliar execução de ${esc(ex.name)}">${ic('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>')}</button><button class="gif-t" data-act="gifMin" data-k="${esc(k)}" aria-expanded="${!min}" aria-label="Mostrar ou recolher a execução de ${esc(ex.name)}"><span>Ver execução</span>${ic('<path d="m6 15 6-6 6 6"/>')}</button></div></div>`;
+}
 let CUR = null;
 /* dupla progressão: no último treino o aluno fez o topo da faixa em todas as séries válidas → sugere subir a carga */
 const topoFaixa = meta => { const m = String(meta || '').match(/(\d+)\s*[-–a]\s*(\d+)/); if (m) return +m[2]; const n = parseInt(meta, 10); return n > 0 ? n : 0; };
@@ -587,12 +592,12 @@ function sugCarga(e, prev) {
 function exCard(e, ei) {
   if (e.pulado) return `<section class="card ex pulado"><div class="ex-h" style="margin-bottom:0"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">Pulado neste treino</p></div><button class="btn ghost small" data-act="exVoltar" data-ei="${ei}">Desfazer</button></div></section>`;
   const prev = prevFor(e.name, S.history), all = e.sets.length && e.sets.every(s => s.done), bk = melhores()[gk(e.name)];
-  return `<section class="card ex${all ? ' complete' : ''}" data-exi="${ei}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps · descanso ${num(e.rest)}s</p></div>${ME.presencial ? `<div class="aj-bs"><button class="btn ghost small" data-act="pkOpen" data-mode="pres" data-i="${ei}">Trocar</button><button class="btn ghost small" data-act="ajAbrir" data-ei="${ei}">Ajustar</button></div>` : ''}</div>${ME.presencial ? `<div class="pr-ord"><button class="icon" data-act="prMv" data-ei="${ei}" data-v="-1" aria-label="Subir exercício"${ei === 0 ? ' disabled' : ''}>↑</button><button class="icon" data-act="prMv" data-ei="${ei}" data-v="1" aria-label="Descer exercício"${ei === S.active.ex.length - 1 ? ' disabled' : ''}>↓</button><button class="link mute pr-rm" data-act="prRm" data-ei="${ei}">Retirar do treino</button></div>` : ''}
+  return `<section class="card ex${all ? ' complete' : ''}" data-exi="${ei}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3>${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps · descanso ${num(e.rest)}s</p></div>${ME.presencial ? `<button class="icon ex-mais" data-act="prMenu" data-ei="${ei}" aria-haspopup="dialog" aria-label="Opções de ${esc(U(e.name))}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>` : ''}</div>
   ${(() => { const sg = sugCarga(e, prev); return sg ? `<div class="sugc"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>Você fez o máximo de repetições em todas as séries. Suba <b>+${fmt(sg.inc)} kg</b>.</span><button class="btn small" data-act="sugAplica" data-ei="${ei}" data-inc="${sg.inc}">Aplicar</button></div>` : ''; })()}
   ${gifBlock(e)}${notesBox(e)}
   <div class="sr hd"><span>Série</span><span>Anterior</span><span>kg</span><span>Reps</span><span></span></div>
-  ${e.sets.map((s, si) => { const p = prev && prev[si]; return `<div class="sr${s.done ? ' done' : ''}${s.done && bk != null && num(s.kg) > bk ? ' pr' : ''}${CUR === ei + ':' + si ? ' cur' : ''}">${s.m && s.m !== 'normal' ? `<button class="n hasm" data-act="mInfo" data-ei="${ei}" data-si="${si}" aria-label="Ver método da série ${si + 1}">${si + 1}</button>` : `<span class="n">${si + 1}</span>`}<span class="prev">${p ? fmt(num(p.kg)) + ' × ' + num(p.reps) : '—'}${s.meta ? `<small class="meta">meta ${esc(s.meta)} reps</small>` : ''}</span><input inputmode="decimal" value="${esc(s.kg)}" data-f="kg" data-ei="${ei}" data-si="${si}" aria-label="Carga da série ${si + 1}"><input inputmode="numeric" value="${esc(s.reps)}" placeholder="0" data-f="reps" data-ei="${ei}" data-si="${si}" aria-label="Repetições da série ${si + 1}"><button class="chk" data-act="chk" data-ei="${ei}" data-si="${si}" aria-label="Concluir série ${si + 1}">${CHECK}</button></div>${s.m && s.m !== 'normal' ? `<div class="mtag"><b>${esc(s.m === 'outro' && s.md ? 'Outro' : mNome(s))}</b>${s.md ? `<span>${esc(s.md)}</span>` : ''}</div>` : ''}`; }).join('')}
-  ${e.sets.some(s => s.m && s.m !== 'normal') ? '<p class="note" style="margin:8px 0 0">Séries com ponto no número têm método. Toque no número para ver como fazer.</p>' : ''}
+  ${e.sets.map((s, si) => { const p = prev && prev[si]; return `<div class="sr${s.done ? ' done' : ''}${s.done && bk != null && num(s.kg) > bk ? ' pr' : ''}${CUR === ei + ':' + si ? ' cur' : ''}">${s.m && s.m !== 'normal' ? `<button class="n hasm" data-act="mInfo" data-ei="${ei}" data-si="${si}" aria-label="Ver método da série ${si + 1}">${si + 1}</button>` : `<span class="n">${si + 1}</span>`}<span class="prev">${p ? fmt(num(p.kg)) + ' × ' + num(p.reps) : '—'}${s.meta ? `<small class="meta">meta ${esc(s.meta)} reps</small>` : ''}${s.m && s.m !== 'normal' ? `<b class="mt">${esc(s.m === 'outro' && s.md ? 'Outro' : mNome(s))}</b>` : ''}</span><input inputmode="decimal" value="${esc(s.kg)}" data-f="kg" data-ei="${ei}" data-si="${si}" aria-label="Carga da série ${si + 1}"><input inputmode="numeric" value="${esc(s.reps)}" placeholder="0" data-f="reps" data-ei="${ei}" data-si="${si}" aria-label="Repetições da série ${si + 1}"><button class="chk" data-act="chk" data-ei="${ei}" data-si="${si}" aria-label="Concluir série ${si + 1}">${CHECK}</button></div>${s.m && s.m !== 'normal' && s.md ? `<div class="mtag"><span>${esc(s.md)}</span></div>` : ''}`; }).join('')}
+  ${ei === S.active.ex.findIndex(x => !x.pulado && x.sets.some(s => s.m && s.m !== 'normal')) ? '<p class="note mt-dica">Séries com ponto no número têm método. Toque no número para ver como fazer.</p>' : ''}
   ${ME.presencial ? `<div class="aj-q"><button class="link" data-act="ajMais" data-ei="${ei}">+ Série</button><button class="link mute" data-act="ajMenos" data-ei="${ei}"${e.sets.length > 1 && e.sets.some(x => !x.done) ? '' : ' disabled'}>− Série</button></div>` : ''}
   ${all ? '' : `<div class="ex-pula">${ei < S.active.ex.length - 1 ? `<button class="link mute" data-act="exDepois" data-ei="${ei}">Fazer depois</button>` : '<span></span>'}<button class="link mute" data-act="exPular" data-ei="${ei}">Pular exercício</button></div>`}</section>`;
 }
@@ -1020,33 +1025,39 @@ function escala(lo, hi, n) {
   return { lo: a, hi: b, t };
 }
 const rotuloKg = v => v >= 1000 ? (v % 1000 ? fmt(Math.round(v / 100) / 10) : fmt(v / 1000)) + ' mil' : fmt(v);
-/* quais datas aparecem embaixo: todas até 6 pontos, depois espaçadas, sempre a primeira e a última */
-function marcasX(n, cabe) { if (n <= cabe) return [...Array(n).keys()]; const st = (n - 1) / (cabe - 1), r = new Set(); for (let k = 0; k < cabe; k++) r.add(Math.round(k * st)); return [...r]; }
+/* quais datas aparecem embaixo: todas quando cabem; senão, de tantas em tantas a partir da mais recente, sempre no mesmo intervalo */
+function marcasX(n, cabe) { const st = n <= cabe ? 1 : Math.ceil(n / cabe), r = []; for (let k = n - 1; k >= 0; k -= st) r.unshift(k); return r; }
+/* contorno na cor do cartão: separa o texto da linha de grade que passa atrás */
+const HALO = 'stroke="#19191b" stroke-width="4" stroke-linejoin="round" paint-order="stroke"';
 function drawSvg(s, P) {
   if (!s) return; const W = s.clientWidth, H = s.clientHeight; if (!W || !P.length) { s.innerHTML = ''; return; }
   let lo = Math.min(...P.map(p => p.y)), hi = Math.max(...P.map(p => p.y)); if (lo === hi) { lo -= 5; hi += 5; } const pad = (hi - lo) * .08; const E = escala(Math.max(0, lo - pad), hi + pad, 5);
-  const R = 16, Tp = 32, B = 28, L = 12 + 7.5 * Math.max(...E.t.map(v => rotuloKg(v).length));
-  const PX = 20, x = i => P.length === 1 ? (L + W - R) / 2 : L + PX + i * (W - L - R - 2 * PX) / (P.length - 1), y = v => Tp + (E.hi - v) / (E.hi - E.lo) * (H - Tp - B);
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const R = 8, Tp = 32, B = 34, L = 12 + 7.5 * Math.max(...E.t.map(v => rotuloKg(v).length));
+  const PX = 26, x = i => P.length === 1 ? (L + W - R) / 2 : L + PX + i * (W - L - R - 2 * PX) / (P.length - 1), y = v => Tp + (E.hi - v) / (E.hi - E.lo) * (H - Tp - B);
   const pts = P.map((p, i) => [x(i), y(p.y)]), line = smooth(pts);
-  const ticks = E.t.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="rgba(237,237,237,${v === E.lo ? .14 : .06})"/><text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" ${TX}>${rotuloKg(v)}</text>`).join('') + `<text x="${L - 8}" y="${Tp - 16}" text-anchor="end" ${TX}>kg</text>`;
-  const cabe = Math.max(2, Math.min(8, Math.floor((W - L - R - 2 * PX) / 36) + 1));
-  const xs = marcasX(P.length, cabe).map(i => `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" ${TX}>${dd(P[i].t)}</text>`).join('');
+  const ticks = E.t.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="#ededed" stroke-opacity="${v === E.lo ? .18 : .08}"/><text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" ${TX}>${rotuloKg(v)}</text>`).join('') + `<text x="${L - 8}" y="${Tp - 16}" text-anchor="end" ${TX}>kg</text>`;
+  const cabe = Math.max(2, Math.min(8, Math.floor((W - L - R - 2 * PX) / 35) + 1));
+  const xs = marcasX(P.length, cabe).map(i => `<text x="${x(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" ${TX}>${dd(P[i].t)}</text>`).join('');
   let bi = 0; P.forEach((p, i) => { if (p.y >= P[bi].y) bi = i; });
   const bx = x(bi), by = y(P[bi].y), anc = bx > W - 80 ? 'end' : bx < L + 60 ? 'start' : 'middle';
-  const rec = `<line x1="${bx}" x2="${bx}" y1="${by}" y2="${H - B}" stroke="rgba(255,222,0,.35)" stroke-dasharray="2 3"/><text x="${bx}" y="${by - 12}" text-anchor="${anc}" fill="#ffde00" font-size="11" font-weight="600" font-family="Barlow,sans-serif">Recorde ${fmt(P[bi].y)} kg</text>`;
+  const rec = `<line x1="${bx}" x2="${bx}" y1="${by}" y2="${H - B}" stroke="rgba(255,222,0,.35)" stroke-dasharray="2 3"/><text x="${bx}" y="${by - 12}" text-anchor="${anc}" fill="#ffde00" font-size="12" font-weight="600" font-family="Barlow,sans-serif" ${HALO}>Recorde ${fmt(P[bi].y)} kg</text>`;
   const dots = P.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="${i === bi ? 4.5 : 3}" fill="${i === bi ? '#ffde00' : i === P.length - 1 ? '#ededed' : '#19191b'}" stroke="${i === bi ? '#19191b' : '#ffde00'}" stroke-width="${i === bi ? 2 : 1.5}"><title>${dd(p.t)}: ${fmt(p.y)} kg</title></circle>`).join('');
   s.innerHTML = `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffde00" stop-opacity=".16"/><stop offset="1" stop-color="#ffde00" stop-opacity="0"/></linearGradient></defs>${ticks}${P.length > 1 ? `<path d="${line}L${x(P.length - 1)},${H - B}L${x(0)},${H - B}Z" fill="url(#ga)"/><path d="${line}" fill="none" stroke="#ffde00" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}${rec}${dots}${xs}`;
 }
+/* barra com canto arredondado só no topo: a base assenta reta na linha do zero */
+const topo = (x, y, w, h) => { const r = Math.min(3, h, w / 2), f = v => v.toFixed(1); return `M${f(x)},${f(y + h)}V${f(y + r)}Q${f(x)},${f(y)} ${f(x + r)},${f(y)}H${f(x + w - r)}Q${f(x + w)},${f(y)} ${f(x + w)},${f(y + r)}V${f(y + h)}Z`; };
 function drawBars(s, P) {
   if (!s) return; const W = s.clientWidth, H = s.clientHeight; if (!W || !P.length) { s.innerHTML = ''; return; }
-  const mxB = Math.max(...P.map(p => p.y)) || 1, E = escala(0, mxB, 4), Tp = 24, B = 28, L = 12 + 7.5 * Math.max(...E.t.map(v => rotuloKg(v).length)), R = 4;
-  const bw = (W - L - R) / P.length, w = Math.min(28, bw * .62), y = v => Tp + (1 - v / E.hi) * (H - Tp - B);
-  const ticks = E.t.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="rgba(237,237,237,${v ? .06 : .14})"/><text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" ${TX}>${rotuloKg(v)}</text>`).join('');
-  const cabe = bw >= 34 ? P.length : Math.max(2, Math.floor((W - L - R) / 40));
+  const mxB = Math.max(...P.map(p => p.y)) || 1, E = escala(0, mxB, 4), Tp = 28, B = 34, PX = 6, L = 12 + 7.5 * Math.max(...E.t.map(v => rotuloKg(v).length)), R = 8;
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const bw = (W - L - R - 2 * PX) / P.length, w = Math.min(28, bw * .62), y = v => Tp + (1 - v / E.hi) * (H - Tp - B);
+  const ticks = E.t.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="#ededed" stroke-opacity="${v ? .08 : .18}"/><text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" ${TX}>${rotuloKg(v)}</text>`).join('');
+  const cabe = bw >= 33 ? P.length : Math.max(2, Math.floor((W - L - R - 2 * PX) / 40));
   /* valor em cima da barra só quando cabe; senão, só na última e na maior */
   const lv = p => rotuloKg(Math.round(p.y / 100) * 100), cabeV = P.every(p => lv(p).length * 6.2 <= bw - 2), mxI = P.findIndex(p => p.y === mxB);
   const mx = new Set(marcasX(P.length, cabe));
-  s.innerHTML = ticks + P.map((p, i) => { const cx = L + bw * i + bw / 2, last = i === P.length - 1, h = Math.max(2, H - B - y(p.y)); return `<rect x="${(cx - w / 2).toFixed(1)}" y="${(H - B - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${last ? '#ffde00' : '#3a3a3e'}"><title>${p.lab}: ${fmt(p.y)} kg</title></rect>${cabeV || last || i === mxI ? `<text x="${cx}" y="${(H - B - h - 6).toFixed(1)}" text-anchor="middle" fill="${last ? '#ffde00' : '#a1a1a6'}" font-size="11" font-weight="600" font-family="Barlow,sans-serif" style="font-variant-numeric:tabular-nums">${lv(p)}</text>` : ''}${mx.has(i) ? `<text x="${cx}" y="${H - 6}" text-anchor="middle" ${TX}>${p.lab}</text>` : ''}`; }).join('');
+  s.innerHTML = ticks + P.map((p, i) => { const cx = L + PX + bw * i + bw / 2, last = i === P.length - 1, h = Math.max(2, H - B - y(p.y)); return `<path d="${topo(cx - w / 2, H - B - h, w, h)}" fill="${last ? '#ffde00' : '#3a3a3e'}"><title>${p.lab}: ${fmt(p.y)} kg</title></path>${cabeV || last || i === mxI ? `<text x="${cx}" y="${(H - B - h - 6).toFixed(1)}" text-anchor="middle" fill="${last ? '#ffde00' : '#a1a1a6'}" font-size="11" font-weight="600" font-family="Barlow,sans-serif" ${HALO} style="font-variant-numeric:tabular-nums">${lv(p)}</text>` : ''}${mx.has(i) ? `<text x="${cx}" y="${H - 10}" text-anchor="middle" ${TX}>${p.lab}</text>` : ''}`; }).join('');
 }
 
 /* ================= descanso ================= */
@@ -1403,7 +1414,18 @@ const A = {
   start: d => { closeSheet(); if (S.active) { sheet(`<h2>Já tem um treino aberto</h2><p class="muted">${esc(S.active.name)} está em andamento. Quer descartar e começar outro?</p><div class="stack"><button class="btn pri" data-act="tab" data-v="workout">Continuar o atual</button><button class="btn danger" data-act="forceStart" data-id="${esc(d.id)}">Descartar e iniciar</button></div>`); return; } startPlan(d.id); },
   forceStart: d => { closeSheet(); S.active = null; startPlan(d.id); },
   /* modo presencial: o treinador ajusta séries, metas, métodos e descanso durante o treino */
-  prMv: d => { if (!ME.presencial || !S.active) return; const X = S.active.ex, i = +d.ei, j = i + +d.v; if (j < 0 || j >= X.length) return; [X[i], X[j]] = [X[j], X[i]]; saveEstado(); keepRender(); },
+  /* ações do exercício no treino presencial, juntas num menu; cada botão chama a mesma ação de antes */
+  prMenu: d => {
+    if (!ME.presencial || !S.active) return; const ei = +d.ei, X = S.active.ex, e = X[ei]; if (!e) return;
+    const it = (at, tit, sub, cls, off) => `<button class="pf-it${cls ? ' ' + cls : ''}" ${at}${off ? ' disabled' : ''}><span><b>${tit}</b>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+    sheet(`<div class="eyebrow">Exercício ${ei + 1} de ${X.length}</div><h2 style="margin-top:8px">${esc(U(e.name))}</h2><div class="ex-menu">
+      ${it(`data-act="pkOpen" data-mode="pres" data-i="${ei}"`, 'Trocar exercício', 'Escolher outro da biblioteca')}
+      ${it(`data-act="ajAbrir" data-ei="${ei}"`, 'Ajustar séries', 'Repetições, método e descanso')}
+      <div class="ex-mv">${it(`data-act="prMv" data-ei="${ei}" data-v="-1"`, '↑ Subir', '', '', ei === 0)}${it(`data-act="prMv" data-ei="${ei}" data-v="1"`, '↓ Descer', '', '', ei === X.length - 1)}</div>
+      ${it(`data-act="prRm" data-ei="${ei}"`, 'Retirar do treino', '', 'sair')}</div><div class="stack"><button class="btn ghost" data-act="close">Fechar</button></div>`);
+  },
+  gifMin: (d, b) => { const k = d.k; if (GMIN.has(k)) GMIN.delete(k); else GMIN.add(k); try { localStorage.setItem('mt:gmin', JSON.stringify([...GMIN].slice(-200))); } catch (e) { } const min = GMIN.has(k); document.querySelectorAll('.gif-t').forEach(x => { if (x.dataset.k !== k) return; x.closest('.gif').classList.toggle('min', min); x.setAttribute('aria-expanded', String(!min)); }); },
+  prMv: d => { if (!ME.presencial || !S.active) return; const X = S.active.ex, i = +d.ei, j = i + +d.v; if (j < 0 || j >= X.length) return; [X[i], X[j]] = [X[j], X[i]]; saveEstado(); closeSheet(); keepRender(); },
   prRm: d => { if (!ME.presencial || !S.active) return; const e = S.active.ex[+d.ei]; if (!e) return; const f = e.sets.filter(x => x.done).length;
     sheet(`<h2>Retirar ${esc(U(e.name))}?</h2><p class="muted">${f ? `As ${f} ${f === 1 ? 'série feita sai' : 'séries feitas saem'} deste treino e não entram no histórico.` : 'O exercício sai só deste treino. A ficha não muda.'}</p><div class="stack"><button class="btn danger" data-act="prRmOk" data-ei="${+d.ei}">Retirar</button><button class="btn ghost" data-act="close">Cancelar</button></div>`); },
   prRmOk: d => { if (!ME.presencial || !S.active) return; const i = +d.ei; if (S.active.ex.length < 2) { closeSheet(); return toast('O treino precisa de pelo menos um exercício.'); } S.active.ex.splice(i, 1); saveEstado(); closeSheet(); keepRender(); toast('Exercício retirado deste treino.'); },
