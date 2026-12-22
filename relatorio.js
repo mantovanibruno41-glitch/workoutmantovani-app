@@ -445,5 +445,5 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
     const b = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
     jpgs.push({ w: W * ESC, h: H * ESC, bytes: new Uint8Array(await b.arrayBuffer()) });
   }
-  return { blob: montarPdf(jpgs, `${treino ? treino + ' - ' : ''}${tipoTxt} - ${aluno.nome || ''} - ${P.txt}`), paginas: paginas.length };
+  return { blob: montarPdf(jpgs, `${treino ? treino + ' - ' : ''}${tipoTxt} - ${aluno.nome || ''} - ${P.txt}`), paginas: paginas.length, imagens: jpgs.map(j => new Blob([j.bytes], { type: 'image/jpeg' })) };
 }

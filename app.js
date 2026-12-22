@@ -1360,14 +1360,28 @@ async function trocaEmTudo(aid, velho, novo, dados, hist, pularPlano, pularIdx) 
   return { nf, ns };
 }
 /* relatório pronto: só em PDF */
+/* no iPhone o link blob: (só existe dentro do app) chega em branco: baixar lá é pela folha de compartilhar, em "Salvar em Arquivos" */
+const ehIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function relProntoSheet() {
   const p = ui.relPdf; if (!p) return;
-  /* no iPhone, "Baixar" e "Abrir" entregam o link blob: (só existe dentro do app e chega em branco): lá o arquivo sai só pela folha de compartilhar */
-  const soShare = ui.relShareOk && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  const share = ui.relShareOk;
   sheet(`<div class="fim-top"><span class="fim-ck">${CHECK}</span><div><div class="eyebrow">Relatório pronto</div><h2>${esc(ui.relNome || '')}</h2></div></div>
       <p class="muted" style="margin:0 0 16px">${ui.relInfo || ''}</p>
       <p class="note" style="margin:0 0 16px">PDF com ${p.paginas} página${p.paginas > 1 ? 's' : ''}.</p>
-      <div class="stack">${ui.relShareOk ? `<button class="btn pri" data-act="relShare">${soShare ? 'Salvar ou enviar PDF' : 'Enviar (WhatsApp, e-mail…)'}</button>` : ''}${soShare ? '' : `<button class="btn ${ui.relShareOk ? 'ghost' : 'pri'}" data-act="relBaixar">Baixar</button><button class="btn ghost" data-act="relVer">Abrir para conferir</button>`}<button class="btn ghost" data-act="relAbrir">Gerar outro período</button></div>`);
+      <div class="stack">${share ? '<button class="btn pri" data-act="relShare">Enviar (WhatsApp, e-mail…)</button>' : ''}<button class="btn ${share ? 'ghost' : 'pri'}" data-act="relBaixar">Baixar PDF</button><button class="btn ghost" data-act="relVer">Abrir para conferir</button><button class="btn ghost" data-act="relAbrir">Gerar outro período</button></div>
+      ${share && ehIOS() ? '<p class="note" style="margin:12px 0 0">Para baixar no iPhone, toque em Baixar PDF e escolha “Salvar em Arquivos”.</p>' : ''}`);
+}
+/* conferir dentro do app: as próprias páginas do PDF, em imagem; toque amplia */
+function relVisor() {
+  const p = ui.relPdf; if (!p || document.getElementById('relVisor')) return;
+  const urls = p.imagens.map(b => URL.createObjectURL(b)), v = document.createElement('div');
+  v.id = 'relVisor'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', 'Conferir relatório');
+  v.innerHTML = `<header><span>Toque na página para ampliar</span><button class="btn pri small" type="button">Voltar</button></header><div class="rv-r">${urls.map((u, i) => `<img src="${u}" alt="Página ${i + 1} de ${urls.length}">`).join('')}</div>`;
+  const fecha = () => { v.remove(); urls.forEach(u => URL.revokeObjectURL(u)); document.removeEventListener('keydown', tecla, true); };
+  const tecla = e => { if (e.key === 'Escape') { e.stopPropagation(); fecha(); } };
+  v.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('button')) return fecha(); const im = e.target.closest('img'); if (!im) return; const r = im.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height, rol = v.querySelector('.rv-r'); im.classList.toggle('z'); if (im.classList.contains('z')) { rol.scrollLeft = fx * im.offsetWidth - rol.clientWidth / 2; rol.scrollTop = im.offsetTop + fy * im.offsetHeight - rol.clientHeight / 2; } else rol.scrollLeft = 0; });
+  document.addEventListener('keydown', tecla, true);
+  document.body.appendChild(v);
 }
 const A = {
   relAbrir: () => { if (!T.cur) return; ui.rel = { tipo: (ui.rel && ui.rel.tipo) || 'semana', i: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.i) || 0, obs: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.obs) || '', plano: (ui.rel && ui.rel.aid === T.cur.aluno.id && ui.rel.plano) || '', de: ui.rel && ui.rel.de, ate: ui.rel && ui.rel.ate, aid: T.cur.aluno.id }; relSheet(); },
@@ -1384,19 +1398,19 @@ const A = {
       const metaT = pl ? (c.dados.meta || 4) / Math.max(1, PL.length) : c.dados.meta;
       const r = calcular({ hist: c.hist, planos: c.dados.planos, meta: metaT, alvoSemana: metaGrupos(pl ? [pl] : c.dados.planos, metaT, []), cardio: pl ? [] : c.cardioLogs, P, num, gk, grupos: gruposSessao, AQUEC, alvoTreino: p => metaGrupos([p], 1, []), filtro: pl ? (h => (h.planId && h.planId === pl.id) || (!h.planId && h.name === pl.name)) : null });
       const treinador = (ME.treinador && ME.treinador.nome) || NOME_TREINADOR;
-      const { blob, paginas } = await gerarPdf({ aluno: c.aluno, P, r, obs: R.obs, treinador, fmt, U, num, AQUEC, treino: pl ? pl.name : null });
+      const { blob, paginas, imagens } = await gerarPdf({ aluno: c.aluno, P, r, obs: R.obs, treinador, fmt, U, num, AQUEC, treino: pl ? pl.name : null });
       if (T.cur !== c) return;
       if (ui.relPdf) URL.revokeObjectURL(ui.relPdf.url);
       const nome = `relatorio-${pl ? slugArq(pl.name) + '-' : ''}${R.tipo === 'semana' ? 'semanal' : R.tipo === 'mes' ? 'mensal' : 'periodo'}-${slugArq(c.aluno.nome) || 'aluno'}-${new Date(P.ini).toLocaleDateString('sv')}.pdf`;
-      ui.relPdf = { file: new File([blob], nome, { type: 'application/pdf' }), url: URL.createObjectURL(blob), paginas };
+      ui.relPdf = { file: new File([blob], nome, { type: 'application/pdf' }), url: URL.createObjectURL(blob), paginas, imagens };
       let share = false; try { share = !!(navigator.canShare && navigator.canShare({ files: [ui.relPdf.file] })); } catch (e) { }
       ui.relInfo = `${pl ? esc(pl.name) + ' · ' : ''}${R.tipo === 'semana' ? 'Semanal' : R.tipo === 'mes' ? 'Mensal' : 'Período escolhido'} · ${esc(P.txt)}${r.n ? ` · ${r.n} treino${r.n > 1 ? 's' : ''}` : ''}`; ui.relNome = c.aluno.nome; ui.relShareOk = share;
       return relProntoSheet();
     } catch (e) { toast('Não foi possível gerar o PDF. Tente de novo.'); if (b && b.isConnected) { b.disabled = false; b.textContent = 'Gerar PDF'; } }
   },
   relShare: async () => { const p = ui.relPdf; if (!p) return; try { await navigator.share({ files: [p.file] }); } catch (e) { if (e && e.name !== 'AbortError') A.relBaixar(); } },
-  relBaixar: () => { const p = ui.relPdf; if (!p) return; const a = document.createElement('a'); a.href = p.url; a.download = p.file.name; document.body.appendChild(a); a.click(); a.remove(); },
-  relVer: () => { const p = ui.relPdf; if (p) window.open(p.url, '_blank'); },
+  relBaixar: () => { const p = ui.relPdf; if (!p) return; if (ehIOS() && ui.relShareOk) return navigator.share({ files: [p.file] }).catch(() => { }); const a = document.createElement('a'); a.href = p.url; a.download = p.file.name; document.body.appendChild(a); a.click(); a.remove(); },
+  relVer: () => relVisor(),
   tab: async d => {
     if (ME.role !== 'aluno') return; ui.view = d.v; ui.hm = ui.hm || 'list';
     if (d.v === 'anamnese' && !ui.anamEdit && (!S.anam || !S.anam.length)) { ui.anamDraft = {}; }

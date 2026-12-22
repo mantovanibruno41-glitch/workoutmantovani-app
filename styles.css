@@ -1181,3 +1181,11 @@ body.kb .pk-sh .pk-l{max-height:none}
 
 /* números: o atalho "font:" desliga os algarismos de largura fixa; aqui eles voltam onde há dado numérico */
 input,select,textarea,.btn,.link,.clock,.big,.big small,.stat .big,.stat .big small,.ring b,.cst-big,.cst-big small,.cst-pct,.chart-h .v,.chart-h .v small,.exnum,.sr .n,span.n,.pcard .ic,#restT,.bd2,.tbd,.wk-mc,.wk-cap,.ring-cap,.h2-date,.cd-big,.cd-big small,.cd-pct{font-variant-numeric:tabular-nums}
+
+/* conferir o relatório dentro do app */
+#relVisor{position:fixed;inset:0;z-index:60;background:#0e0e0f;display:flex;flex-direction:column}
+#relVisor header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;font-size:14px;color:var(--sec);border-bottom:1px solid var(--line2)}
+#relVisor header .btn{width:auto;flex:none}
+#relVisor .rv-r{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 12px calc(env(safe-area-inset-bottom) + 24px)}
+#relVisor img{display:block;width:100%;max-width:720px;height:auto;margin:0 auto 12px;background:#fff;border-radius:4px}
+#relVisor img.z{width:240%;max-width:none;margin-left:0}
