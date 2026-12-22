@@ -26,6 +26,43 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Oswald:wght@500;600&family=Bebas+Neue&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="preload" as="image" href="logo.png">
+<!-- a abertura vem junto com a página: aparece no primeiro quadro, sem esperar o styles.css -->
+<style>
+:root{--ease:cubic-bezier(.22,1,.36,1);--ease-sheet:cubic-bezier(.32,.72,0,1);--acc:#ffde00}
+html,body{margin:0;background:#141415}
+@media(prefers-reduced-motion:reduce){.ab *{animation-duration:.01ms!important;animation-delay:0s!important}}
+/* abertura animada: as peças da marca se encaixam, a placa abre e a barra de carregamento enche */
+.ab{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:#141415;overflow:hidden;cursor:pointer;animation:abSeguro 0s 9s forwards;transition:opacity .32s var(--ease),visibility 0s .32s}
+.ab.sai{opacity:0;visibility:hidden;pointer-events:none}
+.ab.sai .ab-logo,.ab.sai .ab-barra{transform:scale(1.12);transition:transform .32s var(--ease)}
+.ab-luz{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;background:radial-gradient(closest-side,rgba(255,222,0,.17),rgba(255,222,0,0) 62%);animation:abLuz 1s var(--ease) both}
+.ab-logo{position:relative;width:min(78vw,320px);aspect-ratio:640/229}
+.ab-mk{display:block;width:100%;height:100%;overflow:visible}
+.ab-mk .p1{animation:abP1 .5s var(--ease) both}
+.ab-mk .p2{animation:abP2 .5s var(--ease) both}
+.ab-mk .p3{animation:abP3 .4s var(--ease-sheet) .08s both}
+.ab-onda{position:absolute;left:17.4%;top:50%;width:52%;aspect-ratio:216/224;margin:-26.8% 0 0 -26%;overflow:visible;fill:none;stroke:#ffde00;stroke-width:3;opacity:0;animation:abOnda .7s var(--ease) .3s forwards}
+.ab-logo img{position:absolute;inset:0;width:100%;height:100%}
+.ab-n1{animation:abN1 .4s var(--ease-sheet) .15s both}
+.ab-n2{animation:abN2 .45s var(--ease) .3s both}
+.ab-barra{position:relative;width:min(56vw,220px);height:5px;border-radius:3px;background:rgba(255,222,0,.16);overflow:hidden;}
+.ab-barra i,.ab-barra::after{content:"";position:absolute;inset:0;background:var(--acc);border-radius:3px;transform-origin:left}
+.ab-barra i{animation:abEnche 2.4s var(--ease) both}
+.ab-barra::after{transform:scaleX(0);transition:transform .22s var(--ease)}
+.ab.pronto .ab-barra::after{transform:none}
+@keyframes abP1{from{opacity:.45;transform:translate(-64px,36px)}}
+@keyframes abP2{from{opacity:.45;transform:translate(64px,-36px)}}
+@keyframes abP3{from{opacity:0;transform:translateY(-64px)}}
+@keyframes abOnda{0%{opacity:.9;transform:scale(.9)}100%{opacity:0;transform:scale(2.3)}}
+@keyframes abLuz{0%{opacity:.35;transform:scale(.5)}40%{opacity:1}100%{opacity:.6;transform:scale(1)}}
+@keyframes abN1{from{clip-path:inset(0 60% 0 40%)}to{clip-path:inset(0 0 42% 40%)}}
+.ab-n1{clip-path:inset(0 0 42% 40%)}
+.ab-n2{clip-path:inset(60% 0 0 40%)}
+@keyframes abN2{from{opacity:0;transform:translateY(-12px)}}
+@keyframes abEnche{from{transform:scaleX(0)}to{transform:scaleX(.92)}}
+@keyframes abSeguro{to{visibility:hidden;pointer-events:none}}
+</style>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>

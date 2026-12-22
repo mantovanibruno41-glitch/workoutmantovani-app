@@ -893,7 +893,7 @@ async function libGravar(extra) {
 function fechaAbertura(agora) {
   const el = document.getElementById('abertura'); if (!el || el.dataset.fim) return;
   el.dataset.fim = '1';
-  const falta = agora || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0, 1800 - (performance.now() - (window.abT0 ?? performance.now())));
+  const falta = agora || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0, 1200 - (performance.now() - (window.abT0 ?? performance.now())));
   setTimeout(() => { el.classList.add('pronto'); setTimeout(() => { el.classList.add('sai'); setTimeout(() => el.remove(), 400); }, 220); }, falta);
 }
 document.getElementById('abertura')?.addEventListener('click', () => fechaAbertura(true));

@@ -436,8 +436,10 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
   paginas.forEach((c, i) => {
     g = c.getContext('2d');
     g.fillStyle = C.linha; g.fillRect(MG, H - 100, CW, 2);
-    txt('@workoutmantovani', MG, H - 56, `400 26px ${OS}`, C.tinta);
-    txt(`Assessoria ${treinador}`, MG + larg('@workoutmantovani', `400 26px ${OS}`) + 20, H - 56, `400 20px ${BA}`, C.mut);
+    /* Instagram em destaque: placa amarela */
+    const ig = '@workoutmantovani', fIg = `600 32px ${OS}`;
+    caixa(MG, H - 94, larg(ig, fIg) + 44, 56, 12, C.acc);
+    txt(ig, MG + 22, H - 55, fIg, C.tinta);
     txt(`${i + 1} / ${paginas.length}`, W - MG, H - 56, `500 20px ${BA}`, C.mut, 'right');
   });
 
