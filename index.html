@@ -25,7 +25,7 @@
 <link rel="apple-touch-startup-image" href="splash/splash-1260x2736.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Oswald:wght@500;600&family=Bebas+Neue&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Oswald:wght@500;600&family=Bebas+Neue&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -55,7 +55,7 @@
 <script>/* no meio de um treino (começado há menos de 3 h), abre direto */try{for(var k in localStorage){if(k.indexOf('mt:')!==0||(localStorage.getItem(k)||'').indexOf('"active":{')<0)continue;var a=JSON.parse(localStorage.getItem(k)).active;if(a&&Date.now()-a.start<108e5){document.getElementById('abertura').remove();break}}}catch(e){}
 /* a duração conta a partir de quando a abertura aparece na tela, não do início do carregamento */
 requestAnimationFrame(function(){window.abT0=performance.now()})</script>
-<main class="wrap" id="main"><div class="splash" aria-busy="true" aria-label="Carregando"><img class="sp-logo" src="logo.png" alt="Bruno Mantovani"><i class="sp-fita"></i></div></main>
+<main class="wrap" id="main"><div class="splash" data-boot aria-busy="true" aria-label="Carregando"><i class="sp-fita"></i></div></main>
 
 <div id="rest" hidden>
   <div class="r1"><div class="r1t"><div class="eyebrow">Descanso</div><div id="restT" class="tn">1:30</div></div><button class="btn small pri r-pula" data-act="restSkip">Pular</button></div>

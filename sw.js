@@ -1,7 +1,7 @@
 /* Mantovani Team · service worker
    - abre o app sem internet (guarda as telas, estilos, GIFs e bibliotecas)
    - recebe as notificações do chat "Dúvidas" com o app fechado */
-const V = 'mt-v92';
+const V = 'mt-v93';
 const SHELL = ['./', 'index.html', 'app.js', 'chat.js', 'cardio.js', 'extras.js', 'medidas.js', 'relatorio.js', 'exercicios.js', 'corpo.js', 'img/corpo-base.webp', 'img/corpo-ama.webp', 'img/corpo-base-f.webp', 'img/corpo-ama-f.webp', 'config.js', 'styles.css', 'logo.png', 'mark.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 const MEDIA = 'mt-media';
 const LIBS = 'mt-libs';
@@ -27,6 +27,13 @@ async function networkFirst(req) {
     throw e;
   }
 }
+/* as telas abrem na hora, direto do que está guardado; versão nova chega com o próximo V (obrigatório subir a cada publicação) */
+const TELAS = new Set(SHELL.map(p => new URL(p, self.location).pathname));
+async function guardado(req) {
+  const c = await caches.open(V);
+  const hit = await c.match(req.mode === 'navigate' ? 'index.html' : req, { ignoreSearch: true });
+  return hit || networkFirst(req);
+}
 async function cacheFirst(req, name) {
   const c = await caches.open(name);
   const hit = await c.match(req);
@@ -45,7 +52,7 @@ self.addEventListener('fetch', e => {
   if (u.hostname.endsWith('supabase.co')) { if (u.pathname.includes('/storage/v1/object/public/midia/')) return e.respondWith(cacheFirst(req, MEDIA)); return; } // dados sempre ao vivo; GIFs enviados ficam guardados
   if (u.origin === self.location.origin) {
     if (/\.(gif|png|jpe?g|webp)$/i.test(u.pathname) && !/icon-|logo|mark/.test(u.pathname)) return e.respondWith(cacheFirst(req, MEDIA));
-    return e.respondWith(networkFirst(req));
+    return e.respondWith(TELAS.has(u.pathname) ? guardado(req) : networkFirst(req));
   }
   if (/(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname)) return e.respondWith(cacheFirst(req, LIBS));
 });

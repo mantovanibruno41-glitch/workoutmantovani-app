@@ -903,7 +903,7 @@ function render() {
   const map = { config: vConfig, login: vLogin, setup: vSetup, senha: vSenha, virar: vVirar, home: vHome, workout: vWorkout, hist: vHist, perfil: vPerfil, fotos: () => ui.ftab === 'medidas' && !ui.nova ? vMedAluno() : X.vFotosAluno(S, ui), anamnese: () => X.vAnamAluno(S, ui), duvidas: () => CH.vAluno(), biblio: vBiblio, cardio: () => CD.vAluno(S), chat: () => CH.vTreinador(), inbox: () => CH.vInbox(T.alunos), alunos: vAlunos, aluno: vAluno,
     semacesso: () => vMsg('Sem acesso', 'Esta conta ainda não está ligada a um treinador. Fale com o seu treinador.'),
     pausado: () => vMsg('Acesso pausado', 'Seu acesso está pausado no momento. Fale com o seu treinador.'),
-    loading: () => esqueleto() || `<div class="splash" aria-busy="true" aria-label="Carregando"><img class="sp-logo" src="logo.png" alt=""><i class="sp-fita"></i></div>` };
+    loading: () => esqueleto() || `<div class="splash" aria-busy="true" aria-label="Carregando"><i class="sp-fita"></i></div>` };
   /* entrada só quando muda de tela: salvar uma série não faz a página "piscar" de novo */
   const key = (v === 'fotos' ? 'hist' : v) + '|' + (v === 'aluno' ? ui.aid : ''), entra = key !== lastKey; lastKey = key;
   M.classList.remove('enter');
