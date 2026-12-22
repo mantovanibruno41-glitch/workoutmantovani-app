@@ -658,8 +658,8 @@ body.wide .wrap{max-width:800px}
    ========================================================= */
 body.kb .tabs,body.kb #rest{display:none!important}
 body.kb .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + max(280px, var(--kb, 0px) + 96px))}
-/* no treino, depois da última série já há botões de sobra: folga extra deixava o campo sair pelo topo da tela */
-body.kb.wk-on .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 24px)}
+/* no treino a altura da página é a mesma com e sem teclado: se ela mudar ao tocar num campo, a tela pula */
+body.kb.wk-on .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 168px)}
 body.kb.in-chat .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
 body.kb .cmp-bar{bottom:calc(env(safe-area-inset-bottom) + 8px)}
 

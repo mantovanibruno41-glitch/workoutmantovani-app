@@ -1832,25 +1832,32 @@ document.addEventListener('focusin', e => {
 document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('.ex-name')) { const sg = $('#sug' + e.target.dataset.xi); if (sg) setTimeout(() => { sg.hidden = true; }, 220); } });
 document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('.ex-name') && !e.target.value.trim()) { const sg = $('#sug' + e.target.dataset.xi); if (sg) { sg.innerHTML = sugHTML(e.target.dataset.xi, ''); sg.hidden = false; } } });
 document.addEventListener('focusin', e => { if (e.target.matches('.sr input')) setTimeout(() => { try { e.target.select(); } catch (x) { } }, 30); });
-/* teclado aberto no celular: esconde a barra de abas e o descanso (que subiam por cima dos campos).
-   A página só se mexe se a série ficar escondida (atrás do teclado ou do topo), e só o necessário: nada de recentralizar a cada toque. */
-function serieAVista() {
-  const t = document.activeElement; if (!t || !t.matches || !t.matches('.sr input, .eh-r input, .sp-r input')) return;
-  const r = (t.closest('.sr, .eh-r, .sp-r') || t).getBoundingClientRect(), v = window.visualViewport, folha = t.closest('#sheet .panel');
-  let topo = v ? v.offsetTop : 0, base = topo + (v ? v.height : innerHeight);
-  if (folha) { const f = folha.getBoundingClientRect(); topo = Math.max(topo, f.top); base = Math.min(base, f.bottom); }
-  /* folga no topo para a barra fixa e embaixo para enxergar a próxima série */
-  const barra = !folha && document.querySelector('.pres-bar');
-  const min = topo + (folha ? 8 : barra ? barra.offsetHeight + 8 : 72), max = base - 24;
-  const d = r.bottom > max ? r.bottom - max : r.top < min ? r.top - min : 0;
-  if (Math.abs(d) > 1) (folha || window).scrollBy({ top: d, behavior: calmo.matches ? 'auto' : 'smooth' });
+/* ---------- campos de carga e repetições com o teclado aberto ----------
+   Regra: na página, quem posiciona o campo é só o celular. O iPhone já rola sozinho ao focar; qualquer rolagem do app aqui
+   briga com a dele (a tela sobe e desce a cada toque). Não usar scrollBy/scrollIntoView na página para estes campos. */
+const CAMPO_SERIE = '.sr input, .eh-r input, .sp-r input';
+/* dentro de uma folha (Editar treino) a folha encolhe quando o teclado abre: ali o app garante o campo à vista, medindo só a própria folha */
+function serieNaFolha() {
+  const t = document.activeElement, folha = t && t.matches && t.matches(CAMPO_SERIE) && t.closest('#sheet .panel'); if (!folha) return;
+  const r = (t.closest('.sr, .eh-r, .sp-r') || t).getBoundingClientRect(), f = folha.getBoundingClientRect();
+  const d = r.bottom > f.bottom - 24 ? r.bottom - f.bottom + 24 : r.top < f.top + 8 ? r.top - f.top - 8 : 0;
+  if (Math.abs(d) > 1) folha.scrollTop += d;
 }
 let serieT = 0;
-const serieDepois = ms => { clearTimeout(serieT); serieT = setTimeout(serieAVista, ms); };
-/* o teclado termina de abrir depois do toque: confere de novo quando a área visível muda */
+const serieDepois = ms => { clearTimeout(serieT); serieT = setTimeout(serieNaFolha, ms); };
 if (window.visualViewport) visualViewport.addEventListener('resize', () => serieDepois(80));
-/* digitou com o campo fora da tela (a pessoa rolou): traz a série de volta */
-document.addEventListener('input', () => serieDepois(0));
+/* tocar num campo que já está à vista: foca sem rolar. Vale com o teclado aberto (o dedo acabou de tocar nele, então está visível)
+   e na primeira vez, se o campo está na metade de cima da tela, onde o teclado não chega */
+let tq = null;
+document.addEventListener('touchstart', e => { const t = e.target, p = e.touches[0]; tq = e.touches.length === 1 && t.matches && t.matches(CAMPO_SERIE) ? { t, x: p.clientX, y: p.clientY, em: Date.now() } : null; }, { passive: true });
+document.addEventListener('touchmove', e => { const p = e.touches[0]; if (tq && (Math.abs(p.clientX - tq.x) > 8 || Math.abs(p.clientY - tq.y) > 8)) tq = null; }, { passive: true });
+document.addEventListener('touchcancel', () => { tq = null; }, { passive: true });
+document.addEventListener('touchend', e => {
+  const q = tq; tq = null; if (!q || e.target !== q.t || Date.now() - q.em > 500 || document.activeElement === q.t || q.t.disabled || !e.cancelable) return;
+  const a = document.activeElement, aberto = !!(a && a.matches && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea'));
+  if (!aberto && q.t.getBoundingClientRect().bottom > innerHeight * .5) return;
+  e.preventDefault(); q.t.focus({ preventScroll: true });
+}, { passive: false });
 const toque = matchMedia('(pointer: coarse)').matches;
 let kbT = 0;
 document.addEventListener('focusin', e => {
