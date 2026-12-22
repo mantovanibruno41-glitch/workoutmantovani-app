@@ -246,6 +246,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
     const G = r.grupos.slice(0, 12), livre = BASE - y - 150, rh = Math.max(40, Math.min(54, Math.floor(livre / (G.length + 1)))), fz = rh >= 48 ? 28 : rh >= 44 ? 26 : 24;
     bloco(110 + G.length * rh + 60, () => {
       titulo('Séries por grupo muscular', r.porFeitos ? 'previstas: ficha × treinos feitos · sem aquecimento e reconhecimento' : 'sem aquecimento e reconhecimento');
+      caixa(MG - 28, y - 16, CW + 56, 16 + 44 + G.length * rh + 76, 16, C.fundo);
       legenda([[(x, yy) => { caixa(x, yy + 3, 30, 16, 8, C.nev); caixa(x, yy + 3, 19, 16, 8, C.tinta); }, 'feitas'], [(x, yy) => caixa(x, yy + 3, 30, 16, 8, C.nev), 'previstas'], [(x, yy) => caixa(x, yy + 3, 30, 16, 8, C.acc), 'meta batida']]);
       const nW = 250, cKg = W - MG, cSer = cKg - 200, lx = MG + nW + 12, bwM = cSer - 160 - lx, mx = Math.max(1, ...G.map(([, o]) => Math.max(o.s, o.a || 0)));
       G.forEach(([gr, o]) => {
