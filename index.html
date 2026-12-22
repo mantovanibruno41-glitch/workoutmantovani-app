@@ -52,7 +52,9 @@
   </div>
   <div class="ab-barra"><i></i></div>
 </div>
-<script>/* no meio de um treino, abre direto */try{for(var k in localStorage)if(k.indexOf('mt:')===0&&(localStorage.getItem(k)||'').indexOf('"active":{')>-1){document.getElementById('abertura').remove();break}}catch(e){}</script>
+<script>/* no meio de um treino (começado há menos de 3 h), abre direto */try{for(var k in localStorage){if(k.indexOf('mt:')!==0||(localStorage.getItem(k)||'').indexOf('"active":{')<0)continue;var a=JSON.parse(localStorage.getItem(k)).active;if(a&&Date.now()-a.start<108e5){document.getElementById('abertura').remove();break}}}catch(e){}
+/* a duração conta a partir de quando a abertura aparece na tela, não do início do carregamento */
+requestAnimationFrame(function(){window.abT0=performance.now()})</script>
 <main class="wrap" id="main"><div class="splash" aria-busy="true" aria-label="Carregando"><img class="sp-logo" src="logo.png" alt="Bruno Mantovani"><i class="sp-fita"></i></div></main>
 
 <div id="rest" hidden>
