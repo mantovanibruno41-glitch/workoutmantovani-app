@@ -356,7 +356,17 @@ async function loadAluno() {
   S.fotos = undefined; saveSnap(); guardarGifs();
 }
 let estT = null, estBusy = false, estAgain = false;
-function saveEstado() { if (S.active) S.active.ts = Date.now(); writeLocal(); clearTimeout(estT); estT = setTimeout(pushEstado, 900); }
+/* Treino esquecido aberto: mais de 45 min sem mexer em nada não conta como tempo de treino. */
+const PAUSA = 45 * 60e3;
+const duracao = (a, agora = Date.now()) => { const ult = a.ts || a.start; return Math.max(0, (agora - ult > PAUSA ? ult : agora) - a.start - (a.ocioso || 0)); };
+function marcaAtividade() {
+  const a = S.active; if (!a) return;
+  const agora = Date.now(), parado = agora - (a.ts || a.start); a.ts = agora;
+  if (parado <= PAUSA) return;
+  if (a.ex.reduce((n, e) => n + e.sets.filter(x => x.done).length, 0) <= 1) { a.start = agora; a.ocioso = 0; } // aberto antes e só começado agora
+  else a.ocioso = (a.ocioso || 0) + parado;
+}
+function saveEstado() { marcaAtividade(); writeLocal(); clearTimeout(estT); estT = setTimeout(pushEstado, 900); }
 async function pushEstado() {
   if (!ME.aluno || ME.presencial) return; if (estBusy) { estAgain = true; return; } estBusy = true;
   try { await ok(sb.from('aluno_estado').upsert({ aluno_id: ME.aluno.id, notas: S.notes, ativo: S.active || null, atualizado_em: new Date().toISOString() })); }
@@ -519,7 +529,7 @@ function vHome() {
   const cap = md.tA ? `<div class="ring-cap"><span>Séries <b>${md.tD} de ${md.tA}</b></span><span>Treinos <b>${feitosW} de ${S.goal || 4}</b></span></div>` : '';
   const durPlano = p => Math.max(10, Math.round(p.ex.reduce((a, e) => a + spOf(e).length * ((num(e.rest) || 60) + 45), 0) / 60 / 5) * 5);
   let hero;
-  if (S.active) { const { d, t } = prog(S.active); hero = `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow ponto">Treino em andamento</div><h2>${esc(S.active.name)}</h2><p>${d} de ${t} séries · <span data-clock>${clock(Date.now() - S.active.start)}</span></p><button class="btn pri" data-act="tab" data-v="workout">Continuar treino</button></div>${rg}${cap}</section>`; }
+  if (S.active) { const { d, t } = prog(S.active); hero = `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow ponto">Treino em andamento</div><h2>${esc(S.active.name)}</h2><p>${d} de ${t} séries · <span data-clock>${clock(duracao(S.active))}</span></p><button class="btn pri" data-act="tab" data-v="workout">Continuar treino</button></div>${rg}${cap}</section>`; }
   else { const np = nextPlan(); hero = np ? `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow ponto">Próximo treino</div><h2>${esc(np.name)}</h2><p>${esc(np.focus || '')}${np.focus ? ' · ' : ''}${np.ex.length} ${np.ex.length === 1 ? 'exercício' : 'exercícios'} · cerca de ${durPlano(np)} min</p><button class="btn pri" data-act="start" data-id="${esc(np.id)}">Iniciar treino</button></div>${rg}${cap}</section>`
     : `<section class="hero solo"><div><div class="eyebrow">Aguardando treino</div><h2>Ficha em montagem</h2><p>Seu treinador está montando seu treino. Assim que ele publicar, aparece aqui.</p><button class="btn ghost" data-act="reload">Atualizar</button></div></section>`; }
   const ini = String(ME.aluno.nome || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toLocaleUpperCase('pt-BR') || '·';
@@ -552,7 +562,7 @@ function vWorkout() {
   const a = S.active;
   if (!a) return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Treinar</h1></header>${S.plans.length ? `<p class="muted" style="margin:-8px 0 20px">Escolha o treino de hoje</p>${planList()}` : `<div class="card empty">Seu treinador ainda não publicou seus treinos.</div>`}`;
   const { d, t } = prog(a); CUR = null; a.ex.some((e, ei) => { if (e.pulado) return false; const si = e.sets.findIndex(x => !x.done); if (si >= 0) { CUR = ei + ':' + si; return true; } return false; }); const v = a.ex.reduce((x, e) => x + e.sets.filter(s => s.done && !AQUEC.includes(s.m)).reduce((y, s) => y + num(s.kg) * num(s.reps), 0), 0);
-  const pc = (t ? d / t * 100 : 0).toFixed(1), ck = clock(Date.now() - a.start);
+  const pc = (t ? d / t * 100 : 0).toFixed(1), ck = clock(duracao(a));
   return `<div class="wk-mini" aria-hidden="true"><div class="wk-mi"><b>${esc(a.name)}</b><span class="wk-mc">${d}/${t}</span><span class="clock tn" data-clock>${tnum(ck)}</span></div><div class="bar"><i data-k="wkm" style="width:${pc}%"></i></div></div>
   <header class="wk-head"><div><div class="date">Em andamento</div><h1 class="h1s">${esc(a.name)}</h1></div><div class="clock tn" data-clock>${tnum(ck)}</div></header>
   <div class="wk-tools"><button class="wk-foco${ui.foco ? ' on' : ''}" data-act="focoTg" aria-pressed="${!!ui.foco}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg>Modo foco</button><span class="wk-wl" id="wkWl" hidden>Tela sempre acesa</span></div>
@@ -1072,7 +1082,7 @@ function bip() { try { if (!acliga(600)) return; tom(1046, 0, .09, .35); } catch
 function beep() { try { if (!acliga(1500)) return; tom(880, 0, .18, .7); tom(1175, .2, .18, .7); tom(1568, .4, .45, .8); } catch (e) { } try { if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 400]); } catch (e) { } }
 let restFim = 0, restBip = 0;
 function tick() {
-  if (S.active) { const c = clock(Date.now() - S.active.start); document.querySelectorAll('[data-clock]').forEach(el => setTn(el, c)); }
+  if (S.active) { const c = clock(duracao(S.active)); document.querySelectorAll('[data-clock]').forEach(el => setTn(el, c)); }
   const el = $('#rest');
   if (restFim) { if (Date.now() < restFim && ui.view === 'workout') return; restFim = 0; el.classList.remove('fim'); }
   if (!rest || ui.view !== 'workout') { el.hidden = true; if (!rest) return; }
@@ -1133,7 +1143,7 @@ async function finish() {
   if (!ex.length) { sheet(`<h2>Nenhuma série concluída</h2><p class="muted">Marque o ✓ nas séries feitas antes de finalizar.</p><div class="stack"><button class="btn pri" data-act="close">Voltar ao treino</button><button class="btn danger" data-act="discard">Descartar treino</button></div>`); return; }
   const prs = []; ex.forEach(e => { let old = 0, seen = false; S.history.forEach(h => h.ex.forEach(x => { if (gk(x.name) === gk(e.name)) { seen = true; x.sets.forEach(s => old = Math.max(old, num(s.kg))); } })); const m = Math.max(...e.sets.map(s => s.kg)); if (seen && m > old) prs.push({ n: U(e.name), kg: m, d: m - old }); });
   const ant = S.history.find(x => (a.planId && x.planId === a.planId) || gk(x.name) === gk(a.name));
-  const row = { id: uuid(), aluno_id: ME.aluno.id, plano_id: a.planId, nome: a.name, inicio: new Date(a.start).toISOString(), fim: new Date().toISOString(), exercicios: ex, volume: 0, recordes: prs.length };
+  const row = { id: uuid(), aluno_id: ME.aluno.id, plano_id: a.planId, nome: a.name, inicio: new Date(a.start).toISOString(), fim: new Date(a.start + duracao(a)).toISOString(), exercicios: ex, volume: 0, recordes: prs.length };
   const h = rowToHist(row); row.volume = Math.round(vol(h));
   const cqAntes = new Set(conquistas(S.history, S.goal));
   S.history.unshift(h); ui.fimConq = ME.presencial ? [] : conquistas(S.history, S.goal).filter(c => !cqAntes.has(c)); ui.fimSid = row.id; S.active = null; rest = null; dscCancela(); saveSnap();
