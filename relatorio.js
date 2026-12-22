@@ -170,6 +170,7 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
   const cabe = (t, font, max, min = 16) => { t = MA(t); let s = parseInt(font.match(/(\d+)px/)[1]); const f = n => font.replace(/\d+px/, n + 'px'); g.font = f(s); while (g.measureText(t).width > max && s > min) { s -= 2; g.font = f(s); } return f(s); };
   const corta = (t, font, max) => { t = MA(t); g.font = font; if (g.measureText(t).width <= max) return t; let s = t; while (s.length > 1 && g.measureText(s + '…').width > max) s = s.slice(0, -1); return s.trimEnd() + '…'; };
   const caixa = (x, yy, w, h, rad, cor) => { g.beginPath(); g.roundRect(x, yy, w, h, rad); g.fillStyle = cor; g.fill(); };
+  const contorno = (x, yy, w, h) => { g.lineWidth = 2.5; g.strokeStyle = C.tinta; g.beginPath(); g.roundRect(x, yy, w, h, h / 2); g.stroke(); };
   const regua = (yy, cor = C.linha, h = 2) => { g.fillStyle = cor; g.fillRect(MG, yy, CW, h); };
   const quebra = (t, font, max) => { t = MA(t); g.font = font; const out = []; String(t).split(/\n/).forEach(par => { let l = ''; par.split(/\s+/).forEach(w => { const z = l ? l + ' ' + w : w; if (g.measureText(z).width > max && l) { out.push(l); l = w; } else l = z; }); out.push(l); }); return out; };
   const seta = (v, x, yy, al = 'left', tam = 20) => { if (v == null) return 0; const t = v === 0 ? '= igual' : `${v > 0 ? '▲ +' : '▼ '}${v}%`; return txt(t, x, yy, `600 ${tam}px ${BA}`, v > 0 ? C.sobe : v < 0 ? C.desce : C.mut, al); };
@@ -245,15 +246,17 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
   if (r.grupos.length) {
     const G = r.grupos.slice(0, 12), livre = BASE - y - 150, rh = Math.max(40, Math.min(54, Math.floor(livre / (G.length + 1)))), fz = rh >= 48 ? 28 : rh >= 44 ? 26 : 24;
     bloco(110 + G.length * rh + 60, () => {
-      titulo('Séries por grupo muscular', r.porFeitos ? 'previstas: ficha × treinos feitos · sem aquecimento e reconhecimento' : 'sem aquecimento e reconhecimento');
+      titulo('Séries por grupo muscular', r.porFeitos ? 'previstas: ficha × treinos feitos' : '');
       caixa(MG - 28, y - 16, CW + 56, 16 + 44 + G.length * rh + 76, 16, C.fundo);
-      legenda([[(x, yy) => { caixa(x, yy + 3, 30, 16, 8, C.nev); caixa(x, yy + 3, 19, 16, 8, C.tinta); }, 'feitas'], [(x, yy) => caixa(x, yy + 3, 30, 16, 8, C.nev), 'previstas'], [(x, yy) => caixa(x, yy + 3, 30, 16, 8, C.acc), 'meta batida']]);
+      legenda([[(x, yy) => { caixa(x, yy + 2, 30, 18, 9, C.nev); caixa(x, yy + 2, 19, 18, 9, C.tinta); contorno(x, yy + 2, 30, 18); }, 'feitas'], [(x, yy) => { caixa(x, yy + 2, 30, 18, 9, C.linha); contorno(x, yy + 2, 30, 18); }, 'previstas'], [(x, yy) => { caixa(x, yy + 2, 30, 18, 9, C.acc); contorno(x, yy + 2, 30, 18); }, 'meta batida']]);
       const nW = 250, cKg = W - MG, cSer = cKg - 200, lx = MG + nW + 12, bwM = cSer - 160 - lx, mx = Math.max(1, ...G.map(([, o]) => Math.max(o.s, o.a || 0)));
       G.forEach(([gr, o]) => {
-        const meio = y + rh / 2, bh = Math.min(16, rh - 16), bateu = o.a && o.s >= o.a;
+        const meio = y + rh / 2, bh = Math.min(20, rh - 16), bateu = o.a && o.s >= o.a;
         txt(corta(gr, `500 ${fz}px ${BA}`, nW), MG, meio + fz * .36, `500 ${fz}px ${BA}`, C.tinta);
         if (o.a) caixa(lx, meio - bh / 2, Math.max(bh, o.a / mx * bwM), bh, bh / 2, C.linha);
         if (o.s) caixa(lx, meio - bh / 2, Math.max(bh, o.s / mx * bwM), bh, bh / 2, bateu ? C.acc : C.tinta);
+        /* contorno escuro na barra inteira, como nas colunas em destaque */
+        contorno(lx, meio - bh / 2, Math.max(bh, Math.max(o.s, o.a || 0) / mx * bwM), bh);
         const w1 = txt(String(o.s), cSer - (o.a ? larg(` de ${o.a}`, `400 ${fz}px ${BA}`) : 0), meio + fz * .36, `600 ${fz}px ${BA}`, bateu ? C.sobe : C.tinta, 'right');
         if (o.a) txt(` de ${o.a}`, cSer, meio + fz * .36, `400 ${fz}px ${BA}`, C.mut, 'right'); void w1;
         txt(`${fmt(Math.round(o.v))} kg`, cKg, meio + fz * .36, `400 ${fz}px ${BA}`, C.sec, 'right');
