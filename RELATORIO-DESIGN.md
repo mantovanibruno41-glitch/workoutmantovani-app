@@ -17,7 +17,7 @@ Números grandes e finos em Oswald carregam a informação; Barlow sussurra os r
 - **Recado do treinador** na primeira página, com rascunho editável a partir dos dados (pedido do Bruno).
 - **Rodapé:** faixa escura com @workoutmantovani grande e centralizado, clicável no PDF (pedido do Bruno).
 - **Volume por treino:** 3 quadros por página, na largura toda, sem total em kg embaixo (pedido do Bruno).
-- **Total das colunas** de séries e kg no fim de "Séries por grupo muscular".
+- **Sem linha de total** em "Séries por grupo muscular" nem embaixo dos gráficos (pedido do Bruno).
 - **Legenda em todo gráfico** que usa cor (preto com amarelo = destaque; cinza = demais).
 - **Escala dos volumes:** o eixo começa sempre em zero (barras proporcionais, pedido do Bruno). A progressão aparece em % em cada treino (sobre o mesmo treino anterior) e do 1º ao último no topo do quadro.
 - **Volume e séries** nunca contam aquecimento e reconhecimento.

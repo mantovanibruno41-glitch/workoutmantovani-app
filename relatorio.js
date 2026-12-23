@@ -273,10 +273,10 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
 
   /* ---- séries por grupo muscular (feitas de previstas, kg do grupo) ---- */
   if (r.grupos.length) {
-    const G = r.grupos.slice(0, 12), livre = BASE - y - 250, rh = Math.max(38, Math.min(54, Math.floor(livre / (G.length + 1)))), fz = rh >= 48 ? 28 : rh >= 44 ? 26 : 24;
-    bloco(110 + G.length * rh + 140, () => {
+    const G = r.grupos.slice(0, 12), livre = BASE - y - 200, rh = Math.max(38, Math.min(54, Math.floor(livre / (G.length + 1)))), fz = rh >= 48 ? 28 : rh >= 44 ? 26 : 24;
+    bloco(110 + G.length * rh + 90, () => {
       titulo('Séries por grupo muscular', r.porFeitos ? 'previstas: ficha × treinos feitos' : '');
-      caixa(MG - 28, y - 16, CW + 56, 16 + 44 + G.length * rh + 148, 16, C.fundo);
+      caixa(MG - 28, y - 16, CW + 56, 16 + 44 + G.length * rh + 76, 16, C.fundo);
       legenda([[(x, yy) => { caixa(x, yy + 2, 30, 18, 9, C.nev); caixa(x, yy + 2, 19, 18, 9, C.tinta); contorno(x, yy + 2, 30, 18); }, 'feitas'], [(x, yy) => { caixa(x, yy + 2, 30, 18, 9, C.linha); contorno(x, yy + 2, 30, 18); }, 'previstas'], [(x, yy) => { caixa(x, yy + 2, 30, 18, 9, C.acc); contorno(x, yy + 2, 30, 18); }, 'meta batida']]);
       const nW = 250, cKg = W - MG, cSer = cKg - 200, lx = MG + nW + 12, bwM = cSer - 160 - lx, mx = Math.max(1, ...G.map(([, o]) => Math.max(o.s, o.a || 0)));
       G.forEach(([gr, o]) => {
@@ -293,14 +293,8 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
       });
       regua(y + 6, C.tinta, 2);
       const ok = G.filter(([, o]) => o.a && o.s >= o.a).length, comMeta = G.filter(([, o]) => o.a).length;
-      /* soma das duas colunas */
-      const totKg = G.reduce((t, [, o]) => t + o.v, 0), totS = G.reduce((t, [, o]) => t + o.s, 0), totA = G.reduce((t, [, o]) => t + (o.a || 0), 0);
-      txt('Total', MG, y + 46, `600 29px ${BA}`, C.tinta);
-      txt(totA ? `${totS} de ${totA}` : String(totS), cSer, y + 46, `600 29px ${BA}`, C.tinta, 'right');
-      txt(`${fmt(Math.round(totKg))} kg`, cKg, y + 46, `600 29px ${BA}`, C.tinta, 'right');
-      txt(comMeta ? `Meta batida em ${ok} de ${comMeta} grupos` : 'Séries feitas', MG, y + 92, `500 25px ${BA}`, C.sec);
-      if (Math.round(totKg) > Math.round(r.vol)) txt('exercício de dois grupos conta nos dois', cKg, y + 92, `400 22px ${BA}`, C.mut, 'right');
-      y += 160;
+      txt(comMeta ? `Meta batida em ${ok} de ${comMeta} grupos` : 'Séries feitas', MG, y + 46, `600 27px ${BA}`, C.tinta);
+      y += 110;
     });
   }
 
