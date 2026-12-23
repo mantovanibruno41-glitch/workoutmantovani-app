@@ -14,6 +14,9 @@ Números grandes e finos em Oswald carregam a informação; Barlow sussurra os r
 - **Sem repetição:** cada número aparece uma vez. Recordes e evolução de carga são uma tabela só ("Cargas").
 - **Menos poluição:** listas curtas (no máximo 12 linhas), sem tabelas que repetem o que o gráfico já mostra.
 - **Hierarquia:** 4 indicadores no topo (treinos, volume, tempo, recordes) → séries por grupo → volume → evolução mês a mês → cargas → cardio em uma linha → comentário.
+- **Recado do treinador** na primeira página, com rascunho editável a partir dos dados (pedido do Bruno).
+- **Volume por treino** em duas colunas quando cada treino tem até 4 dias (menos páginas).
+- **Total das colunas** de séries e kg no fim de "Séries por grupo muscular".
 - **Legenda em todo gráfico** que usa cor (preto com amarelo = destaque; cinza = demais).
 - **Escala dos volumes:** o eixo começa sempre em zero (barras proporcionais, pedido do Bruno). A progressão aparece em % em cada treino (sobre o mesmo treino anterior) e do 1º ao último no topo do quadro.
 - **Volume e séries** nunca contam aquecimento e reconhecimento.
