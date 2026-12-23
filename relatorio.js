@@ -322,28 +322,32 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
       y = top + ch + 64 + nL * lhN + 50;
     });
   } else if (r.n) {
-    const F = r.porFicha, duas = F.length > 1 && F.every(f => f.itens.length <= 4), cols = duas ? 2 : 1;
-    const chh = duas ? 170 : 260, gap = 16, cw = (CW - gap * (cols - 1)) / cols, fV = `600 ${duas ? 24 : 26}px ${BA}`, fD = `500 24px ${BA}`;
+    /* três quadros por página, na largura toda; o que faltar vai para a página seguinte */
+    const F = r.porFicha, gap = 16, cw = CW, fV = `600 26px ${BA}`, fD = `500 24px ${BA}`;
     const medida = f => {
       const n = f.itens.length, gmx = Math.max(...f.itens.map(s => s.vol)), slot0 = (cw - 52 - eixoLw(gmx, 22, 4)) / n;
       /* sem espaço na horizontal, data e kg ficam em pé e o quadro ganha altura para eles */
       const vira = f.itens.some(s => larg(fmt(Math.round(s.vol)), fV) > slot0 - 6) || larg('00/00', fD) > slot0 - 6;
       const sobe = vira ? 72 : 0, desce = (vira ? 92 : 46) + (n > 1 ? 34 : 0);
-      return { n, gmx, vira, sobe, cardH: 104 + sobe + chh + desce + 66 };
+      return { n, gmx, vira, sobe, fixo: 104 + sobe + desce + 18 };
     };
-    for (let i0 = 0; i0 < F.length; i0 += cols) {
-      const linha = F.slice(i0, i0 + cols), M = linha.map(medida), cardH = Math.max(...M.map(m => m.cardH));
-      bloco(cardH + gap + (i0 ? 0 : 118), () => {
-        if (!i0) { titulo('Volume por treino', duas ? '% no alto: do 1º ao último · embaixo: vs anterior' : 'cada barra é um dia · % sobre o treino anterior'); legenda([[amostra(C.dest, true), 'maior volume do treino'], [amostra(C.barra), 'demais dias']]); y += 4; }
-        linha.forEach((f, c) => {
-          const { n, gmx, vira, sobe } = M[c], x = MG + c * (cw + gap), yy = y;
+    for (let i0 = 0; i0 < F.length; i0 += 3) {
+      const trio = F.slice(i0, i0 + 3), M = trio.map(medida);
+      /* altura do gráfico: a que faz três quadros caberem na página */
+      const chh = Math.floor((BASE - 178 - 126 - 3 * gap - 3 * Math.max(...M.map(m => m.fixo))) / 3);
+      const alt = M.reduce((t, m) => t + m.fixo + chh + gap, 0) + (i0 ? 0 : 118);
+      if (i0) novaPagina();
+      bloco(alt, () => {
+        if (!i0) { titulo('Volume por treino', 'cada barra é um dia · % em relação ao treino anterior'); legenda([[amostra(C.dest, true), 'maior volume do treino'], [amostra(C.barra), 'demais dias']]); y += 4; }
+        trio.forEach((f, c) => {
+          const { n, gmx, vira, sobe, fixo } = M[c], x = MG, yy = y, cardH = fixo + chh;
           caixa(x, yy, cw, cardH, 16, C.fundo);
-          txt(corta(f.nome, `400 44px ${OS}`, cw - (duas ? 220 : 420)), x + 28, yy + 52, `400 44px ${OS}`, C.tinta);
+          txt(corta(f.nome, `400 44px ${OS}`, cw - 420), x + 28, yy + 52, `400 44px ${OS}`, C.tinta);
           const vz = `${n} ${n === 1 ? 'vez' : 'vezes'}`, pct = (de, para) => de ? Math.round((para - de) / de * 100) : null;
           const tot = n > 1 ? pct(f.itens[0].vol, f.itens[n - 1].vol) : null;
           if (tot == null) txt(vz, x + cw - 28, yy + 50, `500 24px ${BA}`, C.mut, 'right');
-          else { const lt = seta(tot, x + cw - 28, yy + 50, 'right', 30); txt(duas ? `${n}×` : `${vz} · do 1º ao último`, x + cw - 28 - lt - 12, yy + 50, `500 24px ${BA}`, C.mut, 'right'); }
-          const top = yy + 104 + sobe, base = top + chh, E = eixo(x + 24, top, cw - 52, chh, gmx, 22, duas ? 3 : 4), ix = x + 24 + E.lw, slot = (cw - 52 - E.lw) / n, bw = Math.min(72, slot * .66);
+          else { const lt = seta(tot, x + cw - 28, yy + 50, 'right', 30); txt(`${vz} · do 1º ao último`, x + cw - 28 - lt - 12, yy + 50, `500 24px ${BA}`, C.mut, 'right'); }
+          const top = yy + 104 + sobe, base = top + chh, E = eixo(x + 24, top, cw - 52, chh, gmx, 22, 4), ix = x + 24 + E.lw, slot = (cw - 52 - E.lw) / n, bw = Math.min(72, slot * .66);
           f.itens.forEach((s, k) => {
             const cx = ix + slot * k + slot / 2, h = Math.max(6, E.alt(s.vol)), top1 = n > 1 && s.vol === gmx, d = new Date(s.start), dt = `${p2(d.getDate())}/${p2(d.getMonth() + 1)}`, v = fmt(Math.round(s.vol));
             barra(cx - bw / 2, base - h, bw, h, top1);
@@ -352,12 +356,8 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
             /* variação sobre o mesmo treino anterior */
             if (k) seta(pct(f.itens[k - 1].vol, s.vol), cx, base + (vira ? 122 : 70), 'center', slot < 92 ? 20 : 23);
           });
-          const sm = f.itens.find(s => s.vol === gmx), dm1 = new Date(sm.start), fy = yy + cardH - 24;
-          txt('Total', x + 28, fy, `600 23px ${BA}`, C.mut);
-          txt(ton(f.itens.reduce((t, s) => t + s.vol, 0)), x + 28 + larg('Total', `600 23px ${BA}`) + 12, fy + 3, `400 48px ${OS}`, C.tinta);
-          if (!duas) txt(`maior ${p2(dm1.getDate())}/${p2(dm1.getMonth() + 1)} · ${ton(gmx)}`, x + cw - 28, fy, `500 24px ${BA}`, C.sec, 'right');
+          y += cardH + gap;
         });
-        y += cardH + gap;
       });
     }
     y += 26;
