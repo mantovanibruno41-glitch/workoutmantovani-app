@@ -145,7 +145,7 @@ function montarPdf(paginas, titulo) {
   obj(3, () => put(`<< /Title ${txtPdf(titulo)} /Producer (Mantovani Team) /CreationDate (D:${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}) >>`));
   paginas.forEach((pg, i) => {
     const o = 4 + i * 3, cs = `q ${pw} 0 0 ${ph} 0 0 cm /Im${i} Do Q`;
-    obj(o, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im${i} ${o + 2} 0 R >> >> /Contents ${o + 1} 0 R /Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 ${pw} 56] /Border [0 0 0] /A << /S /URI /URI (https://instagram.com/workoutmantovani) >> >>] >>`));
+    obj(o, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im${i} ${o + 2} 0 R >> >> /Contents ${o + 1} 0 R /Annots [<< /Type /Annot /Subtype /Link /Rect [46 14 210 40] /Border [0 0 0] /A << /S /URI /URI (https://instagram.com/workoutmantovani) >> >>] >>`));
     obj(o + 1, () => put(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
     obj(o + 2, () => { put(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`); put(pg.bytes); put('\nendstream'); });
   });
@@ -456,13 +456,11 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
   /* ---- rodapé ---- */
   paginas.forEach((c, i) => {
     g = c.getContext('2d');
-    /* faixa escura com o Instagram grande e centralizado; no PDF ela abre o perfil ao toque */
-    g.fillStyle = C.tinta; g.fillRect(0, H - 116, W, 116); g.fillStyle = C.acc; g.fillRect(0, H - 121, W, 5);
-    const ig = '@workoutmantovani', rot = 'Instagram', fIg = `400 62px ${OS}`, fR = `600 22px ${BA}`;
-    const x0 = (W - (larg(rot, fR) + 22 + larg(ig, fIg))) / 2;
-    txt(rot, x0, H - 49, fR, '#c4c4ca');
-    txt(ig, x0 + larg(rot, fR) + 22, H - 37, fIg, C.acc);
-    txt(`${i + 1} / ${paginas.length}`, W - MG, H - 49, `500 22px ${BA}`, '#c4c4ca', 'right');
+    /* Instagram no canto inferior esquerdo: discreto, mas legível; no PDF abre o perfil ao toque */
+    g.fillStyle = C.linha; g.fillRect(MG, H - 100, CW, 2);
+    g.fillStyle = C.acc; g.fillRect(MG, H - 68, 6, 26);
+    manter = true; txt('@workoutmantovani', MG + 18, H - 47, `600 24px ${BA}`, C.tinta); manter = false;
+    txt(`${i + 1} / ${paginas.length}`, W - MG, H - 47, `500 20px ${BA}`, C.mut, 'right');
   });
 
   const jpgs = [];
