@@ -205,6 +205,7 @@ const CH = makeChat({ esc, sb, ok, toast, sheet, closeSheet, uuid, ui, uid: () =
 const X = makeExtras({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), uuid, ui, S: () => S, aluno: () => ME.aluno, evoSeg: a => evoSeg(a), fotoSeg: () => fotoSeg() });
 const M = makeMedidas({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), ui, cur: () => T.cur, loadAnam: id => X.loadAnam(id) });
 let rest = null, ac = null, pending = [];
+const enviando = new Set(); /* treinos finalizados que ainda estão a caminho do servidor */
 
 const LK = () => 'mt:' + (ME.user ? ME.user.id : 'x') + (ME.presencial && ME.aluno ? ':p:' + ME.aluno.id : '');
 function readLocal() { try { return JSON.parse(localStorage.getItem(LK())) || {}; } catch (e) { return {}; } }
@@ -334,6 +335,10 @@ function ouveSync() {
     .subscribe();
 }
 const ouvePlano = () => ouveSync();
+function paraSync() {
+  clearTimeout(syncT); try { if (syncCh) sb.removeChannel(syncCh); } catch (e) { }
+  syncCh = null; syncAid = null; planoJson = ''; sessJson = '';
+}
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recarrega(); });
 
 /* ================= aluno: dados ================= */
@@ -351,6 +356,7 @@ async function loadAluno() {
   const la = local.active, ra = ME.presencial ? null : est && est.ativo;
   S.active = la && ra ? ((la.ts || 0) >= (ra.ts || 0) ? la : ra) : (la || ra || null);
   pending = Array.isArray(local.pending) ? local.pending : [];
+  if (S.active && pending.concat(ses).some(r => Date.parse(r.inicio) === S.active.start)) S.active = null;
   const ids = new Set(ses.map(r => r.id));
   S.history = pending.filter(p => !ids.has(p.id)).map(rowToHist).concat(ses.map(rowToHist)).sort((x, y) => y.start - x.start);
   flushPending();
@@ -376,11 +382,15 @@ async function pushEstado() {
   estBusy = false; if (estAgain) { estAgain = false; pushEstado(); }
 }
 async function flushPending() {
-  if (!pending.length) return;
-  const left = [];
+  const fila = pending.filter(p => !enviando.has(p.id)); if (!fila.length) return;
+  const chave = LK(); let falhou = 0;
   /* treino que já chegou ao banco não é regravado: preserva ajustes feitos depois pelo treinador */
-  for (const p of pending) { try { escritaLocal = Date.now(); await ok(sb.from('sessoes').upsert(p, { onConflict: 'id', ignoreDuplicates: true })); } catch (e) { left.push(p); } }
-  pending = left; writeLocal(); if (!left.length) toast('Treinos pendentes enviados ao treinador.');
+  for (const p of fila) {
+    enviando.add(p.id);
+    try { escritaLocal = Date.now(); await ok(sb.from('sessoes').upsert(p, { onConflict: 'id', ignoreDuplicates: true })); tiraPendente(chave, p.id); } catch (e) { falhou++; }
+    enviando.delete(p.id);
+  }
+  if (!falhou) toast('Treinos pendentes enviados ao treinador.');
 }
 window.addEventListener('online', () => { if (ui.offline) { if (!sb) { location.reload(); return; } ui.offline = false; boot(); return; } if (ME.role === 'aluno') { flushPending(); pushEstado(); } });
 
@@ -1160,12 +1170,32 @@ async function finish() {
   const h = rowToHist(row); row.volume = Math.round(vol(h));
   const cqAntes = new Set(conquistas(S.history, S.goal));
   S.history.unshift(h); ui.fimConq = ME.presencial ? [] : conquistas(S.history, S.goal).filter(c => !cqAntes.has(c)); ui.fimSid = row.id; S.active = null; rest = null; dscCancela(); saveSnap();
-  let sent = true; try { escritaLocal = Date.now(); await ok(sb.from('sessoes').insert(row)); } catch (e) { sent = false; pending.push(row); }
-  saveEstado(); ui.view = 'home'; render(); scrollTo(0, 0);
-  telaConcluido(h, prs, ant, sent);
+  /* primeiro o aparelho (internet fraca ou app fechado não perdem o treino), depois o servidor */
+  const chave = LK(); enviando.add(row.id); pending.push(row); saveEstado(); ui.view = 'home'; render(); scrollTo(0, 0);
+  telaConcluido(h, prs, ant, null);
+  let sent = true; try { escritaLocal = Date.now(); await ok(sb.from('sessoes').insert(row)); } catch (e) { sent = false; }
+  enviando.delete(row.id);
+  if (sent) {
+    tiraPendente(chave, row.id);
+    /* esforço e sono marcados enquanto o treino ainda estava sendo enviado */
+    const extra = {}; if (row.rpe) extra.rpe = row.rpe; if (row.sono) extra.sono = row.sono;
+    if (Object.keys(extra).length) { try { await ok(sb.from('sessoes').update(extra).eq('id', row.id)); } catch (e) { } }
+  }
+  const nota = $('#fimNota'); if (nota && ui.fim && ui.fim.h === h) nota.innerHTML = notaEnvio(sent);
 }
 
 /* ================= treino concluído: conquista + imagem para os Stories ================= */
+function tiraPendente(chave, id) {
+  if (chave === LK()) { pending = pending.filter(p => p.id !== id); return writeLocal(); }
+  /* a conta ou o aluno mudou durante o envio: limpa só o que ficou guardado naquela chave */
+  try { const l = JSON.parse(localStorage.getItem(chave)) || {}; l.pending = (l.pending || []).filter(p => p.id !== id); localStorage.setItem(chave, JSON.stringify(l)); } catch (e) { }
+}
+function notaEnvio(sent) {
+  const quem = ME.presencial ? esc(String((ME.aluno && ME.aluno.nome) || '').split(' ')[0]) : '';
+  if (sent === null) return ME.presencial ? `Salvando no histórico de ${quem}…` : 'Treino guardado. Enviando ao seu treinador…';
+  if (ME.presencial) return sent ? `Treino salvo no histórico de ${quem}.` : 'Sem internet agora: o treino fica guardado neste aparelho e é enviado quando a conexão voltar.';
+  return sent ? 'Treino enviado ao seu treinador.' : 'Sem internet agora: o treino fica guardado e é enviado ao treinador quando a conexão voltar.';
+}
 function telaConcluido(h, prs, ant, sent) {
   const v = vol(h), va = ant ? vol(ant) : 0, dv = va ? Math.round((v - va) / va * 100) : null;
   const cmp = dv == null ? '' : `<p class="fim-cmp">Volume <b class="${dv >= 0 ? 'up' : ''}">${dv > 0 ? '+' : ''}${dv}%</b> em relação ao último ${esc(ant.name)} (${esc(new Date(ant.start).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))})</p>`;
@@ -1179,7 +1209,7 @@ function telaConcluido(h, prs, ant, sent) {
     ${(() => { const nov = ui.fimConq || []; ui.fimConq = null; return nov.length ? `<div class="fim-cq">${nov.map(id => { const c = CONQ.find(x => x[0] === id); return c ? `<div class="fim-cqi">${CONQ_IC}<span><small>Nova conquista</small><b>${esc(c[1])}</b></span><button class="btn small" data-act="cqShare" data-id="${id}">Compartilhar</button></div>` : ''; }).join('')}</div>` : ''; })()}
     ${prs.length ? `<div class="fim-pr"><div class="fim-prh"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M12 4 21 19H3z"/></svg>${prs.length} novo${prs.length > 1 ? 's' : ''} recorde${prs.length > 1 ? 's' : ''}</div>${prs.map((p, i) => `<div class="fim-pi" style="--i:${i}"><span>${esc(p.n)}</span><b>${fmt(p.kg)} kg <em>+${fmt(p.d)}</em></b></div>`).join('')}</div>` : ''}
     <div class="stack"><button class="btn pri fim-sh" data-act="fimShare" disabled><span class="fim-th" id="fimTh"></span><span>Compartilhar nos Stories<small id="fimSt">Preparando a imagem…</small></span></button><button class="btn ghost" data-act="close">Fechar</button></div>
-    <p class="note">${ME.presencial ? (sent ? `Treino salvo no histórico de ${esc(String(ME.aluno.nome || '').split(' ')[0])}.` : 'Sem internet agora: o treino fica guardado neste aparelho e é enviado quando a conexão voltar.') : sent ? 'Treino enviado ao seu treinador.' : 'Sem internet agora: o treino fica guardado e é enviado ao treinador quando a conexão voltar.'}</p></div>`);
+    <p class="note" id="fimNota">${notaEnvio(sent)}</p></div>`);
   gerarStory(ui.fim).then(f => {
     if (!f || ui.fim == null || ui.fim.h !== h) return; ui.fim.file = f;
     const b = $('#sheet .fim-sh'), th = $('#fimTh'), st = $('#fimSt'); if (!b) return;
@@ -1459,7 +1489,7 @@ const A = {
       sheet(`<h2>Confira seu e-mail</h2><p class="muted">Se <b>${esc(em)}</b> estiver cadastrado, a senha nova chega em instantes, enviada por contato@workoutmantovani.com.br. Veja também a caixa de spam e a aba Promoções.</p><div class="stack"><button class="btn pri" data-act="close">Entendi</button></div>`);
     } catch (e) { if (btn) { btn.disabled = false; btn.textContent = 'Enviar nova senha'; } if (er) er.textContent = 'Não consegui enviar agora. Confira a internet ou fale com seu treinador pelo WhatsApp.'; }
   },
-  logout: async () => { if (ME.presencial) return A.presSair(); CH.stop(); try { localStorage.removeItem('mt:snap'); } catch (e) { } try { await sb.auth.signOut(); } catch (e) { } ME.user = null; ME.role = null; S = { plans: [], goal: 4, notes: {}, history: [], active: null }; ui.view = 'login'; ui.err = ''; ui.nova = null; ui.anamEdit = false; ui.anamDraft = {}; ui.cmp = {}; ui.md = null; ui.ftab = 'fotos'; render(); },
+  logout: async () => { if (ME.presencial) return A.presSair(); CH.stop(); paraSync(); try { localStorage.removeItem('mt:snap'); } catch (e) { } try { await sb.auth.signOut(); } catch (e) { } ME.user = null; ME.role = null; S = { plans: [], goal: 4, notes: {}, history: [], active: null }; ui.view = 'login'; ui.err = ''; ui.nova = null; ui.anamEdit = false; ui.anamDraft = {}; ui.cmp = {}; ui.md = null; ui.ftab = 'fotos'; render(); },
   reload: async () => { try { if (ME.role === 'aluno') { await loadAluno(); toast('Treinos atualizados.'); } render(); } catch (e) { toast(errMsg(e)); } },
   virar: async () => { try { const r = await ok(sb.rpc('virar_treinador', { p_nome: NOME_TREINADOR })); if (!r) throw new Error('Já existe um treinador neste app.'); await enter(ME.user); } catch (e) { const el = $('#vErr'); if (el) el.textContent = errMsg(e); } },
   chPass: () => { ui.view = 'senha'; render(); },
@@ -1547,7 +1577,7 @@ const A = {
   relMes: async d => { const w = window.open('', '_blank'); if (!w) return toast('Permita pop-ups para gerar o relatório.'); const c = T.cur; if (c.medidas == null) { try { w.document.write('<p style="font:16px system-ui;padding:24px">Gerando relatório…</p>'); } catch (e) { } try { c.medidas = await M.load(c.aluno.id); } catch (e) { c.medidas = []; } } try { w.document.open(); } catch (e) { } relatorio(c, +(d.v || 0), w); },
   modelos: () => modelosSheet(),
   fmSalvar: () => sheet(`<h2>Salvar como modelo</h2><p class="muted sm">A ficha atual de ${esc(T.cur.aluno.nome)} (${T.cur.dados.planos.length} treinos) vira um modelo que você aplica em qualquer aluno.</p><div class="fields"><label class="f">Nome do modelo<input id="mdNome" placeholder="Ex.: Hipertrofia iniciante ABC" value=""></label></div><div class="stack"><button class="btn pri" data-act="fmSalvarOk">Salvar modelo</button><button class="link mute" data-act="modelos">Voltar</button></div>`),
-  fmSalvarOk: async () => { const nome = ($('#mdNome') || {}).value || ''; if (!nome.trim()) return toast('Dê um nome ao modelo.'); try { const r = await ok(sb.from('modelos').insert({ id: uuid(), nome: nome.trim(), dados: { planos: JSON.parse(JSON.stringify(T.cur.dados.planos)), meta: T.cur.dados.meta || 4 } }).select().single()); modelosCache = (modelosCache || []).concat(r).sort((x, y) => String(x.nome).localeCompare(String(y.nome), 'pt')); toast('Modelo salvo.'); modelosSheet(); } catch (e) { toast(errMsg(e)); } },
+  fmSalvarOk: async () => { const nome = ($('#mdNome') || {}).value || ''; if (!nome.trim()) return toast('Dê um nome ao modelo.'); if (ui.salvandoModelo) return; ui.salvandoModelo = true; try { const r = await ok(sb.from('modelos').insert({ id: uuid(), nome: nome.trim(), dados: { planos: JSON.parse(JSON.stringify(T.cur.dados.planos)), meta: T.cur.dados.meta || 4 } }).select().single()); modelosCache = (modelosCache || []).concat(r).sort((x, y) => String(x.nome).localeCompare(String(y.nome), 'pt')); toast('Modelo salvo.'); modelosSheet(); } catch (e) { toast(errMsg(e)); } finally { ui.salvandoModelo = false; } },
   fmAplicar: async d => { const m = (await modelos()).find(x => x.id === d.id); if (!m) return; const pl = ((m.dados && m.dados.planos) || []).filter(p => p && p.ex); if (!pl.length) return toast('Esse modelo está vazio.'); ui.cp = { de: 'modelo ' + m.nome, planos: JSON.parse(JSON.stringify(pl)), sel: pl.map(() => true), modo: (T.cur.dados.planos || []).length ? 'add' : 'sub', meta: (m.dados && m.dados.meta) || 4 }; cpSheet(); },
   fmDel: d => sheet(`<h2>Excluir modelo?</h2><p class="muted">Os alunos que já receberam essa ficha não são afetados.</p><div class="stack"><button class="btn danger" data-act="fmDelOk" data-id="${esc(d.id)}">Excluir modelo</button><button class="link mute" data-act="modelos">Cancelar</button></div>`),
   fmDelOk: async d => { try { await ok(sb.from('modelos').delete().eq('id', d.id)); modelosCache = (modelosCache || []).filter(x => x.id !== d.id); toast('Modelo excluído.'); modelosSheet(); } catch (e) { toast(errMsg(e)); } },
@@ -1575,7 +1605,7 @@ const A = {
   edHAdd: d => { const e = ui.edH.ex[+d.ei], l = e.sets[e.sets.length - 1] || { kg: '0', reps: '0' }; e.sets.push({ kg: l.kg, reps: l.reps, ...(l.m && !AQUEC.includes(l.m) ? { m: l.m } : {}) }); edHSheet(true); },
   edHDel: d => { ui.edH.ex[+d.ei].sets.splice(+d.si, 1); edHSheet(true); },
   edHSave: async () => {
-    const E = ui.edH; if (!E) return; const trocas = E.ex.filter(e => e.pos && e.troca && gk(e.troca) !== gk(e.name)).map(e => ({ velho: e.troca, novo: UP(e.name), ...e.pos })), gruposMao = E.ex.filter(e => e.gEdit).map(e => [e.name, e.g, e.g2]);
+    const E = ui.edH; if (!E) return; if (enviando.has(E.id)) return toast('Esse treino ainda está sendo enviado. Tente de novo em instantes.'); const trocas = E.ex.filter(e => e.pos && e.troca && gk(e.troca) !== gk(e.name)).map(e => ({ velho: e.troca, novo: UP(e.name), ...e.pos })), gruposMao = E.ex.filter(e => e.gEdit).map(e => [e.name, e.g, e.g2]);
     const nome = (E.nome || '').trim() || 'Treino', ex = E.ex.map(({ troca, pos, ...e }) => ({ ...e, name: UP(e.name), g2: e.g2 && e.g2 !== e.g ? e.g2 : undefined, sets: e.sets.map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; if (s.mn) o.mn = s.mn; } return o; }).filter(s => s.reps > 0) })).filter(e => e.sets.length);
     if (!ex.length) { toast('Deixe pelo menos uma série com repetições.'); return; }
     const isAluno = ME.role === 'aluno', H = isAluno ? S.history : T.cur.hist, h = H.find(x => x.id === E.id); if (!h) return;
@@ -1600,6 +1630,7 @@ const A = {
   },
   delHist: d => sheet(`<h2>Excluir este treino?</h2><p class="muted">${ME.role === 'aluno' ? 'O treino sai do seu histórico, dos gráficos e do que seu treinador vê.' : 'O treino sai do histórico e dos gráficos do aluno.'} Não dá para desfazer.</p><div class="stack"><button class="btn danger" data-act="delHistOk" data-id="${esc(d.id)}">Excluir treino</button><button class="btn ghost" data-act="close">Cancelar</button></div>`),
   delHistOk: async d => {
+    if (enviando.has(d.id)) return toast('Esse treino ainda está sendo enviado. Tente de novo em instantes.');
     const isAluno = ME.role === 'aluno', pend = isAluno && pending.some(p => p.id === d.id);
     try {
       if (!pend) { escritaLocal = Date.now(); await ok(sb.from('sessoes').delete().eq('id', d.id)); }
@@ -1918,6 +1949,7 @@ document.addEventListener('focusin', e => {
 });
 document.addEventListener('focusout', () => { clearTimeout(kbT); kbT = setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches('input, textarea')) document.body.classList.remove('kb'); }, 120); });
 if (sb) sb.auth.onAuthStateChange((ev, ses) => {
+  if (ev === 'SIGNED_OUT') paraSync();
   if (ev === 'SIGNED_OUT' && ui.view !== 'login') { ui.view = 'login'; render(); return; }
   /* outra aba deste navegador entrou com outra conta: a sessão é compartilhada, então esta aba recarrega na conta certa */
   if (ses && ses.user) contaTrocada(ses.user.id);

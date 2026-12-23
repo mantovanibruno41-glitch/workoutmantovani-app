@@ -169,12 +169,13 @@ export function makeCardio(ctx) {
   const actions = {
     cdLog: d => logSheet(ctx.S(), d.id),
     cdSalvar: async () => {
-      const D = ui.cdDraft, al = ctx.aluno(); if (!D || !al) return;
+      const D = ui.cdDraft, al = ctx.aluno(); if (!D || !al || D.busy) return;
       if (!(num(D.minutos) > 0)) return toast('Informe a duração em minutos.');
       const dt = new Date(D.data + 'T12:00:00'); const quando = isNaN(dt) || D.data === hoje() ? new Date() : dt;
       const row = { id: uuid(), aluno_id: al.id, sessao_id: D.sessao_id, nome: (D.nome || 'Cardio').trim(), modalidade: D.modalidade, feito_em: quando.toISOString(), minutos: num(D.minutos), distancia_km: D.distancia_km ? num(D.distancia_km) : null, fc_media: D.fc_media ? Math.round(num(D.fc_media)) : null, rpe: D.rpe !== '' ? +D.rpe : null, nota: (D.nota || '').trim() || null };
+      D.busy = true;
       try { await ok(sb.from('cardio_logs').insert(row)); const S = ctx.S(); S.cardioLogs = [row, ...(S.cardioLogs || [])].sort((a, b) => Date.parse(b.feito_em) - Date.parse(a.feito_em)); ui.cdDraft = null; closeSheet(); ctx.render(); toast('Cardio registrado.'); }
-      catch (e) { toast('Não consegui salvar. Confira a internet e tente de novo.'); }
+      catch (e) { D.busy = false; toast('Não consegui salvar. Confira a internet e tente de novo.'); }
     },
     cdDelLog: d => sheet(`<h2>Excluir registro</h2><p class="muted">Este registro de cardio será apagado.</p><div class="stack"><button class="btn pri" data-act="cdDelLogOk" data-id="${esc(d.id)}">Excluir</button><button class="btn ghost" data-act="close">Cancelar</button></div>`),
     cdDelLogOk: async d => {
