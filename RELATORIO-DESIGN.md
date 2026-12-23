@@ -15,6 +15,7 @@ Números grandes e finos em Oswald carregam a informação; Barlow sussurra os r
 - **Menos poluição:** listas curtas (no máximo 12 linhas), sem tabelas que repetem o que o gráfico já mostra.
 - **Hierarquia:** 4 indicadores no topo (treinos, volume, tempo, recordes) → séries por grupo → volume → evolução mês a mês → cargas → cardio em uma linha → comentário.
 - **Recado do treinador** na primeira página, com rascunho editável a partir dos dados (pedido do Bruno).
+- **Rodapé:** faixa escura com @workoutmantovani grande e centralizado, clicável no PDF (pedido do Bruno).
 - **Volume por treino:** 3 quadros por página, na largura toda, sem total em kg embaixo (pedido do Bruno).
 - **Total das colunas** de séries e kg no fim de "Séries por grupo muscular".
 - **Legenda em todo gráfico** que usa cor (preto com amarelo = destaque; cinza = demais).
