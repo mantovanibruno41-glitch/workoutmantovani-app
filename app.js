@@ -1356,16 +1356,30 @@ async function propagaGrupos(nome, g, g2) {
     }
   } catch (e) { }
 }
-async function trocaEmTudo(aid, velho, novo, dados, hist, pularPlano, pularIdx) {
-  const kv = gk(velho), le = libEntrada(novo), g2 = (le && le.grupo2) || ''; let nf = 0, ns = 0;
-  (dados.planos || []).forEach(p => (p.ex || []).forEach((x, i) => { if (gk(x.name) !== kv || (p.id === pularPlano && i === pularIdx)) return; x.name = novo; x.gif = ''; x.g = ''; x.g2 = g2; nf++; }));
-  const alvo = (hist || []).filter(h => h.ex.some(e => gk(e.name) === kv));
+/* posição do exercício i entre os que têm o mesmo nome na lista (treino com o nome repetido) */
+function ocorrencia(lista, i) { const k = gk(lista[i].name), L = lista.map((e, j) => gk(e.name) === k ? j : -1).filter(j => j >= 0); return { oc: L.indexOf(i), tot: L.length }; }
+/* quem troca em cada lista. Decide tudo sobre os nomes de antes, para uma troca não pegar o resultado da outra.
+   Nome repetido no treino editado (tot > 1): só muda a ocorrência correspondente. */
+function alvosTroca(lista, trocas) {
+  const nomes = lista.map(e => gk(e.name)), M = new Map();
+  for (const t of trocas) { const L = nomes.map((n, i) => n === gk(t.velho) ? i : -1).filter(i => i >= 0); for (const i of t.tot > 1 ? L.slice(t.oc, t.oc + 1) : L) M.set(i, t.novo); }
+  return M;
+}
+const g2De = n => { const le = libEntrada(n); return (le && le.grupo2) || ''; };
+/* pular: { plano, idx, sessao } = o que já foi salvo como o treinador deixou. aoMudarFicha grava a ficha antes de mexer no histórico,
+   senão a sincronização recarrega a ficha antiga por cima da troca. */
+async function trocaEmTudo(aid, trocas, dados, hist, pular = {}, aoMudarFicha) {
+  let nf = 0, ns = 0;
+  (dados.planos || []).forEach(p => { const L = p.ex || []; alvosTroca(L, trocas).forEach((novo, i) => { if (p.id === pular.plano && i === pular.idx) return; const x = L[i]; x.name = novo; x.gif = ''; x.g = ''; x.g2 = g2De(novo); nf++; }); });
+  if (aoMudarFicha) aoMudarFicha(nf);
+  const alvo = (hist || []).filter(h => h.id !== pular.sessao && alvosTroca(h.ex, trocas).size);
   for (const h of alvo) {
     try {
       const r = await ok(sb.from('sessoes').select('exercicios').eq('id', h.id).maybeSingle()); if (!r) continue;
-      const ex = (r.exercicios || []).map(e => gk(e.name) === kv ? { ...e, name: novo, g: '', g2, gEdit: undefined } : e);
+      const M = alvosTroca(r.exercicios || [], trocas); if (!M.size) continue;
+      const ex = (r.exercicios || []).map((e, i) => M.has(i) ? { ...e, name: M.get(i), g: '', g2: g2De(M.get(i)), gEdit: undefined } : e);
       await ok(sb.from('sessoes').update({ exercicios: ex }).eq('id', h.id));
-      h.ex.forEach(e => { if (gk(e.name) === kv) { e.name = novo; e.g = ''; e.g2 = g2; delete e.gEdit; } }); ns++;
+      alvosTroca(h.ex, trocas).forEach((novo, i) => { const e = h.ex[i]; e.name = novo; e.g = ''; e.g2 = g2De(novo); delete e.gEdit; }); ns++;
     } catch (er) { }
   }
   return { nf, ns };
@@ -1552,15 +1566,15 @@ const A = {
     const isAluno = ME.role === 'aluno', H = isAluno ? S.history : T.cur.hist; let h = H.find(x => x.id === d.id); if (!h) return;
     const pend = isAluno && pending.some(p => p.id === d.id);
     if (!pend && navigator.onLine && !window.SUPA_LIB) { try { const r = await ok(sb.from('sessoes').select('*').eq('id', d.id).maybeSingle()); if (r) { const f = rowToHist(r); h.ex = f.ex; h.name = f.name; } } catch (e) { } }
-    ui.edH = { id: h.id, nome: h.name, base: JSON.stringify(h.ex), ex: h.ex.map(e => ({ ...e, g: grupoDe(e.name, e.g), g2: e.g2 || '', sets: e.sets.map(s => ({ ...s, kg: String(num(s.kg)).replace('.', ','), reps: String(num(s.reps)) })) })) }; edHSheet();
+    ui.edH = { id: h.id, nome: h.name, base: JSON.stringify(h.ex), ex: h.ex.map((e, i) => ({ ...e, pos: ocorrencia(h.ex, i), g: grupoDe(e.name, e.g), g2: e.g2 || '', sets: e.sets.map(s => ({ ...s, kg: String(num(s.kg)).replace('.', ','), reps: String(num(s.reps)) })) })) }; edHSheet();
   },
   /* atalho do histórico: abre o editor do treino já na busca de exercício */
   addExHist: async d => { await A.editHist(d); if (ui.edH && ui.edH.id === d.id) A.pkOpen({ mode: 'edhAdd', i: -1 }); },
   edHAdd: d => { const e = ui.edH.ex[+d.ei], l = e.sets[e.sets.length - 1] || { kg: '0', reps: '0' }; e.sets.push({ kg: l.kg, reps: l.reps, ...(l.m && !AQUEC.includes(l.m) ? { m: l.m } : {}) }); edHSheet(true); },
   edHDel: d => { ui.edH.ex[+d.ei].sets.splice(+d.si, 1); edHSheet(true); },
   edHSave: async () => {
-    const E = ui.edH; if (!E) return; const trocas = E.ex.filter(e => e.troca && gk(e.troca) !== gk(e.name)).map(e => [e.troca, e.name]), gruposMao = E.ex.filter(e => e.gEdit).map(e => [e.name, e.g, e.g2]);
-    const nome = (E.nome || '').trim() || 'Treino', ex = E.ex.map(({ troca, ...e }) => ({ ...e, name: UP(e.name), g2: e.g2 && e.g2 !== e.g ? e.g2 : undefined, sets: e.sets.map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; if (s.mn) o.mn = s.mn; } return o; }).filter(s => s.reps > 0) })).filter(e => e.sets.length);
+    const E = ui.edH; if (!E) return; const trocas = E.ex.filter(e => e.pos && e.troca && gk(e.troca) !== gk(e.name)).map(e => ({ velho: e.troca, novo: UP(e.name), ...e.pos })), gruposMao = E.ex.filter(e => e.gEdit).map(e => [e.name, e.g, e.g2]);
+    const nome = (E.nome || '').trim() || 'Treino', ex = E.ex.map(({ troca, pos, ...e }) => ({ ...e, name: UP(e.name), g2: e.g2 && e.g2 !== e.g ? e.g2 : undefined, sets: e.sets.map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; if (s.mn) o.mn = s.mn; } return o; }).filter(s => s.reps > 0) })).filter(e => e.sets.length);
     if (!ex.length) { toast('Deixe pelo menos uma série com repetições.'); return; }
     const isAluno = ME.role === 'aluno', H = isAluno ? S.history : T.cur.hist, h = H.find(x => x.id === E.id); if (!h) return;
     const nh = { ...h, ex, name: nome }, volume = Math.round(vol(nh)), pend = isAluno && pending.find(p => p.id === E.id);
@@ -1574,7 +1588,7 @@ const A = {
       /* treinador: a troca feita aqui vale também na ficha e no resto do histórico; grupos corrigidos à mão vão para a biblioteca */
       if (!isAluno && T.cur && (trocas.length || gruposMao.length)) {
         const c = T.cur; let nf = 0, ns = 0;
-        for (const [velho, novo] of trocas) { const r = await trocaEmTudo(c.aluno.id, velho, novo, c.dados, c.hist); nf += r.nf; ns += r.ns; }
+        if (trocas.length) { const r = await trocaEmTudo(c.aluno.id, trocas, c.dados, c.hist, { sessao: E.id }, n => { if (n) savePlanos(); }); nf += r.nf; ns += r.ns; }
         for (const [nm, g, g2] of gruposMao) { await libGrupos(nm, g, g2); (c.dados.planos || []).forEach(p => (p.ex || []).forEach(x => { if (gk(x.name) === gk(nm)) { x.g = ''; x.g2 = ''; nf++; } })); }
         if (nf) savePlanos(); keepRender();
         const partes = [trocas.length ? `troca feita${nf ? ' na ficha' : ''}${ns ? ` e em mais ${ns} ${ns === 1 ? 'treino' : 'treinos'} do histórico` : ''}` : '', gruposMao.length ? 'grupos salvos na biblioteca' : ''].filter(Boolean);
@@ -1707,11 +1721,11 @@ const A = {
   pkPick: d => {
     const P = ui.pk; if (!P) return; const n = d.n;
     if (P.mode === 'plan') {
-      const pl = curPlan(), ex = pl.ex[P.i], velho = ex.name; ex.name = n; ex.gif = ''; ex.g = ''; const le = libEntrada(n); ex.g2 = (le && le.grupo2) || ''; ui.pk = null; closeSheet();
+      const pl = curPlan(), ex = pl.ex[P.i], velho = ex.name, pos = ocorrencia(pl.ex, P.i); ex.name = n; ex.gif = ''; ex.g = ''; const le = libEntrada(n); ex.g2 = (le && le.grupo2) || ''; ui.pk = null; closeSheet();
       if (gk(velho) === gk(n)) { savePlanos(); keepRender(); return; }
       const c = T.cur; toast('Trocando o exercício na ficha e nos treinos já feitos…');
-      trocaEmTudo(c.aluno.id, velho, n, c.dados, c.hist, pl.id, P.i).then(({ nf, ns }) => {
-        savePlanos(); keepRender(); agendaSinc();
+      trocaEmTudo(c.aluno.id, [{ velho, novo: n, ...pos }], c.dados, c.hist, { plano: pl.id, idx: P.i }, () => { savePlanos(); keepRender(); }).then(({ nf, ns }) => {
+        keepRender(); agendaSinc();
         const partes = [nf ? `${nf + 1} ${nf + 1 === 1 ? 'treino' : 'treinos'} da ficha` : 'na ficha', ns ? `${ns} ${ns === 1 ? 'treino feito' : 'treinos feitos'}` : ''].filter(Boolean);
         toast(`${U(velho)} virou ${U(n)} ${partes.join(' e em ')}. Séries, cargas e descanso mantidos.`);
       });
@@ -1723,13 +1737,13 @@ const A = {
       setTimeout(() => { const c = document.querySelectorAll('.ex'); if (c.length) c[c.length - 1].scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
     }
     else if (P.mode === 'pres') {
-      if (!ME.presencial || !S.active) return; const e = S.active.ex[P.i], velho = e.name; e.name = n; e.gif = ''; e.g = grupoDe(n, ''); const le = libEntrada(n); e.g2 = (le && le.grupo2) || ''; e.pulado = false; const pv = prevFor(n, S.history); e.sets.forEach((x, i) => { if (x.done) return; const q = pv && (pv[i] || pv[pv.length - 1]); x.kg = String(q ? num(q.kg) : 0).replace('.', ','); x.reps = q ? String(num(q.reps)) : '0'; });
+      if (!ME.presencial || !S.active) return; const e = S.active.ex[P.i], velho = e.name, pos = ocorrencia(S.active.ex, P.i); e.name = n; e.gif = ''; e.g = grupoDe(n, ''); const le = libEntrada(n); e.g2 = (le && le.grupo2) || ''; e.pulado = false; const pv = prevFor(n, S.history); e.sets.forEach((x, i) => { if (x.done) return; const q = pv && (pv[i] || pv[pv.length - 1]); x.kg = String(q ? num(q.kg) : 0).replace('.', ','); x.reps = q ? String(num(q.reps)) : '0'; });
       saveEstado(); ui.pk = null; closeSheet(); keepRender();
       if (!P.ficha) return toast('Exercício trocado neste treino.');
       (async () => { try {
         const r = await ok(sb.from('planos').select('dados').eq('aluno_id', ME.aluno.id).maybeSingle()); const dados = (r && r.dados) || {}; const pl = (dados.planos || []).find(x => x.id === S.active.planId);
         const fx = pl && (pl.ex || []).find(x => gk(x.name) === gk(velho)); if (!fx) return toast('Exercício trocado neste treino. Não achei o exercício na ficha para trocar.');
-        const { ns } = await trocaEmTudo(ME.aluno.id, velho, n, dados, S.history);
+        const { ns } = await trocaEmTudo(ME.aluno.id, [{ velho, novo: n, ...pos }], dados, S.history);
         escritaLocal = Date.now(); await ok(sb.from('planos').update({ dados, atualizado_em: new Date().toISOString() }).eq('aluno_id', ME.aluno.id));
         S.plans = (dados.planos || []).slice().sort(byName); planoJson = planoChave(dados); toast(`Exercício trocado no treino, na ficha${ns ? ` e em ${ns} ${ns === 1 ? 'treino feito' : 'treinos feitos'}` : ''}.`);
       } catch (er) { toast('Exercício trocado neste treino. Não consegui salvar na ficha: ' + errMsg(er)); } })();
