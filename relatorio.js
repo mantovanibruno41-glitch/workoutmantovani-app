@@ -45,6 +45,7 @@ const anterior = P => P.tipo === 'livre' ? { ini: P.ini - (P.fim - P.ini), fim: 
   : (() => { const a = new Date(P.ini); return { ini: new Date(a.getFullYear(), a.getMonth() - 1, 1).getTime(), fim: P.ini }; })();
 
 /* ---------- números do período ---------- */
+const mesmo = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 export function calcular({ hist, planos, meta, alvoSemana, cardio, P, num, gk, grupos, AQUEC, alvoTreino = null, filtro = null, agora = Date.now() }) {
   /* período em andamento: conta até agora e compara com o mesmo ponto do período anterior */
   const parcial = agora < P.fim, ate = parcial ? agora : P.fim, Pa = anterior(P);
@@ -391,11 +392,11 @@ export async function gerarPdf({ aluno, P, r, obs, treinador, fmt, U, num, AQUEC
 
   /* ---- relatório de um treino: séries de cada exercício, dia a dia ---- */
   if (treino && r.sessH.length) {
-    const ordem = []; r.sessH.forEach(h => h.ex.forEach(e => { if (!ordem.includes(e.name) && e.sets.some(s => !AQUEC.includes(s.m))) ordem.push(e.name); }));
+    const ordem = []; r.sessH.forEach(h => h.ex.forEach(e => { if (!ordem.some(n => mesmo(n, e.name)) && e.sets.some(s => !AQUEC.includes(s.m))) ordem.push(e.name); }));
     const rh = 52, cD = MG + 16, cS = MG + 200, cMx = W - MG - 190, cV = W - MG - 16, fS = `400 25px ${BA}`;
     let primeiro = true;
     ordem.forEach(nm => {
-      const linhas = r.sessH.map(h => { const e = h.ex.find(x => x.name === nm); if (!e) return null; const ss = e.sets.filter(s => !AQUEC.includes(s.m)); if (!ss.length) return null; return { t: h.start, ss, mx: Math.max(...ss.map(s => num(s.kg))), v: Math.round(ss.reduce((a, s) => a + num(s.kg) * num(s.reps), 0)) }; }).filter(Boolean);
+      const linhas = r.sessH.map(h => { const e = h.ex.find(x => mesmo(x.name, nm)); if (!e) return null; const ss = e.sets.filter(s => !AQUEC.includes(s.m)); if (!ss.length) return null; return { t: h.start, ss, mx: Math.max(...ss.map(s => num(s.kg))), v: Math.round(ss.reduce((a, s) => a + num(s.kg) * num(s.reps), 0)) }; }).filter(Boolean);
       if (!linhas.length) return;
       const alt = (primeiro ? 70 : 0) + 76 + linhas.length * rh + 30;
       bloco(alt, () => {
