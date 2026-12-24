@@ -1963,6 +1963,26 @@ document.addEventListener('focusin', e => {
   serieDepois(350);
 });
 document.addEventListener('focusout', () => { clearTimeout(kbT); kbT = setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches('input, textarea')) document.body.classList.remove('kb'); }, 120); });
+/* falha do iPhone: depois que o teclado fecha, o que é fixo (cronômetro, menu, topo) pode ficar deslocado para o meio da tela.
+   Uma sonda presa no rodapé mede o desvio em relação à área visível e o CSS compensa. Só age depois do uso do teclado. */
+let kbUsado = false, voffRaf = 0, sonda = null;
+function ajustaFixos() {
+  voffRaf = 0; const v = window.visualViewport; if (!v || !kbUsado) return;
+  if (!sonda) { sonda = document.createElement('div'); sonda.id = 'sonda'; sonda.setAttribute('aria-hidden', 'true'); document.body.appendChild(sonda); }
+  const digitando = document.body.classList.contains('kb') || v.scale > 1.01;
+  let d = digitando ? 0 : Math.round(v.offsetTop + v.height - sonda.getBoundingClientRect().bottom);
+  if (Math.abs(d) < 40) d = 0; /* diferenças pequenas são o balanço normal da rolagem */
+  const r = document.documentElement.style; r.setProperty('--voff', d + 'px'); r.setProperty('--voff-topo', (scrollY > 40 ? d : 0) + 'px');
+}
+const pedeAjuste = () => { if (kbUsado && !voffRaf) voffRaf = requestAnimationFrame(ajustaFixos); };
+if (window.visualViewport) { visualViewport.addEventListener('resize', pedeAjuste); visualViewport.addEventListener('scroll', pedeAjuste); addEventListener('scroll', pedeAjuste, { passive: true }); }
+document.addEventListener('focusin', e => { if (toque && e.target.matches && e.target.matches('input, textarea')) { kbUsado = true; pedeAjuste(); } });
+document.addEventListener('focusout', () => {
+  if (!kbUsado) return;
+  /* um toque de rolagem de 1 px faz o iPhone recalcular a posição dos elementos fixos */
+  setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches('input, textarea')) { scrollBy(0, 1); scrollBy(0, -1); } }, 350);
+  [200, 500, 1000].forEach(ms => setTimeout(pedeAjuste, ms));
+});
 if (sb) sb.auth.onAuthStateChange((ev, ses) => {
   if (ev === 'SIGNED_OUT') paraSync();
   if (ev === 'SIGNED_OUT' && ui.view !== 'login') { ui.view = 'login'; render(); return; }
