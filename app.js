@@ -205,11 +205,12 @@ const CH = makeChat({ esc, sb, ok, toast, sheet, closeSheet, uuid, ui, uid: () =
 const X = makeExtras({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), uuid, ui, S: () => S, aluno: () => ME.aluno, evoSeg: a => evoSeg(a), fotoSeg: () => fotoSeg() });
 const M = makeMedidas({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), ui, cur: () => T.cur, loadAnam: id => X.loadAnam(id) });
 let rest = null, ac = null, pending = [];
+let notasPend = {}; /* anotações de exercício ainda não confirmadas pelo servidor: { exercício: nota | null } */
 const enviando = new Set(); /* treinos finalizados que ainda estão a caminho do servidor */
 
 const LK = () => 'mt:' + (ME.user ? ME.user.id : 'x') + (ME.presencial && ME.aluno ? ':p:' + ME.aluno.id : '');
 function readLocal() { try { return JSON.parse(localStorage.getItem(LK())) || {}; } catch (e) { return {}; } }
-function writeLocal() { try { localStorage.setItem(LK(), JSON.stringify({ active: S.active, notes: S.notes, pending })); } catch (e) { } }
+function writeLocal() { try { localStorage.setItem(LK(), JSON.stringify({ active: S.active, notes: S.notes, pending, np: notasPend })); } catch (e) { } }
 
 /* ================= sessão / papéis ================= */
 async function boot() {
@@ -228,7 +229,7 @@ function useSnap() {
   try {
     const s = JSON.parse(localStorage.getItem('mt:snap') || 'null'); if (!s || !s.aluno || !s.user) return false;
     ME.user = s.user; ME.role = 'aluno'; ME.aluno = s.aluno; const local = readLocal();
-    LIBX = s.lib || []; MX = s.mx || []; aplicaMetodos(); S.plans = s.plans || []; S.goal = s.goal || 4; S.cardio = s.cardio || null; S.cardioLogs = []; S.notes = local.notes || s.notes || {}; S.active = local.active || null;
+    LIBX = s.lib || []; MX = s.mx || []; aplicaMetodos(); S.plans = s.plans || []; S.goal = s.goal || 4; S.cardio = s.cardio || null; S.cardioLogs = []; notasPend = { ...(local.np || {}) }; S.notes = aplicaNotas(local.notes || s.notes || {}); S.active = local.active || null;
     pending = Array.isArray(local.pending) ? local.pending : [];
     const ids = new Set((s.history || []).map(h => h.id));
     S.history = pending.filter(p => !ids.has(p.id)).map(rowToHist).concat(s.history || []).sort((x, y) => y.start - x.start);
@@ -352,7 +353,14 @@ async function loadAluno() {
   ]);
   planoJson = planoChave((pl && pl.dados) || {}); sessJson = sessChave(ses);
   S.plans = ((pl && pl.dados && pl.dados.planos) || []).slice().sort(byName); S.goal = (pl && pl.dados && pl.dados.meta) || 4; S.cardio = (pl && pl.dados && pl.dados.cardio) || null; S.cardioLogs = undefined; if (S.cardio) CD.loadLogs(a.id).then(l => { S.cardioLogs = l; if (['home', 'cardio'].includes(ui.view)) keepRender(); }).catch(() => { S.cardioLogs = []; });
-  S.notes = (est && est.notas) || local.notes || {}; S.prefs = (est && est.prefs) || {};
+  notasPend = { ...(local.np || {}) };
+  /* antes desta versão o modo presencial guardava as notas só neste aparelho: recupera o que o servidor não tem */
+  if (ME.presencial && local.notes && !local.np) for (const [k, n] of Object.entries(local.notes)) {
+    const srv = (est && est.notas && est.notas[k]) || {}, novo = { ...srv };
+    ['ajuste', 'obs'].forEach(f => { if (n && n[f] && !srv[f]) novo[f] = n[f]; });
+    if (Object.keys(novo).length > Object.keys(srv).length) notasPend[k] = novo;
+  }
+  S.notes = aplicaNotas((est && est.notas) || local.notes || {}); S.prefs = (est && est.prefs) || {};
   const la = local.active, ra = ME.presencial ? null : est && est.ativo;
   S.active = la && ra ? ((la.ts || 0) >= (ra.ts || 0) ? la : ra) : (la || ra || null);
   pending = Array.isArray(local.pending) ? local.pending : [];
@@ -360,6 +368,7 @@ async function loadAluno() {
   const ids = new Set(ses.map(r => r.id));
   S.history = pending.filter(p => !ids.has(p.id)).map(rowToHist).concat(ses.map(rowToHist)).sort((x, y) => y.start - x.start);
   flushPending();
+  if (Object.keys(notasPend).length) saveEstado();
   try { S.anam = await X.loadAnam(a.id); } catch (e) { S.anam = null; }
   S.fotos = undefined; saveSnap(); guardarGifs();
 }
@@ -375,10 +384,22 @@ function marcaAtividade() {
   else a.ocioso = (a.ocioso || 0) + parado;
 }
 function saveEstado() { marcaAtividade(); writeLocal(); clearTimeout(estT); estT = setTimeout(pushEstado, 900); }
+function aplicaNotas(base) {
+  const r = { ...base };
+  for (const [k, n] of Object.entries(notasPend)) if (n) r[k] = n; else delete r[k];
+  return r;
+}
+function tiraNotas(chave, env) {
+  const tira = np => { for (const k in env) if (JSON.stringify(np[k]) === JSON.stringify(env[k])) delete np[k]; };
+  if (chave === LK()) { tira(notasPend); return writeLocal(); }
+  try { const l = JSON.parse(localStorage.getItem(chave)) || {}; if (l.np) { tira(l.np); localStorage.setItem(chave, JSON.stringify(l)); } } catch (e) { }
+}
 async function pushEstado() {
-  if (!ME.aluno || ME.presencial) return; if (estBusy) { estAgain = true; return; } estBusy = true;
-  try { await ok(sb.from('aluno_estado').upsert({ aluno_id: ME.aluno.id, notas: S.notes, ativo: S.active || null, atualizado_em: new Date().toISOString() })); }
-  catch (e) { }
+  if (!ME.aluno) return; if (estBusy) { estAgain = true; return; } estBusy = true;
+  /* no treino presencial só as anotações vão para o aluno; o treino em andamento fica no aparelho do treinador */
+  const aid = ME.aluno.id, chave = LK(), pres = ME.presencial, env = JSON.parse(JSON.stringify(notasPend)), ativo = S.active || null;
+  if (Object.keys(env).length) { try { await ok(sb.rpc('salvar_notas_aluno', { p_aluno: aid, p_notas: env })); tiraNotas(chave, env); } catch (e) { } }
+  if (!pres) { try { await ok(sb.from('aluno_estado').upsert({ aluno_id: aid, ativo, atualizado_em: new Date().toISOString() })); } catch (e) { } }
   estBusy = false; if (estAgain) { estAgain = false; pushEstado(); }
 }
 async function flushPending() {
@@ -687,7 +708,7 @@ function histView(H, canDel, aluno) {
   calcPRs(H);
   const seg = aluno ? evoSeg(ui.hm) : `<div class="seg" role="group"><button class="${ui.hm === 'list' ? 'on' : ''}" aria-pressed="${ui.hm === 'list'}" data-act="hm" data-v="list">Sessões</button><button class="${ui.hm === 'prog' ? 'on' : ''}" aria-pressed="${ui.hm === 'prog'}" data-act="hm" data-v="prog">Cargas</button></div>`;
   if (!H.length) return seg + `<div class="card empty">Nenhum treino registrado ainda.</div>`;
-  if (ui.hm === 'list') return seg + `<div class="list">${H.map(h => `<details class="card"><summary><div><h3 class="dsp">${esc(h.name)}</h3>${h.prTop ? `<div class="chip pr1"><span>Recorde · ${esc(U(h.prTop.n))} ${fmt(h.prTop.kg)} kg</span>${h.prs > 1 ? `<small>+${h.prs - 1} ${h.prs - 1 === 1 ? 'recorde' : 'recordes'}</small>` : ''}</div>` : ''}<div class="muted sm">${esc(dshort(h.start))} · ${dur(h.end - h.start)} · ${fmt(vol(h))} kg</div>${h.rpe || h.sono ? `<div class="hx-rs">${h.rpe ? `<span class="hx-rpe${h.rpe >= 9 ? ' alto' : ''}">Esforço ${h.rpe}/10</span>` : ''}${h.sono ? `<span class="hx-sono ${h.sono}">Sono ${{ mal: 'ruim', ok: 'regular', bem: 'bom' }[h.sono]}</span>` : ''}</div>` : ''}</div><span class="chev">›</span></summary><div class="sess-b">${h.ex.map((e, i) => `<div class="exr"><span><i class="exn">${i + 1}</i>${esc(U(e.name))}</span><span>${e.sets.map(s => fmt(num(s.kg)) + '×' + num(s.reps) + (s.m ? ' (' + esc(s.m === 'outro' && s.md ? s.md : mNome(s)) + ')' : '')).join(' · ')}</span></div>`).join('')}${canDel ? `<div class="sess-a"><span class="sess-ab"><button class="btn ghost small" data-act="editHist" data-id="${esc(h.id)}">Editar treino</button><button class="btn ghost small" data-act="addExHist" data-id="${esc(h.id)}">+ Exercício</button></span><button class="link mute" data-act="delHist" data-id="${esc(h.id)}">Excluir registro</button></div>` : ''}</div></details>`).join('')}</div>`;
+  if (ui.hm === 'list') return seg + `<div class="list">${H.map(h => `<details class="card"><summary><div><h3 class="dsp">${esc(h.name)}</h3>${h.prTop ? `<div class="chip pr1"><span>Recorde · ${esc(U(h.prTop.n))} ${fmt(h.prTop.kg)} kg</span>${h.prs > 1 ? `<small>+${h.prs - 1} ${h.prs - 1 === 1 ? 'recorde' : 'recordes'}</small>` : ''}</div>` : ''}<div class="muted sm">${esc(dshort(h.start))} · ${dur(h.end - h.start)} · ${fmt(vol(h))} kg</div>${h.rpe || h.sono ? `<div class="hx-rs">${h.rpe ? `<span class="hx-rpe${h.rpe >= 9 ? ' alto' : ''}">Esforço ${h.rpe}/10</span>` : ''}${h.sono ? `<span class="hx-sono ${h.sono}">Sono ${{ mal: 'ruim', ok: 'regular', bem: 'bom' }[h.sono]}</span>` : ''}</div>` : ''}</div><span class="chev">›</span></summary><div class="sess-b">${h.ex.map((e, i) => `<div class="exr"><span><i class="exn">${i + 1}</i>${esc(U(e.name))}</span><span>${e.sets.map(s => fmt(num(s.kg)) + '×' + num(s.reps) + (s.m ? ' (' + esc(s.m === 'outro' && s.md ? s.md : mNome(s)) + ')' : '')).join(' · ')}</span></div>${e.aj || e.ob ? `<div class="exr-nota">${esc([e.aj && 'Ajuste: ' + e.aj, e.ob && 'Obs.: ' + e.ob].filter(Boolean).join('\n'))}</div>` : ''}`).join('')}${canDel ? `<div class="sess-a"><span class="sess-ab"><button class="btn ghost small" data-act="editHist" data-id="${esc(h.id)}">Editar treino</button><button class="btn ghost small" data-act="addExHist" data-id="${esc(h.id)}">+ Exercício</button></span><button class="link mute" data-act="delHist" data-id="${esc(h.id)}">Excluir registro</button></div>` : ''}</div></details>`).join('')}</div>`;
   const trs = []; H.forEach(h => { if (h.planId && !trs.some(t => t[0] === h.planId)) trs.push([h.planId, h.name]); }); trs.sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'pt', { numeric: true }));
   if (ui.trSel && !trs.some(t => t[0] === ui.trSel)) ui.trSel = '';
   const HH = ui.trSel ? H.filter(h => h.planId === ui.trSel) : H;
@@ -753,7 +774,7 @@ function vAluno() {
     const esf = rp7.length || sn7.length ? `<div class="card stats s3 esf" style="margin-bottom:16px"><div class="stat"><div class="lb">Esforço médio</div><div class="big">${rp7.length ? (rp7.reduce((n, h) => n + h.rpe, 0) / rp7.length).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '—'}<small>/10</small></div></div><div class="stat"><div class="lb">Dormiu mal</div><div class="big">${sn7.filter(h => h.sono === 'mal').length}<small>de ${sn7.length}</small></div></div><div class="stat"><div class="lb">Treinos</div><div class="big">${c.hist.filter(h => h.start >= weekStart()).length}<small>na semana</small></div></div></div>` : '';
     const rel = '';
     return head + rel + esf + (c.ativo ? `<div class="card" style="margin-bottom:16px"><span class="dot on"></span>Treinando agora: <b>${esc(c.ativo.name || '')}</b></div>` : '') + volCard(c.hist, c.dados.planos, c.dados.meta, { id: c.aluno.id, sexo: c.aluno.sexo, anam: c.anam, medidas: c.medidas, carrega: !c.aluno.sexo && c.anam == null }) + '<div style="height:24px"></div>' + histView(c.hist, true) +
-      (notas.length ? `<div class="sec" style="margin-top:24px"><h2>Notas do aluno</h2></div><div class="card sess-b notes-ro" style="padding-top:4px">${notas.map(([k, n]) => `<div class="exr"><span>${esc(U(k))}</span><span>${esc([n.ajuste && 'Ajuste: ' + n.ajuste, n.obs && 'Obs.: ' + n.obs].filter(Boolean).join('\n'))}</span></div>`).join('')}</div>` : '');
+      (notas.length ? `<div class="sec" style="margin-top:24px"><h2>Notas dos exercícios</h2></div><div class="card sess-b notes-ro" style="padding-top:4px">${notas.map(([k, n]) => `<div class="exr"><span>${esc(U(k))}</span><span>${esc([n.ajuste && 'Ajuste: ' + n.ajuste, n.obs && 'Obs.: ' + n.obs].filter(Boolean).join('\n'))}</span></div>`).join('')}</div>` : '');
   }
   if (ui.atab === 'dados') return head + `<div class="fields"><label class="f">Nome<input data-af="nome" value="${esc(a.nome)}"></label><label class="f">Sexo<select data-af="sexo"><option value="">Não informado</option><option value="F"${a.sexo === 'F' ? ' selected' : ''}>Feminino</option><option value="M"${a.sexo === 'M' ? ' selected' : ''}>Masculino</option></select></label><label class="f">Objetivo<input data-af="objetivo" value="${esc(a.objetivo || '')}" placeholder="Ex.: hipertrofia, emagrecimento"></label><label class="f">WhatsApp (com DDD)<input data-af="telefone" inputmode="tel" value="${esc(a.telefone || '')}" placeholder="11 99999-9999"></label><label class="f">E-mail de login<input value="${esc(a.email)}" disabled></label></div>
   <button class="btn pri wide" data-act="saveAluno">Salvar dados</button>
@@ -933,6 +954,8 @@ async function presIniciar(aid) {
   catch (e) { toast('Não consegui abrir os treinos: ' + errMsg(e)); presFim(); }
 }
 function presFim() {
+  if (Object.keys(notasPend).length) { clearTimeout(estT); pushEstado(); } /* envia antes de sair do aluno */
+  notasPend = {};
   const v = ui.presVolta || {}; ME.presencial = false; ME.role = 'treinador'; ME.aluno = null; rest = null; pending = [];
   S = { plans: [], goal: 4, notes: {}, history: [], active: null }; ui.presVolta = null; document.body.classList.remove('pres', 'wk-on');
   if (v.aid) openAluno(v.aid, 'hist'); else { ui.view = 'alunos'; render(); }
@@ -1161,8 +1184,12 @@ function startPlan(id) {
       return { kg: String(q ? num(q.kg) : num(x.kg)).replace('.', ','), reps: q ? String(num(q.reps)) : '0', meta: String(x.reps || ''), done: false, m: x.m || 'normal', md: x.md || '' }; }) }; }) };
   rest = null; saveEstado(); ui.view = 'workout'; render(); scrollTo(0, 0);
 }
+function notaDoTreino(nome) {
+  const n = S.notes[gk(nome)] || {};
+  return { ...(n.ajuste && n.ajuste.trim() ? { aj: n.ajuste.trim() } : {}), ...(n.obs && n.obs.trim() ? { ob: n.obs.trim() } : {}) };
+}
 async function finish() {
-  const a = S.active, ex = a.ex.map(e => ({ name: UP(e.name), g: e.g || grupoDe(e.name, ''), ...(e.g2 ? { g2: e.g2 } : {}), sets: e.sets.filter(s => s.done).map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; if (String(s.m).startsWith('c_')) o.mn = mNome(s); } return o; }) })).filter(e => e.sets.length);
+  const a = S.active, ex = a.ex.map(e => ({ ...notaDoTreino(e.name), name: UP(e.name), g: e.g || grupoDe(e.name, ''), ...(e.g2 ? { g2: e.g2 } : {}), sets: e.sets.filter(s => s.done).map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; if (String(s.m).startsWith('c_')) o.mn = mNome(s); } return o; }) })).filter(e => e.sets.length);
   if (!ex.length) { sheet(`<h2>Nenhuma série concluída</h2><p class="muted">Marque o ✓ nas séries feitas antes de finalizar.</p><div class="stack"><button class="btn pri" data-act="close">Voltar ao treino</button><button class="btn danger" data-act="discard">Descartar treino</button></div>`); return; }
   const prs = []; ex.forEach(e => { let old = 0, seen = false; S.history.forEach(h => h.ex.forEach(x => { if (gk(x.name) === gk(e.name)) { seen = true; x.sets.forEach(s => old = Math.max(old, num(s.kg))); } })); const m = Math.max(...e.sets.map(s => s.kg)); if (seen && m > old) prs.push({ n: U(e.name), kg: m, d: m - old }); });
   const ant = S.history.find(x => (a.planId && x.planId === a.planId) || gk(x.name) === gk(a.name));
@@ -1873,7 +1900,7 @@ document.addEventListener('input', e => {
   if (d.ehg && ui.edH) { const x = ui.edH.ex[+d.ei]; x[d.ehg] = t.value; x.gEdit = true; return; }
   if (d.aj && ui.aj) { if (d.aj === 'rest') ui.aj.rest = t.value; else if (d.aj === 'ficha') ui.aj.ficha = t.checked; else ui.aj.sets[+d.si][d.aj] = t.value; return; }
   if (d.eh && ui.edH) { const st = ui.edH.ex[+d.ei].sets[+d.si]; st[d.eh] = t.value; if (d.eh === 'm') { if (String(t.value).startsWith('c_')) st.mn = mName(t.value); else delete st.mn; t.classList.toggle('on', t.value !== 'normal'); } return; }
-  if (d.note != null && ME.role === 'aluno') { const k = gk(d.note); const n = S.notes[k] = S.notes[k] || {}; n[d.nf] = t.value; if (!Object.values(n).some(v => v && v.trim())) delete S.notes[k]; saveEstado(); }
+  if (d.note != null && ME.role === 'aluno') { const k = gk(d.note); const n = S.notes[k] = S.notes[k] || {}; n[d.nf] = t.value; if (!Object.values(n).some(v => v && v.trim())) delete S.notes[k]; notasPend[k] = S.notes[k] ? { ...S.notes[k] } : null; saveEstado(); }
   else if (d.f && S.active) { S.active.ex[d.ei].sets[d.si][d.f] = t.value; saveEstado(); }
   else if (d.pp) { const p = curPlan(); if (p) { p[d.pp] = t.value; savePlanos(); } }
   else if (d.ps) { const p = curPlan(); if (p) { const ex = p.ex[+d.xi]; if (!Array.isArray(ex.sp) || !ex.sp.length) ex.sp = spOf(ex).map(x => ({ ...x })); const row = ex.sp[+d.si]; if (d.ps === 'm' && t.value === '__novo') { t.value = row.m || 'normal'; ui.mxAlvo = { xi: +d.xi, si: +d.si }; ui.mxEd = { nome: '', descricao: '' }; return mxSheet(); } row[d.ps] = t.value; if (d.ps === 'm' && t.value === 'normal') row.md = ''; syncSp(ex); savePlanos(); if (d.ps === 'm') keepRender(); } }

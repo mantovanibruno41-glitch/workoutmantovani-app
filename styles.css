@@ -1169,3 +1169,6 @@ input,select,textarea,.btn,.link,.clock,.big,.big small,.stat .big,.stat .big sm
 #sonda{position:fixed;left:0;bottom:0;width:0;height:0;visibility:hidden;pointer-events:none}
 .tabs,#rest,.toast{translate:0 var(--voff,0px)}
 .wk-mini,.pres-bar{translate:0 var(--voff-topo,0px)}
+
+/* anotação do exercício dentro do histórico */
+.exr-nota{font-size:13px;line-height:18px;color:var(--sec);white-space:pre-line;padding:0 0 8px 28px}
