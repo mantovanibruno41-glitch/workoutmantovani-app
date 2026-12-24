@@ -198,7 +198,7 @@ const ok = async p => { const { data, error } = await p; if (error) throw error;
 const ME = { user: null, role: null, aluno: null, treinador: null };
 let S = { plans: [], goal: 4, notes: {}, history: [], active: null };     // aluno
 const T = { alunos: [], res: {}, cur: null };                              // treinador
-const ui = { view: 'loading', hm: 'list', exSel: null, pts: [], open: {}, atab: 'treinos', aid: null, pid: null, saving: '', cmp: {}, nova: null, anamDraft: {}, anamEdit: false, anamVer: null, ftab: 'fotos', md: null };
+const ui = { view: 'loading', hm: 'prog', exSel: null, pts: [], open: {}, atab: 'treinos', aid: null, pid: null, saving: '', cmp: {}, nova: null, anamDraft: {}, anamEdit: false, anamVer: null, ftab: 'fotos', md: null };
 try { ui.foco = !!localStorage.getItem('mt:foco'); ui.vgm = localStorage.getItem('mt:vgm') || 'lista'; } catch (e) { ui.vgm = 'lista'; }
 const CD = makeCardio({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, ui, uuid, S: () => S, T: () => T, aluno: () => ME.aluno, savePlanos: () => savePlanos(), render: () => render(), keepRender: () => keepRender() });
 const CH = makeChat({ esc, sb, ok, toast, sheet, closeSheet, uuid, ui, uid: () => ME.user && ME.user.id, role: () => ME.role, aluno: () => ME.aluno, nomeAluno: id => ((T.alunos.find(a => a.id === id) || {}).nome) || (ME.aluno && ME.aluno.id === id ? ME.aluno.nome : ''), render: () => render(), rerenderChat: () => { if (['chat', 'duvidas'].includes(ui.view)) render(); else keepRender(); }, openAluno: id => openAluno(id) });
@@ -422,7 +422,7 @@ async function loadAlunos() {
 }
 async function openAluno(id, tab) {
   const a = T.alunos.find(x => x.id === id); if (!a) return;
-  ui.aid = id; ui.atab = tab || 'treinos'; ui.pid = null; ui.view = 'aluno'; ui.hm = 'list'; ui.exSel = null;
+  ui.aid = id; ui.atab = tab || 'treinos'; ui.pid = null; ui.view = 'aluno'; ui.hm = 'prog'; ui.exSel = null;
   T.cur = { aluno: a, dados: { planos: [], meta: 4 }, hist: [], notas: {}, loading: true }; render();
   try {
     const [pl, ses, est] = await Promise.all([
@@ -701,12 +701,12 @@ function edHSheet(keep) {
 function calcPRs(H) { const best = {}; H.slice().sort((a, b) => a.start - b.start).forEach(h => { let n = 0, top = null; h.ex.forEach(e => { const k = gk(e.name), m = Math.max(0, ...e.sets.map(s => num(s.kg))); if (k in best && m > best[k]) { n++; const d = m - best[k]; if (!top || d / Math.max(1, best[k]) > top.r) top = { n: e.name, kg: m, r: d / Math.max(1, best[k]) }; } if (!(k in best) || m > best[k]) best[k] = m; }); h.prs = n; h.prTop = top; }); }
 function fotoSeg() { const b = (v, l) => `<button class="${ui.ftab === v ? 'on' : ''}" aria-pressed="${ui.ftab === v}" data-act="ftab" data-v="${v}">${l}</button>`; return `<div class="seg" role="group" aria-label="Fotos ou medidas">${b('fotos', 'Fotos')}${b('medidas', 'Medidas')}</div>`; }
 function vMedAluno() { return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Evolução</h1></header>${evoSeg('medidas')}` + M.vAluno(S, ui); }
-function evoSeg(at) { const b = (v, l, act) => `<button class="${at === v ? 'on' : ''}" aria-pressed="${at === v}" data-act="${act}" data-v="${v}">${l}</button>`; return `<div class="seg s4" role="group" aria-label="Evolução">${b('list', 'Sessões', 'evo')}${b('prog', 'Cargas', 'evo')}${b('fotos', 'Fotos', 'evo')}${b('medidas', 'Medidas', 'evo')}</div>`; }
+function evoSeg(at) { const b = (v, l, act) => `<button class="${at === v ? 'on' : ''}" aria-pressed="${at === v}" data-act="${act}" data-v="${v}">${l}</button>`; return `<div class="seg s4" role="group" aria-label="Evolução">${b('prog', 'Cargas', 'evo')}${b('list', 'Sessões', 'evo')}${b('fotos', 'Fotos', 'evo')}${b('medidas', 'Medidas', 'evo')}</div>`; }
 /* um nome por exercício: maiúscula/minúscula ou espaço sobrando não criam um segundo */
 const nomesUnicos = H => [...H.reduce((m, h) => { h.ex.forEach(e => { if (!m.has(gk(e.name))) m.set(gk(e.name), e.name); }); return m; }, new Map()).values()];
 function histView(H, canDel, aluno) {
   calcPRs(H);
-  const seg = aluno ? evoSeg(ui.hm) : `<div class="seg" role="group"><button class="${ui.hm === 'list' ? 'on' : ''}" aria-pressed="${ui.hm === 'list'}" data-act="hm" data-v="list">Sessões</button><button class="${ui.hm === 'prog' ? 'on' : ''}" aria-pressed="${ui.hm === 'prog'}" data-act="hm" data-v="prog">Cargas</button></div>`;
+  const seg = aluno ? evoSeg(ui.hm) : `<div class="seg" role="group"><button class="${ui.hm === 'prog' ? 'on' : ''}" aria-pressed="${ui.hm === 'prog'}" data-act="hm" data-v="prog">Cargas</button><button class="${ui.hm === 'list' ? 'on' : ''}" aria-pressed="${ui.hm === 'list'}" data-act="hm" data-v="list">Sessões</button></div>`;
   if (!H.length) return seg + `<div class="card empty">Nenhum treino registrado ainda.</div>`;
   if (ui.hm === 'list') return seg + `<div class="list">${H.map(h => `<details class="card"><summary><div><h3 class="dsp">${esc(h.name)}</h3>${h.prTop ? `<div class="chip pr1"><span>Recorde · ${esc(U(h.prTop.n))} ${fmt(h.prTop.kg)} kg</span>${h.prs > 1 ? `<small>+${h.prs - 1} ${h.prs - 1 === 1 ? 'recorde' : 'recordes'}</small>` : ''}</div>` : ''}<div class="muted sm">${esc(dshort(h.start))} · ${dur(h.end - h.start)} · ${fmt(vol(h))} kg</div>${h.rpe || h.sono ? `<div class="hx-rs">${h.rpe ? `<span class="hx-rpe${h.rpe >= 9 ? ' alto' : ''}">Esforço ${h.rpe}/10</span>` : ''}${h.sono ? `<span class="hx-sono ${h.sono}">Sono ${{ mal: 'ruim', ok: 'regular', bem: 'bom' }[h.sono]}</span>` : ''}</div>` : ''}</div><span class="chev">›</span></summary><div class="sess-b">${h.ex.map((e, i) => `<div class="exr"><span><i class="exn">${i + 1}</i>${esc(U(e.name))}</span><span>${e.sets.map(s => fmt(num(s.kg)) + '×' + num(s.reps) + (s.m ? ' (' + esc(s.m === 'outro' && s.md ? s.md : mNome(s)) + ')' : '')).join(' · ')}</span></div>${e.aj || e.ob ? `<div class="exr-nota">${esc([e.aj && 'Ajuste: ' + e.aj, e.ob && 'Obs.: ' + e.ob].filter(Boolean).join('\n'))}</div>` : ''}`).join('')}${canDel ? `<div class="sess-a"><span class="sess-ab"><button class="btn ghost small" data-act="editHist" data-id="${esc(h.id)}">Editar treino</button><button class="btn ghost small" data-act="addExHist" data-id="${esc(h.id)}">+ Exercício</button></span><button class="link mute" data-act="delHist" data-id="${esc(h.id)}">Excluir registro</button></div>` : ''}</div></details>`).join('')}</div>`;
   const trs = []; H.forEach(h => { if (h.planId && !trs.some(t => t[0] === h.planId)) trs.push([h.planId, h.name]); }); trs.sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'pt', { numeric: true }));
@@ -1511,7 +1511,7 @@ const A = {
   relBaixar: () => { const p = ui.relPdf; if (!p) return; if (ehIOS() && ui.relShareOk) return navigator.share({ files: [p.file] }).catch(() => { }); const a = document.createElement('a'); a.href = p.url; a.download = p.file.name; document.body.appendChild(a); a.click(); a.remove(); },
   relVer: () => relVisor(),
   tab: async d => {
-    if (ME.role !== 'aluno') return; ui.view = d.v; ui.hm = ui.hm || 'list';
+    if (ME.role !== 'aluno') return; ui.view = d.v; ui.hm = ui.hm || 'prog';
     if (d.v === 'anamnese' && !ui.anamEdit && (!S.anam || !S.anam.length)) { ui.anamDraft = {}; }
     if (d.v === 'duvidas') { render(); await CH.abrirAluno(); }
     if (d.v === 'cardio' && S.cardioLogs === undefined) { render(); try { S.cardioLogs = S.cardio ? await CD.loadLogs(ME.aluno.id) : []; } catch (e) { S.cardioLogs = []; toast('Sem conexão: os registros de cardio aparecem quando a internet voltar.'); } }
