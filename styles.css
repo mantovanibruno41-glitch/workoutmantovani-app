@@ -1172,3 +1172,12 @@ input,select,textarea,.btn,.link,.clock,.big,.big small,.stat .big,.stat .big sm
 
 /* anotação do exercício dentro do histórico */
 .exr-nota{font-size:13px;line-height:18px;color:var(--sec);white-space:pre-line;padding:0 0 8px 28px}
+
+/* linha da série: repetições, carga, tempo de descanso e concluída */
+.sr{grid-template-columns:34px minmax(0,1fr) 52px 62px 54px 44px;gap:6px}
+.sr .tp{position:relative;display:block}
+.sr .tp input{padding:0 11px 0 0}
+.sr .tp i{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-style:normal;font-size:12px;color:var(--mut);pointer-events:none}
+@media(max-width:420px){.sr{grid-template-columns:26px minmax(0,1fr) 40px 52px 44px 44px;gap:4px}.sr .prev{font-size:13px}.sr .prev .mt{font-size:11px}}
+@media(max-width:374px){.sr{grid-template-columns:24px minmax(0,1fr) 38px 48px 42px 44px}.sr .prev,.sr .prev .meta{font-size:11px}.sr input{padding:0 1px}.sr .tp input{padding-right:10px}.sr.hd{font-size:11px}}
+@media(max-width:340px){.sr{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 46px 44px}.sr .prev,.sr.hd span:nth-child(2){display:none}.mtag{margin-left:28px}}
