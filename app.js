@@ -145,8 +145,9 @@ function volCard(hist,plans,meta,quem){
  const head=`<div class="sec"><h2>Meta de séries</h2>${gs.length?`<span class="muted sm" style="margin:0">${okN} de ${nA} grupos</span>`:''}</div>`;
  if(!gs.length)return head+`<div class="card"><p class="muted" style="margin:0">Quando os treinos forem publicados, a meta de séries por grupo muscular aparece aqui.</p></div>`;
  const tg=`<div class="seg vg-sw" role="group" aria-label="Visualização">${[['lista','Lista'],['mapa','Mapa do corpo']].map(([k,l])=>`<button class="${ui.vgm===k?'on':''}" data-act="vgModo" data-v="${k}" aria-pressed="${ui.vgm===k}">${l}</button>`).join('')}</div>`;
- if(ui.vgm==='mapa'){if(quem&&quem.carrega)bmCarregaAnam();return head+tg+`<div class="card vg-map">${mapaCorpo(done,alvo,quem)}</div><p class="note">Toque numa região para ver as séries da semana. A cor fica mais forte conforme o grupo se aproxima da meta.</p>`;}
- return head+tg+`<div class="card vg">${gs.map(g=>{const o=done[g]||{s:0,r:0,v:0},a=alvo[g]||0,ok=a&&o.s>=a,w=a?Math.min(100,o.s/a*100):0;return `<div class="vg-r${ok?' hit':''}${a?'':' extra'}"><div class="nm">${esc(g)}${o.s?`<span class="dt">${fmt(o.r)} reps · ${fmt(Math.round(o.v))} kg</span>`:''}</div><div class="vl">${o.s}${a?`<small> / ${a}</small>`:'<small> fora da ficha</small>'}</div><div class="bar"><i style="width:${w}%"></i></div></div>`}).join('')}</div>
+ if(quem&&quem.carrega)bmCarregaAnam();
+ if(ui.vgm==='mapa'){return head+tg+`<div class="card vg-map">${mapaCorpo(done,alvo,quem)}</div><p class="note">Toque numa região para ver as séries da semana. A cor fica mais forte conforme o grupo se aproxima da meta.</p>`;}
+ return head+tg+`<div class="card vg">${gs.map(g=>{const o=done[g]||{s:0,r:0,v:0},a=alvo[g]||0,ok=a&&o.s>=a,w=a?Math.min(100,o.s/a*100):0;return `<div class="vg-r${ok?' hit':''}${a?'':' extra'}"><div class="nm">${musculoSvg(g,quem)}<span>${esc(g)}${o.s?`<span class="dt">${fmt(o.r)} reps · ${fmt(Math.round(o.v))} kg</span>`:''}</span></div><div class="vl">${o.s}${a?`<small> / ${a}</small>`:'<small> fora da ficha</small>'}</div><div class="bar"><i style="width:${w}%"></i></div></div>`}).join('')}</div>
  <p class="note">A meta soma as séries prescritas em cada treino da semana. Se um treino for repetido, ele conta de novo. Aquecimento e reconhecimento ficam de fora. A semana começa na segunda.</p>`}
 const grupoOpts=(name,cur)=>`<option value=""${!cur?' selected':''}>${esc(grupoDe(name,''))} (auto)</option>`+GRUPOS.map(g=>`<option${g===cur?' selected':''}>${g}</option>`).join('');
 
@@ -620,7 +621,7 @@ function guardaAR(src, w, h) { if (!w || !h) return; const v = w + '/' + h; if (
 const GMIN = (() => { try { return new Set(JSON.parse(localStorage.getItem('mt:gmin') || '[]')); } catch (e) { return new Set(); } })();
 function gifBlock(ex) {
   const src = gifSrc(ex); if (!src) return ''; const k = gk(ex.name), min = GMIN.has(k), ic = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  return `<div class="gif${min ? ' min' : ''}" data-src="${esc(src)}" style="--ar:${GAR.get(src) || '3/2'}"><div class="gif-m" data-act="gifZoom" data-src="${esc(src)}">${isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline preload="auto" aria-label="Execução de ${esc(ex.name)}"></video>` : `<img src="${esc(src)}" alt="Execução de ${esc(ex.name)}" loading="lazy">`}</div><div class="gif-b"><button class="gif-z" data-act="gifZoom" data-src="${esc(src)}" aria-label="Ampliar execução de ${esc(ex.name)}">${ic('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>')}</button><button class="gif-t" data-act="gifMin" data-k="${esc(k)}" aria-expanded="${!min}" aria-label="Mostrar ou recolher a execução de ${esc(ex.name)}"><span>Ver execução</span>${ic('<path d="m6 15 6-6 6 6"/>')}</button></div></div>`;
+  return `<div class="gif${min ? ' min' : ''}" data-src="${esc(src)}" style="--ar:${GAR.get(src) || '3/2'}"><div class="gif-m" data-act="gifZoom" data-src="${esc(src)}" data-nome="${esc(U(ex.name))}" data-gr="${esc(gruposDe(ex).join('|'))}">${isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline preload="auto" aria-label="Execução de ${esc(ex.name)}"></video>` : `<img src="${esc(src)}" alt="Execução de ${esc(ex.name)}" loading="lazy">`}</div><div class="gif-b"><button class="gif-z" data-act="gifZoom" data-src="${esc(src)}" aria-label="Ampliar execução de ${esc(ex.name)}">${ic('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>')}</button><button class="gif-t" data-act="gifMin" data-k="${esc(k)}" aria-expanded="${!min}" aria-label="Mostrar ou recolher a execução de ${esc(ex.name)}"><span>Ver execução</span>${ic('<path d="m6 15 6-6 6 6"/>')}</button></div></div>`;
 }
 let CUR = null;
 /* dupla progressão: no último treino o aluno fez o topo da faixa em todas as séries válidas → sugere subir a carga */
@@ -1399,6 +1400,33 @@ function bmSexo(q) {
   const m = (q.medidas || []).find(x => x.sexo === 'M' || x.sexo === 'F'); if (m) return m.sexo;
   const d = ((q.anam || [])[0] || {}).dados || {}; return d.sexo === 'Feminino' ? 'F' : 'M';
 }
+/* recorte do mapa do corpo com um só músculo aceso: usa o lado (frente ou costas) onde ele mais aparece */
+const RECORTE = {};
+function recorteMusculo(P, g, sx) {
+  const chave = sx + g; if (chave in RECORTE) return RECORTE[chave];
+  const lados = [null, null];
+  for (const sub of String(P[g] || '').split(/(?=M)/)) {
+    const n = (sub.match(/-?\d+(\.\d+)?/g) || []).map(Number); if (n.length < 4) continue;
+    const xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2 === 1), c = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    const L = (c[0] + c[2]) / 2 < 410 ? 0 : 1, o = lados[L] || (lados[L] = { c: c.slice(), a: 0 });
+    o.a += (c[2] - c[0]) * (c[3] - c[1]); o.c = [Math.min(o.c[0], c[0]), Math.min(o.c[1], c[1]), Math.max(o.c[2], c[2]), Math.max(o.c[3], c[3])];
+  }
+  const m = lados.filter(Boolean).sort((a, b) => b.a - a.a)[0]; if (!m) return (RECORTE[chave] = null);
+  const [x0, y0, x1, y1] = m.c, lado = Math.max(250, Math.max(x1 - x0, y1 - y0) * 1.2);
+  return (RECORTE[chave] = [Math.round((x0 + x1 - lado) / 2), Math.round((y0 + y1 - lado) / 2), Math.round(lado), Math.round(lado)].join(' '));
+}
+let mscN = 0;
+function musculoSvg(g, quem) {
+  const sx = bmSexo(quem), P = BMP[sx] || BMP.M, k = P === BMP.M ? 'M' : sx, vb = recorteMusculo(P, g, k); if (!vb) return '';
+  const [base, ama] = BMIMG[k], [w, h] = P._wh || [820, 1058], id = 'msc' + (++mscN);
+  return `<svg class="msc" viewBox="${vb}" aria-hidden="true"><defs><clipPath id="${id}"><path d="${P[g]}"/></clipPath></defs><image href="${base}" width="${w}" height="${h}"/><image href="${ama}" width="${w}" height="${h}" clip-path="url(#${id})"/></svg>`;
+}
+const quemSou = () => ({ sexo: ME.aluno && ME.aluno.sexo, anam: S.anam, medidas: S.medidas });
+/* músculos do vídeo em tela cheia */
+function musculosDoVideo(grupos) {
+  const itens = grupos.map((g, i) => { const svg = musculoSvg(g, quemSou()); return svg ? `<li>${svg}<b>${esc(g)}</b><small>${i ? 'Secundário' : 'Principal'}</small></li>` : ''; }).join('');
+  return itens ? `<div class="gz-m"><h3>Músculos trabalhados</h3><ul>${itens}</ul></div>` : '';
+}
 let bmAnamPend = false;
 function bmCarregaAnam() { const c = T.cur; if (!c || c.anam != null || bmAnamPend) return; bmAnamPend = true; X.loadAnam(c.aluno.id).then(r => { c.anam = r || []; }).catch(() => { c.anam = []; }).finally(() => { bmAnamPend = false; if (T.cur === c) keepRender(); }); }
 function mapaCorpo(done, alvo, quem) {
@@ -1729,7 +1757,7 @@ const A = {
   mxNovo: () => { ui.mxAlvo = null; ui.mxEd = { nome: '', descricao: '' }; mxSheet(); },
   gifZoom: d => {
     const src = d.src; if (!src) return; const z = document.createElement('div'); z.className = 'gz'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', 'Execução ampliada');
-    z.innerHTML = (isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline></video>` : `<img src="${esc(src)}" alt="">`) + '<button class="gz-x" aria-label="Fechar">×</button><p>Toque para fechar</p>';
+    z.innerHTML = (isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline></video>` : `<img src="${esc(src)}" alt="">`) + '<button class="gz-x" aria-label="Fechar">×</button>' + (d.gr ? `<h2 class="gz-t">${esc(d.nome || '')}</h2>${musculosDoVideo(d.gr.split('|'))}` : '') + '<p>Toque para fechar</p>';
     const fecha = () => { z.classList.add('out'); setTimeout(() => z.remove(), 180); document.removeEventListener('keydown', esc_); }; const esc_ = e => { if (e.key === 'Escape') fecha(); };
     z.addEventListener('click', fecha); document.addEventListener('keydown', esc_); document.body.appendChild(z); const v = z.querySelector('video'); if (v) { const p = v.play(); if (p && p.catch) p.catch(() => { }); }
   },

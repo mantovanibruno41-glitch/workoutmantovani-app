@@ -1184,3 +1184,20 @@ input,select,textarea,.btn,.link,.clock,.big,.big small,.stat .big,.stat .big sm
 @media(max-width:340px){.sr.tr{grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) 48px 44px}.sr.tr .prev,.sr.tr.hd span:nth-child(2){display:none}}
 .sr.hd span{white-space:nowrap}
 @media(max-width:420px){.sr.tr.hd span{letter-spacing:-.02em}}
+
+/* músculo trabalhado: recorte do mapa do corpo */
+.msc{display:block;border-radius:10px;background:#13171a;border:1px solid var(--line)}
+.vg-r .nm{display:flex;align-items:center;gap:12px;min-width:0}
+.vg-r .nm .msc{width:48px;height:48px;flex:none}
+.vg-r .nm .dt{display:block;margin-left:0}
+.gz .gz-t{flex:none;align-self:stretch;margin:12px 0 0;font-size:20px;line-height:26px;text-align:left}
+.gz-m{flex:none;align-self:stretch;margin:8px 0 24px;text-align:left}
+.gz-m h3{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--mut)}
+.gz-m ul{display:flex;gap:12px;margin:0;padding:0;list-style:none}
+.gz-m li{width:92px;text-align:center}
+.gz-m .msc{width:92px;height:92px}
+.gz-m b{display:block;margin-top:6px;font-size:13px;font-weight:600;color:var(--ink)}
+.gz-m small{display:block;font-size:11px;color:var(--mut)}
+.gz:has(.gz-m)>video,.gz:has(.gz-m)>img{flex:1 1 0;min-height:0;width:100%}
+.msc image+image{filter:saturate(1.9) brightness(1.2)}
+.gz:has(.gz-m){background:#060607}
