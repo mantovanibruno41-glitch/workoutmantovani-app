@@ -1401,19 +1401,20 @@ function bmSexo(q) {
   const d = ((q.anam || [])[0] || {}).dados || {}; return d.sexo === 'Feminino' ? 'F' : 'M';
 }
 /* recorte do mapa do corpo com um só músculo aceso: usa o lado (frente ou costas) onde ele mais aparece */
-const RECORTE = {};
+const RECORTE = {}, LADO = ['Peito', 'Ombros', 'Bíceps', 'Antebraço', 'Abdômen', 'Quadríceps', 'Adutores']; /* vistos de frente; os outros, de costas */
+const UM_BRACO = ['Bíceps', 'Tríceps', 'Antebraço']; /* aproxima em um braço só, senão o músculo fica pequeno demais */
 function recorteMusculo(P, g, sx) {
   const chave = sx + g; if (chave in RECORTE) return RECORTE[chave];
-  const lados = [null, null];
-  for (const sub of String(P[g] || '').split(/(?=M)/)) {
-    const n = (sub.match(/-?\d+(\.\d+)?/g) || []).map(Number); if (n.length < 4) continue;
-    const xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2 === 1), c = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-    const L = (c[0] + c[2]) / 2 < 410 ? 0 : 1, o = lados[L] || (lados[L] = { c: c.slice(), a: 0 });
-    o.a += (c[2] - c[0]) * (c[3] - c[1]); o.c = [Math.min(o.c[0], c[0]), Math.min(o.c[1], c[1]), Math.max(o.c[2], c[2]), Math.max(o.c[3], c[3])];
-  }
-  const m = lados.filter(Boolean).sort((a, b) => b.a - a.a)[0]; if (!m) return (RECORTE[chave] = null);
-  const [x0, y0, x1, y1] = m.c, lado = Math.max(250, Math.max(x1 - x0, y1 - y0) * 1.2);
-  return (RECORTE[chave] = [Math.round((x0 + x1 - lado) / 2), Math.round((y0 + y1 - lado) / 2), Math.round(lado), Math.round(lado)].join(' '));
+  const caixas = String(P[g] || '').split(/(?=M)/).map(sub => {
+    const n = (sub.match(/-?\d+(\.\d+)?/g) || []).map(Number), xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2 === 1);
+    return n.length < 4 ? null : [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  }).filter(Boolean);
+  const meio = c => (c[0] + c[2]) / 2, frente = caixas.filter(c => meio(c) < 410), costas = caixas.filter(c => meio(c) >= 410);
+  let C = LADO.includes(g) ? (frente.length ? frente : costas) : (costas.length ? costas : frente); if (!C.length) return (RECORTE[chave] = null);
+  const so = UM_BRACO.includes(g); if (so) { const eixo = (Math.min(...C.map(c => c[0])) + Math.max(...C.map(c => c[2]))) / 2; C = C.filter(c => meio(c) < eixo); }
+  const x0 = Math.min(...C.map(c => c[0])), y0 = Math.min(...C.map(c => c[1])), x1 = Math.max(...C.map(c => c[2])), y1 = Math.max(...C.map(c => c[3]));
+  const lado = Math.max(so ? 150 : 200, Math.max(x1 - x0, y1 - y0) * (so ? 1.25 : 1.14)), cx = (x0 + x1) / 2 + (so ? lado * .12 : 0); /* um pouco de tronco ao lado situa o braço */
+  return (RECORTE[chave] = [cx - lado / 2, (y0 + y1 - lado) / 2, lado, lado].map(Math.round).join(' '));
 }
 let mscN = 0;
 function musculoSvg(g, quem) {
