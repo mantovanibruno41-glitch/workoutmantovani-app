@@ -1397,7 +1397,7 @@ async function modelosSheet() {
   <div class="stack" style="margin-top:16px">${(T.cur.dados.planos || []).length ? `<button class="btn pri" data-act="fmSalvar">Salvar a ficha de ${esc(String(T.cur.aluno.nome || '').split(' ')[0])} como modelo</button>` : ''}<button class="link mute" data-act="close">Fechar</button></div>`);
 }
 /* mapa do corpo: ilustração em grafite (masculina ou feminina); cada grupo acende em amarelo conforme a meta semanal de séries */
-const BMIMG = { M: ['img/corpo-base.webp', 'img/corpo-ama.webp'], F: ['img/corpo-base-f.webp', 'img/corpo-ama-f.webp'] };
+const BMIMG = { M: ['img/corpo3-base.webp', 'img/corpo3-ama.webp'], F: ['img/corpo3-base-f.webp', 'img/corpo3-ama-f.webp'] };
 /* sexo do aluno: cadastro > avaliação física > anamnese; sem informação, masculino */
 function bmSexo(q) {
   q = q || {}; if (q.sexo === 'M' || q.sexo === 'F') return q.sexo;
