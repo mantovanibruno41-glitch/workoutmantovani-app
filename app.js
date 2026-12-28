@@ -1,4 +1,5 @@
 // Mantovani Team · App de treino (aluno + treinador)
+import { makeFace } from './face.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, NOME_TREINADOR } from './config.js';
 import { GL } from './exercicios.js';
 import { BMP } from './corpo.js';
@@ -188,8 +189,8 @@ const configured = !/COLE_AQUI/.test(SUPABASE_URL + SUPABASE_ANON_KEY);
 let sb = null, createClientFn = null;
 if (configured) {
   try {
-    ({ createClient: createClientFn } = await import(window.SUPA_LIB || 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'));
-    sb = createClientFn(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+    ({ createClient: createClientFn } = await import(window.SUPA_LIB || 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm'));
+    sb = createClientFn(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, experimental: { passkey: true } } });
   } catch (e) { sb = null; }
 }
 const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt', { numeric: true, sensitivity: 'base' });
@@ -205,6 +206,7 @@ const CD = makeCardio({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, ui, uui
 const CH = makeChat({ esc, sb, ok, toast, sheet, closeSheet, uuid, ui, uid: () => ME.user && ME.user.id, role: () => ME.role, aluno: () => ME.aluno, nomeAluno: id => ((T.alunos.find(a => a.id === id) || {}).nome) || (ME.aluno && ME.aluno.id === id ? ME.aluno.nome : ''), render: () => render(), rerenderChat: () => { if (['chat', 'duvidas'].includes(ui.view)) render(); else keepRender(); }, openAluno: id => openAluno(id) });
 const X = makeExtras({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), uuid, ui, S: () => S, aluno: () => ME.aluno, evoSeg: a => evoSeg(a), fotoSeg: () => fotoSeg() });
 const M = makeMedidas({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), ui, cur: () => T.cur, loadAnam: id => X.loadAnam(id) });
+const FC = makeFace({ sb, url: SUPABASE_URL, key: SUPABASE_ANON_KEY, esc, sheet, closeSheet, toast, errMsg, enter: u => enter(u), ui, me: () => ME });
 let rest = null, ac = null, pending = [];
 let notasPend = {}; /* anotações de exercício ainda não confirmadas pelo servidor: { exercício: nota | null } */
 const enviando = new Set(); /* treinos finalizados que ainda estão a caminho do servidor */
@@ -494,6 +496,7 @@ const logoHead = () => `<header class="top"><img class="logo" src="logo.png" alt
 function vConfig() { return `<div class="auth"><img class="logo" src="logo.png" alt=""><h1>Falta configurar</h1><p class="lead">Abra o arquivo <b>config.js</b> e cole a Project URL e a chave anon do seu Supabase. O guia de instalação mostra onde encontrar.</p></div>`; }
 function vLogin() {
   return `<form class="auth" id="fLogin"><img class="logo" src="logo.png" alt="Bruno Mantovani"><h1>Entrar</h1><p class="lead">Use o e-mail e a senha que seu treinador enviou.</p>
+  ${FC.login()}
   <label class="f">E-mail<input id="lEmail" type="email" autocomplete="username" inputmode="email" required></label>
   <label class="f">Senha<input id="lPass" type="password" autocomplete="current-password" required></label>
   <p class="err" id="lErr">${esc(ui.err || '')}</p><button class="btn pri wide" type="submit">Entrar</button>
@@ -688,6 +691,7 @@ function vPerfil() {
    <label class="pf-it pf-sw"><span><b>Lembrete de treino</b><small>Aviso 1 h antes do horário em que você costuma treinar</small></span><input type="checkbox" data-pref="lembrete"${(S.prefs || {}).lembrete === false ? '' : ' checked'}></label>
    <label class="pf-it pf-sw"><span><b>Resumo da semana</b><small>Domingo às 19 h: treinos, recordes e volume</small></span><input type="checkbox" data-pref="resumo"${(S.prefs || {}).resumo === false ? '' : ' checked'}></label>
    ${item('reload', 'Atualizar treinos', 'Busca a versão mais recente da sua ficha')}
+   ${FC.item(item)}
    ${item('chPass', 'Trocar senha', '')}
    <button class="pf-it sair" data-act="logout"><span><b>Sair</b></span></button>
   </div>`;
@@ -755,7 +759,7 @@ function vAlunos() {
     const st = !a.ativo ? 'Acesso pausado' : lt ? `${hj ? 'Treinou hoje' : 'Último treino ' + esc(ago(lt))} · ${r.treinos_7d || 0} na semana` : 'Ainda não treinou';
     return `<button class="al-i${a.ativo ? '' : ' pause'}" data-act="openAluno" data-id="${esc(a.id)}"><span class="al-av">${esc(ini(a.nome))}</span><span class="al-t"><b>${esc(a.nome)}</b><small${parado ? ' class="al-par"' : ''}>${hj ? '<i class="al-d"></i>' : ''}${st}</small>${(() => { const x = alertas(a); return x.length ? `<span class="al-tags">${x.map(([k, l]) => `<em class="al-tag ${k}">${esc(l)}</em>`).join('')}</span>` : ''; })()}</span><span class="bd2" data-badge="${esc(a.id)}" hidden></span><svg class="al-ch" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`; }).join('')}</div>` : `<div class="card empty">${T.alunos.length ? 'Nenhum aluno com esse nome.' : 'Nenhum aluno ainda. Toque em “Novo aluno” para cadastrar o primeiro.'}</div>`}
   <button class="btn ghost wide na-btn" style="margin-top:16px" data-act="novoAluno">+ Novo aluno</button>
-  <button class="link mute al-sair" data-act="logout">Sair da conta</button>`;
+  ${FC.link()}<button class="link mute al-sair" data-act="logout">Sair da conta</button>`;
 }
 function vAluno() {
   const c = T.cur, a = c.aluno;
@@ -1890,12 +1894,12 @@ const A = {
   },
 };
 
-Object.assign(A, X.actions, CH.actions, CD.actions, M.actions);
+Object.assign(A, X.actions, CH.actions, CD.actions, M.actions, FC.actions);
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; const f = A[b.dataset.act]; if (f) { e.preventDefault(); f(b.dataset, b); } });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, btn = f.querySelector('button[type=submit]'); if (btn) btn.disabled = true;
   try {
-    if (f.id === 'fLogin') { const { data, error } = await sb.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lPass').value }); if (error) throw error; ui.err = ''; await enter(data.user || data.session.user); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { } }
+    if (f.id === 'fLogin') { const { data, error } = await sb.auth.signInWithPassword({ email: $('#lEmail').value.trim(), password: $('#lPass').value }); if (error) throw error; ui.err = ''; await enter(data.user || data.session.user); FC.oferecer(); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { } }
     else if (f.id === 'fSetup') {
       const tem = await ok(sb.rpc('tem_treinador')); if (tem) { const r = await sb.auth.signInWithPassword({ email: $('#sEmail').value.trim(), password: $('#sPass').value }); if (r.error) throw new Error('Este app já tem um treinador. Use “Voltar” e entre com a sua conta.'); await enter(r.data.user); return; }
       const { data, error } = await sb.auth.signUp({ email: $('#sEmail').value.trim(), password: $('#sPass').value }); if (error) throw error;
@@ -1906,7 +1910,7 @@ document.addEventListener('submit', async e => {
     else if (f.id === 'fSenha') {
       const p1 = $('#nPass').value, p2 = $('#nPass2').value; if (p1.length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.'); if (p1 !== p2) throw new Error('As senhas não são iguais.');
       const { error } = await sb.auth.updateUser({ password: p1 }); if (error && !/same|different from the old/i.test(error.message)) throw error;
-      await ok(sb.rpc('senha_trocada')); ME.aluno.trocar_senha = false; toast('Senha salva.'); await loadAluno(); ui.view = 'home'; render();
+      await ok(sb.rpc('senha_trocada')); ME.aluno.trocar_senha = false; toast('Senha salva.'); await loadAluno(); ui.view = 'home'; render(); FC.oferecer();
     }
     else if (f.id === 'fNovo') {
       const v = { nome: $('#naNome').value.trim(), email: $('#naEmail').value.trim().toLowerCase(), telefone: $('#naTel').value.trim(), objetivo: $('#naObj').value.trim(), sexo: $('#naSexo').value || null, modelo: $('#naMod').value };

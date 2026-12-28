@@ -1201,3 +1201,13 @@ input,select,textarea,.btn,.link,.clock,.big,.big small,.stat .big,.stat .big sm
 .gz:has(.gz-m)>video,.gz:has(.gz-m)>img{flex:1 1 0;min-height:0;width:100%}
 .msc image:first-of-type{opacity:.72}
 .gz:has(.gz-m){background:#060607}
+/* entrada com Face ID / biometria */
+.face-x:empty{display:none}
+.face-x{display:grid;gap:14px}
+.face-b{display:flex;align-items:center;justify-content:center;gap:10px}
+.auth .face-b.pri{margin-top:0}
+.face-ou{text-align:center;font-size:13px;color:var(--mut)}
+.face-h{display:grid;place-items:center;width:64px;height:64px;margin:0 0 16px;border-radius:16px;background:rgba(255,222,0,.12);color:#ffde00}
+.face-h svg{width:34px;height:34px}
+.face-l{margin-top:12px}
+.face-l .btn{flex:none;width:auto}
