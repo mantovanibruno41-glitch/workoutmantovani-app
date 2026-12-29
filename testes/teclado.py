@@ -34,6 +34,9 @@ with sync_playwright() as p:
     def letras(g, tela): x = sorted(set(g.evaluate(CAMPOS))); ok(f'campos com 16px ou mais: {tela}', not x, x)
     g = nova()
     for v in ('home', 'cardio', 'hist', 'duvidas', 'workout'): g.tap(f'.tabs [data-v={v}]'); g.wait_for_timeout(600); letras(g, v)
+    # capa do treino
+    k(g, '.pc-t', 900); x = g.evaluate("(()=>{const p=document.querySelector('#sheet .panel'),b=p.querySelector('[data-act=start]').getBoundingClientRect();return {n:[...p.querySelectorAll('.capa-n dd')].map(e=>+e.textContent),li:p.querySelectorAll('.capa-l li').length,foto:!!p.querySelector('.capa-f'),lado:p.scrollWidth<=p.clientWidth,botao:b.bottom<=innerHeight&&b.top>0}})()")
+    ok('capa do treino: foto, números e botão à vista', x['foto'] and x['n'][0] == x['li'] and x['n'][1] > 0 and x['lado'] and x['botao'], x); k(g, '.capa-x')
     k(g, '[data-act=start]', 1200); g.evaluate("document.querySelectorAll('details.notes').forEach(d=>d.open=true)"); letras(g, 'treino com notas abertas')
     g.evaluate("document.querySelectorAll('details.notes').forEach(d=>d.open=false)")
     ta = g.evaluate("['.sr input','.sr','.ex','.chk','#main'].map(s=>s+':'+getComputedStyle(document.querySelector(s)).touchAction).filter(x=>x.endsWith(':auto'))"); ok('toque duplo não amplia a tela', not ta, ta)

@@ -1281,6 +1281,33 @@ html,body,body *{touch-action:manipulation}
 @media(max-width:360px){.h2-logo{height:42px}}
 /* barra do presencial: colada no topo, cobre a área do relógio sem deixar um bloco vazio */
 .pres-bar{margin:calc(-1 * (env(safe-area-inset-top) + 24px)) -20px 24px;padding-left:20px;padding-right:20px}
+/* capa do treino: tela cheia, foto no topo, resumo em três números, lista e botão fixo */
+#sheet .panel:has(.capa){height:100dvh;max-height:100dvh;padding:0;border:0;border-radius:0;background:var(--deep)}
+#sheet .panel:has(.capa)::before{display:none}
+.capa{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:calc(env(safe-area-inset-top) + 372px);overflow:hidden;background:var(--s1)}
+.capa-f{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.capa::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,15,16,.5) 0,rgba(15,15,16,.12) 26%,rgba(15,15,16,.2) 46%,rgba(15,15,16,.86) 78%,var(--deep) 100%)}
+.capa-x{position:absolute;z-index:2;top:calc(env(safe-area-inset-top) + 12px);left:16px;width:44px;height:44px;border-radius:22px;border:1px solid rgba(237,237,237,.16);background:rgba(20,20,21,.62);color:var(--ink);display:grid;place-items:center}
+.capa-x:active{transform:scale(.96)}
+.capa-t{position:relative;z-index:1;padding:0 20px 20px;text-align:center}
+.capa-o{margin:0 0 4px;font:600 14px/20px var(--body);color:var(--acc)}
+.panel .capa h2{margin:0;font:500 40px/48px var(--head);text-transform:uppercase;letter-spacing:.01em;color:var(--ink);text-wrap:balance}
+.capa-c{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;list-style:none;margin:12px 0 0;padding:0}
+.capa-c li{padding:6px 12px;border-radius:16px;background:rgba(43,43,46,.92);color:var(--ink);font:600 13px/16px var(--body)}
+.capa-n{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 20px 12px;padding:0}
+.capa-n>div{display:flex;flex-direction:column-reverse;gap:2px;padding:8px 4px;text-align:center}
+.capa-n>div+div{border-left:1px solid var(--line2)}
+.capa-n dd{margin:0;font:500 28px/32px var(--head);color:var(--ink);font-variant-numeric:tabular-nums}
+.capa-n dt{font:400 14px/20px var(--body);color:var(--mut)}
+.capa-l{list-style:none;margin:0;padding:0 20px 16px}
+.capa-l li{display:flex;align-items:center;gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.capa-l img,.capa-l video,.capa-l .ph{flex:none;width:92px;height:72px;border-radius:10px;object-fit:cover;background:var(--s2)}
+.capa-l li>div{display:grid;gap:4px;min-width:0}
+.capa-l b{font:500 16px/20px var(--head);text-transform:uppercase;letter-spacing:.02em;color:var(--ink);text-wrap:balance}
+.capa-l span{font-size:14px;line-height:20px;color:var(--sec)}.capa-l i{font-style:normal;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.capa-l small{font-size:13px;line-height:16px;color:var(--mut)}
+.capa-b{position:sticky;bottom:0;z-index:2;padding:16px 20px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(180deg,rgba(15,15,16,0),var(--deep) 28%)}
+.capa-b .btn{width:100%;min-height:52px}
 /* ajuste do aparelho "Aumentar contraste" */
 /* só o texto clareia. As linhas ficam quase iguais: o iPhone do Bruno usa este ajuste e ele quer linhas suaves */
 @media(prefers-contrast:more){

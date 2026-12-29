@@ -501,6 +501,28 @@ const valida = s => !AQUEC.includes(s.m);
 const vol = h => Math.round(h.ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + (valida(s) ? num(s.kg) * num(s.reps) : 0), 0), 0));
 const nSets = h => h.ex.reduce((a, e) => a + e.sets.filter(valida).length, 0);
 function prevFor(name, hist) { const n = gk(name); for (const h of hist) { const e = h.ex.find(x => gk(x.name) === n); if (e && e.sets.length) return e.sets; } return null; }
+const durPlano = p => Math.max(10, Math.round(p.ex.reduce((a, e) => a + spOf(e).length * ((num(e.rest) || 60) + 45), 0) / 60 / 5) * 5);
+/* ---------- capa do treino ----------
+   A foto segue os músculos que mais recebem séries na ficha: mudou a ficha, muda a capa. */
+const CAPAS = {}; /* tema: arquivo em img/ */
+const TEMA = { 'Peito': 'peito', 'Tríceps': 'peito', 'Ombros': 'ombros', 'Costas': 'costas', 'Bíceps': 'costas', 'Trapézio': 'costas', 'Lombar': 'costas', 'Antebraço': 'costas', 'Quadríceps': 'pernas', 'Panturrilha': 'pernas', 'Adutores': 'pernas', 'Glúteos': 'gluteos', 'Posteriores': 'gluteos', 'Abdutores': 'gluteos' };
+const PRINCIPAL = new Set(['Peito', 'Costas', 'Ombros', 'Quadríceps', 'Glúteos', 'Posteriores']);
+function pesoGrupos(p) { const q = {}; p.ex.forEach(e => gruposDe(e).forEach((g, i) => { if (g !== 'Outros') q[g] = (q[g] || 0) + num(e.sets) * (i ? .5 : 1); })); return q; }
+function temaPlano(p) {
+  const q = pesoGrupos(p), t = {}; let tot = 0; Object.entries(q).forEach(([g, n]) => { const k = TEMA[g]; if (k) { t[k] = (t[k] || 0) + n * (PRINCIPAL.has(g) ? 1 : .6); tot += n; } });
+  if (tot && (q.Peito || 0) >= tot * .18 && (q.Costas || 0) >= tot * .18) return 'ombros'; /* superiores completo */
+  return (Object.entries(t).sort((a, b) => b[1] - a[1])[0] || [''])[0];
+}
+function capaFoto(p) {
+  const t = temaPlano(p); if (CAPAS[t]) return 'img/' + CAPAS[t];
+  const e = p.ex.find(x => TEMA[gruposDe(x)[0]] === t && gifSrc(x) && !isVid(gifSrc(x))) || p.ex.find(x => gifSrc(x) && !isVid(gifSrc(x))); return e ? gifSrc(e) : '';
+}
+/* "Peito, ombro e tríceps" vira etiquetas; um foco como "Superiores I" fica em cima do nome e as etiquetas saem dos exercícios */
+function capaTexto(p, hoje) {
+  const f = String(p.focus || '').trim(), partes = f.split(/\s*,\s*|\s+e\s+/i).map(x => x.trim()).filter(Boolean), M = x => x[0].toLocaleUpperCase('pt-BR') + x.slice(1);
+  if (partes.length > 1) return { olho: hoje ? 'Próximo treino' : '', chips: partes.map(M).slice(0, 5) };
+  return { olho: f || (hoje ? 'Próximo treino' : ''), chips: Object.entries(pesoGrupos(p)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]) };
+}
 function nextPlan() { if (!S.plans.length) return null; const last = S.history[0]; const i = last ? S.plans.findIndex(p => p.id === last.planId) : -1; return S.plans[(i + 1) % S.plans.length]; }
 function prog(a) { let d = 0, t = 0; a.ex.forEach(e => { if (e.pulado) return; e.sets.forEach(s => { t++; if (s.done) d++; }); }); return { d, t }; }
 const totalSets = p => p.ex.reduce((a, e) => a + num(e.sets), 0);
@@ -579,7 +601,6 @@ function vHome() {
   const ws0 = weekStart(), feitosW = S.history.filter(x => x.start >= ws0).length;
   const rg = md.tA ? ring(md.pct, md.pct + '%', 'da semana') : '';
   const cap = md.tA ? `<div class="ring-cap"><span>Séries <b>${md.tD} de ${md.tA}</b></span><span>Treinos <b>${feitosW} de ${S.goal || 4}</b></span></div>` : '';
-  const durPlano = p => Math.max(10, Math.round(p.ex.reduce((a, e) => a + spOf(e).length * ((num(e.rest) || 60) + 45), 0) / 60 / 5) * 5);
   let hero;
   if (S.active) { const { d, t } = prog(S.active); hero = `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow ponto">Treino em andamento</div><h2>${esc(S.active.name)}</h2><p>${d} de ${t} séries · <span data-clock>${clock(duracao(S.active))}</span></p><button class="btn pri" data-act="tab" data-v="workout">Continuar treino</button></div>${rg}${cap}</section>`; }
   else { const np = nextPlan(); hero = np ? `<section class="hero${rg ? '' : ' solo'}"><div><div class="eyebrow ponto">Próximo treino</div><h2>${esc(np.name)}</h2><p>${esc(np.focus || '')}${np.focus ? ' · ' : ''}${np.ex.length} ${np.ex.length === 1 ? 'exercício' : 'exercícios'} · cerca de ${durPlano(np)} min</p><button class="btn pri" data-act="start" data-id="${esc(np.id)}">Iniciar treino</button></div>${rg}${cap}</section>`
@@ -1849,10 +1870,13 @@ const A = {
   libVolta: async d => { try { const r = await ok(sb.from('exercicios_lib').update({ excluido: false, oculto: false, atualizado_em: new Date().toISOString() }).eq('id', d.id).select().single()); LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); Object.keys(libCache).forEach(k => delete libCache[k]); render(); toast(`${U(r.nome || '')} voltou para a biblioteca.`); A.libExcluidos(); } catch (e) { toast('Não consegui restaurar: ' + errMsg(e)); } },
   libExcluirOk: async () => { if (ui.lb && ui.lb.base) { await libGravar({ excluido: true }); toast('Exercício excluído da biblioteca.'); return; } try { await ok(sb.from('exercicios_lib').delete().eq('id', ui.lb.id)); LIBX = LIBX.filter(x => x.id !== ui.lb.id); ui.lb = null; closeSheet(); render(); toast('Exercício excluído.'); } catch (e) { toast('Não consegui excluir: ' + errMsg(e)); } },
   verPlano: d => {
-    const p = S.plans.find(x => x.id === d.id); if (!p) return;
-    sheet(`<div class="eyebrow">${esc(p.focus || 'Treino')}</div><h2 style="margin-top:4px">${esc(p.name)}</h2><p class="muted sm">${p.ex.length} exercícios · ${totalSets(p)} séries</p>
-    <div class="pv-l">${p.ex.map((e, i) => { const src = gifSrc(e), sp = spOf(e); return `<div class="pv-i">${src ? (isVid(src) ? `<video src="${esc(src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(src)}" alt="" loading="lazy">`) : '<span class="ph"></span>'}<div><b><i class="exn">${i + 1}</i>${esc(U(e.name))}</b><small>${sp.length} séries · ${esc(sp.map(x => x.reps).join(', '))} reps · descanso ${num(e.rest) || 60}s</small></div></div>`; }).join('')}</div>
-    <div class="stack"><button class="btn pri" data-act="start" data-id="${esc(p.id)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>Iniciar treino</button><button class="btn ghost" data-act="close">Agora não</button></div>`);
+    const p = S.plans.find(x => x.id === d.id); if (!p) return; const np = nextPlan(), { olho, chips } = capaTexto(p, np && np.id === p.id), foto = capaFoto(p), ns = totalSets(p);
+    const reps = e => { const r = spOf(e).map(x => String(x.reps || '').trim()).filter(Boolean); return !r.length ? '' : r.every(x => x === r[0]) ? r[0] : r.join(', '); };
+    sheet(`<div class="capa">${foto ? `<img class="capa-f" src="${esc(foto)}" alt="">` : ''}<button class="capa-x" data-act="close" aria-label="Voltar">${I('voltar', 22)}</button>
+      <div class="capa-t">${olho ? `<p class="capa-o">${esc(olho)}</p>` : ''}<h2 class="dsp">${esc(p.name)}</h2>${chips.length ? `<ul class="capa-c" aria-label="Músculos do treino">${chips.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</div></div>
+    <dl class="capa-n"><div><dt>${p.ex.length === 1 ? 'Exercício' : 'Exercícios'}</dt><dd>${p.ex.length}</dd></div><div><dt>${ns === 1 ? 'Série' : 'Séries'}</dt><dd>${ns}</dd></div><div><dt>Minutos</dt><dd>${durPlano(p)}</dd></div></dl>
+    <ol class="capa-l">${p.ex.map((e, i) => { const src = gifSrc(e), r = reps(e); return `<li>${src ? (isVid(src) ? `<video src="${esc(src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(src)}" alt="" loading="lazy">`) : '<span class="ph"></span>'}<div><b>${esc(U(e.name))}</b><span><i>${spOf(e).length} ${spOf(e).length === 1 ? 'série' : 'séries'}</i>${r ? ` · ${esc(r)} reps` : ''}</span><small>Descanso ${num(e.rest) || 60}s</small></div></li>`; }).join('')}</ol>
+    <div class="capa-b"><button class="btn pri" data-act="start" data-id="${esc(p.id)}">Iniciar treino</button></div>`);
   },
   mailSenha: async () => {
     const a = ui.mailTo; if (!a) return;
