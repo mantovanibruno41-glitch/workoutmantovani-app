@@ -504,12 +504,15 @@ const nSets = h => h.ex.reduce((a, e) => a + e.sets.filter(valida).length, 0);
 function prevFor(name, hist) { const n = gk(name); for (const h of hist) { const e = h.ex.find(x => gk(x.name) === n); if (e && e.sets.length) return e.sets; } return null; }
 const durPlano = p => Math.max(10, Math.round(p.ex.reduce((a, e) => a + spOf(e).length * ((num(e.rest) || 60) + 45), 0) / 60 / 5) * 5);
 /* ---------- capa do treino ----------
-   A foto segue os músculos que mais recebem séries na ficha: mudou a ficha, muda a capa. */
+   A foto segue o primeiro músculo do foco escrito na ficha ("Ombro, peito e tríceps" = ombros). Sem músculo no foco
+   ("Superiores I"), segue os músculos que mais recebem séries. */
+const FOCO_TEMA = [[/^(peit|tricep)/, 'peito'], [/^(ombr|delt)/, 'ombros'], [/^(cost|dors|bicep)/, 'costas'], [/^(glut|poster|isquio|abdut)/, 'gluteos'], [/^(quadr|pern|pantur|adut)/, 'pernas']];
 const CAPAS = { peito: 'capa-peito-1.webp', costas: 'capa-costas-1.webp', ombros: 'capa-ombros-1.webp', pernas: 'capa-pernas-1.webp', gluteos: 'capa-gluteos-1.webp' }; /* tema: arquivo em img/ (trocou a foto, troque o nome: o celular guarda a imagem pelo nome) */
 const TEMA = { 'Peito': 'peito', 'Tríceps': 'peito', 'Ombros': 'ombros', 'Costas': 'costas', 'Bíceps': 'costas', 'Trapézio': 'costas', 'Lombar': 'costas', 'Antebraço': 'costas', 'Quadríceps': 'pernas', 'Panturrilha': 'pernas', 'Adutores': 'pernas', 'Glúteos': 'gluteos', 'Posteriores': 'gluteos', 'Abdutores': 'gluteos' };
 const PRINCIPAL = new Set(['Peito', 'Costas', 'Ombros', 'Quadríceps', 'Glúteos', 'Posteriores']);
 function pesoGrupos(p) { const q = {}; p.ex.forEach(e => gruposDe(e).forEach((g, i) => { if (g !== 'Outros') q[g] = (q[g] || 0) + num(e.sets) * (i ? .5 : 1); })); return q; }
 function temaPlano(p) {
+  const f1 = norm(String(p.focus || '')).trim(), ft = FOCO_TEMA.find(x => x[0].test(f1)); if (ft) return ft[1];
   const q = pesoGrupos(p), t = {}; let tot = 0; Object.entries(q).forEach(([g, n]) => { const k = TEMA[g]; if (k) { t[k] = (t[k] || 0) + n * (PRINCIPAL.has(g) ? 1 : .6); tot += n; } });
   if (tot && (q.Peito || 0) >= tot * .18 && (q.Costas || 0) >= tot * .18) return 'ombros'; /* superiores completo */
   return (Object.entries(t).sort((a, b) => b[1] - a[1])[0] || [''])[0];
@@ -518,6 +521,8 @@ function capaFoto(p) {
   const t = temaPlano(p); if (CAPAS[t]) return 'img/' + CAPAS[t];
   const e = p.ex.find(x => TEMA[gruposDe(x)[0]] === t && gifSrc(x) && !isVid(gifSrc(x))) || p.ex.find(x => gifSrc(x) && !isVid(gifSrc(x))); return e ? gifSrc(e) : '';
 }
+/* miniatura da capa na lista de treinos (mesma foto, recorte fechado: arquivo -m); treino sem foto continua com a letra */
+function capaMini(p) { const f = CAPAS[temaPlano(p)]; return f ? `<img class="ic ic-f" src="img/${f.replace('.webp', '-m.webp')}" alt="" width="64" height="64">` : `<div class="ic" aria-hidden="true">${esc(initial(p.name))}</div>`; }
 /* "Peito, ombro e tríceps" vira etiquetas; um foco como "Superiores I" fica em cima do nome e as etiquetas saem dos exercícios */
 function capaTexto(p) {
   const f = String(p.focus || '').trim(), partes = f.split(/\s*,\s*|\s+e\s+/i).map(x => x.trim()).filter(Boolean), M = x => x[0].toLocaleUpperCase('pt-BR') + x.slice(1);
@@ -621,7 +626,7 @@ function vHome() {
 }
 function planList() {
   const np = !S.active && nextPlan();
-  return `<div class="list">${S.plans.map(p => `<div class="card plan pcard${np && np.id === p.id ? ' now' : ''}" data-act="verPlano" data-id="${esc(p.id)}"><div class="ic" aria-hidden="true">${esc(initial(p.name))}</div><div class="tx">${np && np.id === p.id ? '<div class="eyebrow">Hoje</div>' : ''}<h3 class="dsp" aria-level="2"><button class="pc-t" data-act="verPlano" data-id="${esc(p.id)}">${esc(p.name)}</button></h3><div class="muted sm">${esc(p.focus || '')}${p.focus ? ' · ' : ''}${p.ex.length} exercícios · ${totalSets(p)} séries</div></div><button class="go" data-act="start" data-id="${esc(p.id)}" aria-label="Iniciar ${esc(p.name)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l11 7-11 7z"/></svg></button></div>`).join('')}</div>`;
+  return `<div class="list">${S.plans.map(p => `<div class="card plan pcard${np && np.id === p.id ? ' now' : ''}" data-act="verPlano" data-id="${esc(p.id)}">${capaMini(p)}<div class="tx">${np && np.id === p.id ? '<div class="eyebrow">Hoje</div>' : ''}<h3 class="dsp" aria-level="2"><button class="pc-t" data-act="verPlano" data-id="${esc(p.id)}">${esc(p.name)}</button></h3><div class="muted sm">${p.focus ? `<span class="pc-f">${esc(p.focus)}</span>` : ''}${p.ex.length}&nbsp;${p.ex.length === 1 ? 'exercício' : 'exercícios'} · ${totalSets(p)}&nbsp;séries</div></div><button class="go" data-act="start" data-id="${esc(p.id)}" aria-label="Iniciar ${esc(p.name)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l11 7-11 7z"/></svg></button></div>`).join('')}</div>`;
 }
 /* melhor carga já registrada de cada exercício (para comemorar recorde na hora) */
 let BEST = {}, bestK = '';
