@@ -1241,9 +1241,17 @@ html select:not([multiple]){appearance:none;-webkit-appearance:none;background-i
 details summary>div:first-child{flex:1}.chev{flex:none}
 .chip.pr1 small{white-space:nowrap}
 .cq-sh.on h2{color:var(--ink)}
-/* linhas sutis: nas séries, o tom do fundo desenha a caixa; a linha só aparece no campo ativo */
-.sr input,.sr .chk,.eh-r input{border-color:transparent}
-.sr.done input{border-color:transparent}
+/* linhas suaves: uma linha fina e igual na margem do exercício, nas caixas e entre as séries */
+:root{--fio:rgba(237,237,237,.075);--fio-l:rgba(237,237,237,.045)}
+.card.ex{border-color:var(--fio)}
+.sr input,.sr .chk,.sr .n,.eh-r input,.sp-r input,.sp-r select{border:1px solid var(--fio)}
+.sr.done input{border-color:var(--fio-l)}
+.sr.done .n{border-color:var(--done)}
+.sr.done .chk{border-color:var(--acc)}
+.card.ex .sr{min-height:60px;padding:7px 0;border-top:1px solid var(--fio-l)}
+.card.ex .sr.hd{min-height:0;padding:0 0 8px;border-top:0}
+.card.ex .sr.hd:not(.tr) span:nth-child(2){padding-left:0}
+.card.ex .gif,.card.ex .ori-tr{border:1px solid var(--fio-l)}
 .sr.cur .n{border:1px solid var(--acc-l)}
 .wk-foco,.al-fb,.rpe,.sono,.cq{border-color:var(--line)}
 .cq.on{border-color:rgba(255,222,0,.28)}

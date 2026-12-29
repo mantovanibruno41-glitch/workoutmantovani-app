@@ -1,7 +1,7 @@
 /* Mantovani Team · service worker
    - abre o app sem internet (guarda as telas, estilos, GIFs e bibliotecas)
    - recebe as notificações do chat "Dúvidas" com o app fechado */
-const V = 'mt-v122';
+const V = 'mt-v123';
 const SHELL = ['./', 'index.html', 'app.js', 'chat.js', 'cardio.js', 'extras.js', 'medidas.js', 'relatorio.js', 'exercicios.js', 'corpo.js', 'face.js', 'icones.js', 'img/corpo3-base.webp', 'img/corpo3-ama.webp', 'img/corpo3-base-f.webp', 'img/corpo3-ama-f.webp', 'config.js', 'styles.css', 'logo.png', 'mark.png', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 const MEDIA = 'mt-media';
 const LIBS = 'mt-libs';
