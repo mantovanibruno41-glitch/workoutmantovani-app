@@ -506,9 +506,9 @@ const durPlano = p => Math.max(10, Math.round(p.ex.reduce((a, e) => a + spOf(e).
 /* ---------- capa do treino ----------
    A foto segue o primeiro músculo do foco escrito na ficha ("Ombro, peito e tríceps" = ombros). Sem músculo no foco
    ("Superiores I"), segue os músculos que mais recebem séries. */
-const FOCO_TEMA = [[/^(peit|tricep)/, 'peito'], [/^(ombr|delt)/, 'ombros'], [/^(cost|dors|bicep)/, 'costas'], [/^(glut|poster|isquio|abdut)/, 'gluteos'], [/^(quadr|pern|pantur|adut)/, 'pernas']];
-const CAPAS = { peito: 'capa-peito-1.webp', costas: 'capa-costas-1.webp', ombros: 'capa-ombros-1.webp', pernas: 'capa-pernas-1.webp', gluteos: 'capa-gluteos-1.webp' }; /* tema: arquivo em img/ (trocou a foto, troque o nome: o celular guarda a imagem pelo nome) */
-const TEMA = { 'Peito': 'peito', 'Tríceps': 'peito', 'Ombros': 'ombros', 'Costas': 'costas', 'Bíceps': 'costas', 'Trapézio': 'costas', 'Lombar': 'costas', 'Antebraço': 'costas', 'Quadríceps': 'pernas', 'Panturrilha': 'pernas', 'Adutores': 'pernas', 'Glúteos': 'gluteos', 'Posteriores': 'gluteos', 'Abdutores': 'gluteos' };
+const FOCO_TEMA = [[/^(peit|tricep)/, 'peito'], [/^(ombr|delt)/, 'ombros'], [/^(cost|dors|bicep)/, 'costas'], [/^(glut|abdut)/, 'gluteos'], [/^(poster|isquio)/, 'posteriores'], [/^(quadr|pern|pantur|adut)/, 'pernas']];
+const CAPAS = { peito: 'capa-peito-1.webp', costas: 'capa-costas-1.webp', ombros: 'capa-ombros-1.webp', pernas: 'capa-pernas-1.webp', gluteos: 'capa-gluteos-1.webp', posteriores: 'capa-posteriores-1.webp' }; /* tema: arquivo em img/ (trocou a foto, troque o nome: o celular guarda a imagem pelo nome) */
+const TEMA = { 'Peito': 'peito', 'Tríceps': 'peito', 'Ombros': 'ombros', 'Costas': 'costas', 'Bíceps': 'costas', 'Trapézio': 'costas', 'Lombar': 'costas', 'Antebraço': 'costas', 'Quadríceps': 'pernas', 'Panturrilha': 'pernas', 'Adutores': 'pernas', 'Glúteos': 'gluteos', 'Posteriores': 'posteriores', 'Abdutores': 'gluteos' };
 const PRINCIPAL = new Set(['Peito', 'Costas', 'Ombros', 'Quadríceps', 'Glúteos', 'Posteriores']);
 function pesoGrupos(p) { const q = {}; p.ex.forEach(e => gruposDe(e).forEach((g, i) => { if (g !== 'Outros') q[g] = (q[g] || 0) + num(e.sets) * (i ? .5 : 1); })); return q; }
 function temaPlano(p) {
