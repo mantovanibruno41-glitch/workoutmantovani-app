@@ -640,7 +640,7 @@ function fitaRecorde(nome, kg, d) {
 function vWorkout() {
   const a = S.active;
   if (!a) return `<header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Treinar</h1></header>${S.plans.length ? `<p class="muted" style="margin:-8px 0 20px">Escolha o treino de hoje</p>${planList()}` : `<div class="card empty">Seu treinador ainda não publicou seus treinos.</div>`}`;
-  const { d, t } = prog(a); CUR = null; a.ex.some((e, ei) => { if (e.pulado) return false; const si = e.sets.findIndex(x => !x.done); if (si >= 0) { CUR = ei + ':' + si; return true; } return false; }); const v = a.ex.reduce((x, e) => x + e.sets.filter(s => s.done && !AQUEC.includes(s.m)).reduce((y, s) => y + num(s.kg) * num(s.reps), 0), 0);
+  const { d, t } = prog(a); CUR = proximaSerie(a); const v = a.ex.reduce((x, e) => x + e.sets.filter(s => s.done && !AQUEC.includes(s.m)).reduce((y, s) => y + num(s.kg) * num(s.reps), 0), 0);
   const pc = (t ? d / t * 100 : 0).toFixed(1), ck = clock(duracao(a));
   return `<div class="wk-mini" aria-hidden="true"><div class="wk-mi"><b>${esc(a.name)}</b><span class="wk-mc">${d}/${t}</span><span class="clock tn" data-clock>${tnum(ck)}</span></div><div class="bar"><i data-k="wkm" style="width:${pc}%"></i></div></div>
   <header class="wk-head"><div><div class="date">Em andamento</div><h1 class="h1s">${esc(a.name)}</h1></div><div class="clock tn" data-clock>${tnum(ck)}</div></header>
@@ -669,6 +669,22 @@ function gifBlock(ex) {
   return `<div class="gif${min ? ' min' : ''}" data-src="${esc(src)}" style="--ar:${GAR.get(src) || '3/2'}"><div class="gif-m" data-act="gifZoom" data-src="${esc(src)}" data-nome="${esc(U(ex.name))}" data-gr="${esc(gruposDe(ex).join('|'))}">${isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline preload="auto" aria-label="Execução de ${esc(ex.name)}"></video>` : `<img src="${esc(src)}" alt="Execução de ${esc(ex.name)}" loading="lazy">`}</div><div class="gif-b"><button class="gif-z" data-act="gifZoom" data-src="${esc(src)}" aria-label="Ampliar execução de ${esc(ex.name)}">${ic('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>')}</button><button class="gif-t" data-act="gifMin" data-k="${esc(k)}" aria-expanded="${!min}" aria-label="Mostrar ou recolher a execução de ${esc(ex.name)}"><span>Ver execução</span>${ic('<path d="m6 15 6-6 6 6"/>')}</button></div></div>`;
 }
 let CUR = null;
+/* Próxima série ("exercício:série") a partir do que o aluno está fazendo, não da ordem da ficha. Usada no descanso, no realce e na notificação.
+   Exercício atual: o que está aberto no modo foco ou o último em que marcou série ou mexeu em reps/kg (e.uEm). Terminou? Segue para o próximo pendente e, no fim, volta aos que ficaram para trás. */
+function proximaSerie(a) {
+  if (!a) return null;
+  const X = a.ex, pend = i => X[i] && !X[i].pulado ? X[i].sets.findIndex(x => !x.done) : -1, bi = i => !!X[i] && !X[i].pulado && X[i].sets.some(x => x.m === 'biset'), vai = i => i + ':' + pend(i);
+  let u = -1; X.forEach((e, i) => { if (e.uEm && (u < 0 || e.uEm > X[u].uEm)) u = i; });
+  if (ui.foco && ui.focoI != null && ui.focoI !== u && pend(ui.focoI) >= 0) return vai(ui.focoI);
+  if (u >= 0 && X[u].uS != null) { /* bi-set: emenda no par e depois volta ao primeiro */
+    if (bi(u - 1) && pend(u - 1) >= 0) return vai(u - 1);
+    const f = X[u].sets[X[u].uS]; if (f && f.done && f.m === 'biset' && !bi(u - 1) && pend(u + 1) >= 0) return vai(u + 1);
+  }
+  for (let k = 0; k < X.length; k++) { const i = (Math.max(u, 0) + k) % X.length; if (pend(i) >= 0) return vai(i); }
+  return null;
+}
+/* marca o exercício em que o aluno está; si = série concluída agora (vazio quando só mexeu nos campos) */
+function usaEx(e, si) { e.uEm = Date.now(); if (si == null) delete e.uS; else e.uS = si; }
 /* dupla progressão: no último treino o aluno fez o topo da faixa em todas as séries válidas → sugere subir a carga */
 const topoFaixa = meta => { const m = String(meta || '').match(/(\d+)\s*[-–a]\s*(\d+)/); if (m) return +m[2]; const n = parseInt(meta, 10); return n > 0 ? n : 0; };
 function sugCarga(e, prev) {
@@ -1216,7 +1232,7 @@ function tick() {
   }
   const sec = Math.ceil(left / 1000); if (sec <= 3 && sec !== restBip) { restBip = sec; bip(); }
   if (ui.view === 'workout') { el.hidden = false; setTn($('#restT'), clock(left + 999)); $('#restBar').style.width = Math.min(100, left / (rest.total * 1000) * 100) + '%'; }
-  { const rn = $('#restN'); if (rn) { let tx = ''; try { if (CUR && S.active) { const [ei, si] = CUR.split(':').map(Number), e = S.active.ex[ei], x = e && e.sets[si]; if (x) tx = `Próxima: série ${si + 1} · ${fmt(num(x.kg))} kg × ${num(x.reps) || x.meta || '—'}`; } } catch (er) { } if (rn.textContent !== tx) rn.textContent = tx; } }
+  { const rn = $('#restN'), rx = $('#restX'); if (rn && rx) { let tx = '', nx = ''; try { const c = proximaSerie(S.active); if (c) { const [ei, si] = c.split(':').map(Number), e = S.active.ex[ei], x = e.sets[si]; nx = U(e.name); tx = `Série ${si + 1} · ${fmt(num(x.kg))} kg × ${num(x.reps) || x.meta || '—'}`; } } catch (er) { } if (rn.textContent !== tx) rn.textContent = tx; if (rx.textContent !== nx) rx.textContent = nx; } }
 }
 setInterval(tick, 250);
 
@@ -1228,13 +1244,13 @@ const dscOk = () => !window.SUPA_LIB && sb && ME.role === 'aluno' && CH.notifEst
 async function pegaToken() { try { const { data } = await sb.auth.getSession(); tokDsc = (data && data.session && data.session.access_token) || ''; } catch (e) { } }
 function proximaMsg() {
   const a = S.active; if (!a) return '';
-  for (const e of a.ex) { if (e.pulado) continue; const i = e.sets.findIndex(x => !x.done); if (i >= 0) return `Série ${i + 1} de ${e.sets.length} · ${U(e.name)}`; }
+  const c = proximaSerie(a); if (c) { const [ei, si] = c.split(':').map(Number), e = a.ex[ei]; return `Série ${si + 1} de ${e.sets.length} · ${U(e.name)}`; }
   return 'Hora da próxima série';
 }
 function enviaDsc(corpo) { if (!tokDsc) return; try { fetch(SUPABASE_URL + '/functions/v1/descanso', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tokDsc, apikey: SUPABASE_ANON_KEY }, body: JSON.stringify(corpo) }).catch(() => { }); } catch (e) { } }
 /* o aviso é agendado assim que o descanso começa e vale mesmo com o app aberto; só é cancelado se o descanso for pulado ou o treino acabar */
-let dscFim = 0;
-function dscAgenda() { if (!rest || !dscOk() || rest.end - Date.now() < 2500 || dscFim === rest.end) return; enviaDsc({ acao: 'agendar', fim: rest.end, titulo: 'Descanso encerrado', corpo: rest.msg || proximaMsg() }); dscAgendado = true; dscFim = rest.end; }
+let dscFim = 0, dscMsg = '';
+function dscAgenda() { if (!rest || !dscOk() || rest.end - Date.now() < 2500) return; const m = proximaMsg(); if (dscFim === rest.end && dscMsg === m) return; enviaDsc({ acao: 'agendar', fim: rest.end, titulo: 'Descanso encerrado', corpo: m }); dscAgendado = true; dscFim = rest.end; dscMsg = m; }
 function dscCancela() { if (!dscAgendado) return; dscAgendado = false; dscFim = 0; enviaDsc({ acao: 'cancelar' }); }
 function saiuDaTela() { dscAgenda(); }
 /* ao voltar para o app, tira da central os avisos de descanso que já tocaram */
@@ -1685,11 +1701,16 @@ const A = {
     const e = S.active.ex[d.ei], s = e.sets[d.si];
     if (!s.done && !num(s.reps)) { toast('Digite as repetições que você fez nesta série.'); const inp = document.querySelector(`[data-f="reps"][data-ei="${d.ei}"][data-si="${d.si}"]`); if (inp) inp.focus({ preventScroll: comTeclado }); return; }
     s.done = !s.done;
-    if (s.done) { const nxt = e.sets.slice(+d.si + 1).some(x => !x.done) || S.active.ex.slice(+d.ei + 1).length; if (nxt && s.m !== 'biset' && s.m !== 'drop') { const seg = (ME.presencial && num(s.rest)) || num(e.rest) || 60; rest = { end: Date.now() + seg * 1000, total: seg, msg: proximaMsg() }; restFim = 0; restBip = 0; $('#rest').classList.remove('fim'); pegaToken().then(dscAgenda); } }
+    if (s.done) {
+      usaEx(e, +d.si); restFim = 0; restBip = 0; $('#rest').classList.remove('fim');
+      /* cada série concluída encerra o descanso anterior: ou começa o dela, ou (bi-set, drop-set, fim do treino) não há descanso */
+      if (proximaSerie(S.active) && s.m !== 'biset' && s.m !== 'drop') { const seg = (ME.presencial && num(s.rest)) || num(e.rest) || 60; rest = { end: Date.now() + seg * 1000, total: seg, de: s }; pegaToken().then(dscAgenda); }
+      else if (rest) { rest = null; dscCancela(); }
+    } else if (rest && rest.de === s) { rest = null; dscCancela(); } /* desmarcou a série que iniciou o descanso */
     saveEstado(); keepRender();
     if (s.done) { /* confirmação: o check "estala", o celular vibra de leve e, se fechou o exercício, o número acende */
       const b = document.querySelector(`.chk[data-ei="${d.ei}"][data-si="${d.si}"]`); if (b) b.classList.add('pop');
-      if (e.sets.every(x => x.done)) { const c = document.querySelector(`.ex[data-exi="${d.ei}"]`); if (c) c.classList.add('just'); if (ui.foco && +d.ei < S.active.ex.length - 1) setTimeout(() => { if (ui.foco && S.active && ui.focoI === +d.ei) { ui.focoI = +d.ei + 1; keepRender(); scrollTo({ top: 0, behavior: calmo.matches ? 'auto' : 'smooth' }); } }, 900); }
+      if (e.sets.every(x => x.done)) { const c = document.querySelector(`.ex[data-exi="${d.ei}"]`); if (c) c.classList.add('just'); if (ui.foco && proximaSerie(S.active)) setTimeout(() => { const px = S.active && proximaSerie(S.active); if (ui.foco && px && ui.focoI === +d.ei) { ui.focoI = +px.split(':')[0]; keepRender(); scrollTo({ top: 0, behavior: calmo.matches ? 'auto' : 'smooth' }); } }, 900); }
       const bk = melhores()[gk(e.name)], kg = num(s.kg);
       if (bk != null && kg > bk && kg > (e.prKg || 0)) { e.prKg = kg; saveEstado(); const sr = b && b.closest('.sr'); if (sr) sr.classList.add('prflash'); fitaRecorde(U(e.name), kg, kg - bk); try { if (navigator.vibrate) navigator.vibrate([40, 60, 40, 60, 180]); } catch (x) { } }
       else try { if (navigator.vibrate) navigator.vibrate(12); } catch (x) { }
@@ -2007,7 +2028,7 @@ document.addEventListener('input', e => {
   if (d.aj && ui.aj) { if (d.aj === 'rest') ui.aj.rest = t.value; else if (d.aj === 'ficha') ui.aj.ficha = t.checked; else ui.aj.sets[+d.si][d.aj] = t.value; return; }
   if (d.eh && ui.edH) { const st = ui.edH.ex[+d.ei].sets[+d.si]; st[d.eh] = t.value; if (d.eh === 'm') { if (String(t.value).startsWith('c_')) st.mn = mName(t.value); else delete st.mn; t.classList.toggle('on', t.value !== 'normal'); } return; }
   if (d.note != null && ME.role === 'aluno') { const k = gk(d.note); const n = S.notes[k] = S.notes[k] || {}; n[d.nf] = t.value; if (!Object.values(n).some(v => v && v.trim())) delete S.notes[k]; notasPend[k] = S.notes[k] ? { ...S.notes[k] } : null; saveEstado(); }
-  else if (d.f && S.active) { S.active.ex[d.ei].sets[d.si][d.f] = t.value; saveEstado(); }
+  else if (d.f && S.active) { const e = S.active.ex[d.ei]; e.sets[d.si][d.f] = t.value; if (!e.sets[d.si].done) usaEx(e); saveEstado(); }
   else if (d.pp) { const p = curPlan(); if (p) { p[d.pp] = t.value; savePlanos(); } }
   else if (d.ps) { const p = curPlan(); if (p) { const ex = p.ex[+d.xi]; if (!Array.isArray(ex.sp) || !ex.sp.length) ex.sp = spOf(ex).map(x => ({ ...x })); const row = ex.sp[+d.si]; if (d.ps === 'm' && t.value === '__novo') { t.value = row.m || 'normal'; ui.mxAlvo = { xi: +d.xi, si: +d.si }; ui.mxEd = { nome: '', descricao: '' }; return mxSheet(); } row[d.ps] = t.value; if (d.ps === 'm' && t.value === 'normal') row.md = ''; syncSp(ex); savePlanos(); if (d.ps === 'm') keepRender(); } }
   else if (d.pe) { const p = curPlan(); if (p) { const k = d.pe, ex = p.ex[+d.xi]; if (k === 'name') { const sg = $('#sug' + d.xi); if (sg) { const h = sugHTML(d.xi, t.value); sg.innerHTML = h; sg.hidden = !h || !t.value.trim(); if (!sg.hidden) sugCabe(t); } } ex[k] = k === 'sets' || k === 'rest' ? num(t.value) : k === 'mAll' ? t.value === '1' : t.value; savePlanos(); if (k === 'name') { const img = t.closest('.exe').querySelector('.mini-gif'); if (img && !okUrl(ex.gif)) { const src = gifSrc(ex); img.firstElementChild.outerHTML = src ? `<img src="${esc(src)}" alt="">` : '<div class="ph">sem GIF</div>'; } } } }

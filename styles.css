@@ -958,7 +958,9 @@ body.pres.wk-on .wk-mini{top:52px}
 #rest .r-pula{min-width:96px;height:44px}
 #rest .bar{margin-top:14px;height:4px}
 #rest .r2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
-#restN{font-size:13px;line-height:18px;color:var(--sec);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rest .r2t{min-width:0;display:grid}
+#restN,#restX{font-size:13px;line-height:18px;color:var(--sec);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#restX{color:var(--ink);font-weight:600}
 #rest .r2b{display:flex;gap:8px;flex:none}
 #rest .r2b .btn{min-width:64px}
 #rest.fim .r2,#rest.fim .r-pula{display:none}
