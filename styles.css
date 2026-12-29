@@ -940,7 +940,7 @@ body.pres.wk-on .wk-mini{top:52px}
 .pcard .ic{width:56px;height:56px;border-radius:var(--r-ctl);font-size:26px}
 .pcard.now .ic{box-shadow:none}
 .pc-f{display:block}
-.pcard .ic-f{display:block;width:64px;height:64px;object-fit:cover}
+.plan .ic-f{display:block;width:64px;height:64px;object-fit:cover}
 /* treino em andamento */
 .wk-cap{display:flex;justify-content:space-between;margin:8px 0 0;font-size:14px;line-height:20px;color:var(--sec)}
 .sr .n{border-color:transparent}
