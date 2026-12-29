@@ -1,4 +1,5 @@
 // Avaliação física: perimetria (circunferências) e adipometria (dobras cutâneas)
+import { I } from './icones.js';
 export const PERI = [
   ['pescoco', 'Pescoço'], ['ombro', 'Ombros'], ['torax', 'Tórax'], ['cintura', 'Cintura'], ['abdome', 'Abdome'], ['quadril', 'Quadril'],
   ['braco_d', 'Braço relaxado D'], ['braco_e', 'Braço relaxado E'], ['bracoc_d', 'Braço contraído D'], ['bracoc_e', 'Braço contraído E'],
@@ -101,7 +102,7 @@ export function makeMedidas(ctx) {
     return `<div class="sec" style="margin-top:24px"><h2>Avaliações</h2></div><div class="list">${list.map(m => {
       const r = calc(m), aberto = st.mOpen === m.id;
       const resumo = [val(m.peso) ? n1(val(m.peso)) + ' kg' : '', r.gord != null ? n1(r.gord) + '% de gordura' : '', r.mm != null ? n1(r.mm) + ' kg de massa magra' : ''].filter(Boolean).join(' · ') || 'Só medidas';
-      return `<div class="card aval"><div class="aval-h"><button class="md-tg" data-act="mdOpen" data-id="${esc(m.id)}" aria-expanded="${aberto}"><h3>${esc(dBR(m.data))}</h3><div class="muted sm">${esc(resumo)}</div></button>${podeEditar ? `<div class="md-ac"><button class="btn ghost small" data-act="mdEdit" data-id="${esc(m.id)}">Editar</button><button class="icon" data-act="mdDel" data-id="${esc(m.id)}" aria-label="Excluir avaliação">✕</button></div>` : ''}</div>${aberto ? resCard(m) + detalhe(m) : ''}</div>`;
+      return `<div class="card aval"><div class="aval-h"><button class="md-tg" data-act="mdOpen" data-id="${esc(m.id)}" aria-expanded="${aberto}"><h3>${esc(dBR(m.data))}</h3><div class="muted sm">${esc(resumo)}</div></button>${podeEditar ? `<div class="md-ac"><button class="btn ghost small" data-act="mdEdit" data-id="${esc(m.id)}">Editar</button><button class="icon" data-act="mdDel" data-id="${esc(m.id)}" aria-label="Excluir avaliação">${I("excluir", 18)}</button></div>` : ''}</div>${aberto ? resCard(m) + detalhe(m) : ''}</div>`;
     }).join('')}</div>`;
   }
 
@@ -109,7 +110,7 @@ export function makeMedidas(ctx) {
   function form(n) {
     const pr = PROT[n.protocolo], sit = pr ? (n.protocolo === 'jp3' && n.sexo !== 'M' && n.sexo !== 'F' ? [] : pr.sitios(n.sexo)) : [];
     const campo = (grp, k, l, u) => `<label class="f">${esc(l)} <small class="muted">${u}</small><input data-md="${grp}" data-k="${k}" inputmode="decimal" value="${esc(n[grp][k] != null ? String(n[grp][k]) : '')}"></label>`;
-    return `<div class="savebar"><button class="link" style="padding:0" data-act="mdCancel">‹ Medidas</button><span class="st">${n.id ? 'Editar avaliação' : 'Nova avaliação'}</span></div>
+    return `<div class="savebar"><button class="voltar" data-act="mdCancel">${I("voltar", 18)}Medidas</button><span class="st">${n.id ? 'Editar avaliação' : 'Nova avaliação'}</span></div>
       <h1 class="h1s" style="margin-bottom:16px">${n.id ? 'Editar avaliação física' : 'Nova avaliação física'}</h1>
       <div class="card fields">
         <div class="g2f"><label class="f">Data<input type="date" data-mb="data" value="${esc(n.data)}"></label><label class="f">Sexo<select data-mb="sexo"><option value="">Selecione</option><option value="F"${n.sexo === 'F' ? ' selected' : ''}>Feminino</option><option value="M"${n.sexo === 'M' ? ' selected' : ''}>Masculino</option></select></label></div>

@@ -1,4 +1,5 @@
 // Fotos de evolução (antes e depois) e Anamnese
+import { I } from './icones.js';
 export const POSES = [['frente', 'Frente'], ['esquerda', 'Lado esquerdo'], ['direita', 'Lado direito'], ['costas', 'Costas']];
 
 const PARQ = [
@@ -66,7 +67,7 @@ export function makeExtras(ctx) {
     const fa = A.fotos && A.fotos[pose], fd = D.fotos && D.fotos[pose], pl = (POSES.find(x => x[0] === pose) || POSES[0])[1];
     const curto = { frente: 'Frente', esquerda: 'Esquerda', direita: 'Direita', costas: 'Costas' };
     const deslizar = `<div class="cmp-poses" role="tablist">${POSES.map(([k, l]) => `<button class="${k === pose ? 'on' : ''}" role="tab" aria-selected="${k === pose}" aria-label="${esc(l)}" data-act="cmpPose" data-v="${k}">${curto[k] || l}</button>`).join('')}</div>
-      ${fa && fd ? `<div class="sld${st.dica ? '' : ' dica'}" style="--p:50%"><img class="sld-d" data-path="${esc(fd)}" alt="${esc(pl)} depois" draggable="false"><div class="sld-a"><img data-path="${esc(fa)}" alt="${esc(pl)} antes" draggable="false"></div><div class="sld-h" aria-hidden="true"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 7-5 5 5 5M15 7l5 5-5 5"/></svg></span></div><span class="sld-t sld-tl">Antes · ${esc(dBR(A.data))}</span><span class="sld-t sld-tr">Depois · ${esc(dBR(D.data))}</span><input class="sld-r" type="range" min="0" max="100" value="50" aria-label="Comparar antes e depois: arraste para os lados"></div><p class="note" style="text-align:center">Arraste para os lados para comparar</p>`
+      ${fa && fd ? `<div class="sld${st.dica ? '' : ' dica'}" style="--p:50%"><img class="sld-d" data-path="${esc(fd)}" alt="${esc(pl)} depois" draggable="false"><div class="sld-a"><img data-path="${esc(fa)}" alt="${esc(pl)} antes" draggable="false"></div><div class="sld-h" aria-hidden="true"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 7-5 5 5 5M15 7l5 5-5 5"/></svg></span></div><span class="sld-t sld-tl">Antes · ${esc(dBR(A.data))}</span><span class="sld-t sld-tr">Depois · ${esc(dBR(D.data))}</span><input class="sld-r" type="range" min="0" max="100" value="50" aria-label="Comparar antes e depois: arraste para os lados"></div><p class="note" style="text-align:center">Arraste para os lados para comparar</p>`
         : `<div class="card note-card">A pose ${esc(pl.toLowerCase())} não tem foto nas duas datas escolhidas.</div>`}`;
     const lado = POSES.map(([k, l]) => `<div class="cmp-row"><div class="cmp-l">${l}</div><div class="cmp-g"><div>${pimg(A.fotos && A.fotos[k], l + ' antes')}<span>${esc(dBR(A.data))}</span></div><div>${pimg(D.fotos && D.fotos[k], l + ' depois')}<span>${esc(dBR(D.data))}</span></div></div></div>`).join('');
     st.dica = true;
@@ -78,7 +79,7 @@ export function makeExtras(ctx) {
     </div>`;
   }
   function listaAval(list, canDel) {
-    return `<div class="sec" style="margin-top:24px"><h2>Avaliações</h2></div><div class="list">${list.map(a => `<div class="card aval"><div class="aval-h"><div><h3>${esc(dBR(a.data))}</h3><div class="muted sm">${a.peso ? fmt(num(a.peso)) + ' kg' : 'peso não informado'}${a.obs ? ' · ' + esc(a.obs) : ''}</div></div>${canDel ? `<button class="icon" data-act="fotoDel" data-id="${esc(a.id)}" aria-label="Excluir avaliação">✕</button>` : ''}</div><div class="thumbs">${POSES.map(([k, l]) => `<div>${pimg(a.fotos && a.fotos[k], l)}<span>${l}</span></div>`).join('')}</div></div>`).join('')}</div>`;
+    return `<div class="sec" style="margin-top:24px"><h2>Avaliações</h2></div><div class="list">${list.map(a => `<div class="card aval"><div class="aval-h"><div><h3>${esc(dBR(a.data))}</h3><div class="muted sm">${a.peso ? fmt(num(a.peso)) + ' kg' : 'peso não informado'}${a.obs ? ' · ' + esc(a.obs) : ''}</div></div>${canDel ? `<button class="icon" data-act="fotoDel" data-id="${esc(a.id)}" aria-label="Excluir avaliação">${I("excluir", 18)}</button>` : ''}</div><div class="thumbs">${POSES.map(([k, l]) => `<div>${pimg(a.fotos && a.fotos[k], l)}<span>${l}</span></div>`).join('')}</div></div>`).join('')}</div>`;
   }
   function vFotosAluno(S, ui) {
     if (ui.nova) return vNova(ui.nova);
@@ -89,7 +90,7 @@ export function makeExtras(ctx) {
       ${S.fotosLoading ? '<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>' : list.length ? comparador(list, ui.cmp) + listaAval(list, true) : `<div class="card empty" style="margin-top:16px">Registre as fotos de hoje para acompanhar sua evolução. Repita a cada 4 a 8 semanas, sempre no mesmo lugar e com a mesma luz.</div>`}`;
   }
   function vNova(n) {
-    return `<div class="savebar"><button class="link" style="padding:0" data-act="fotoCancel">‹ Fotos</button><span class="st">Nova avaliação</span></div>
+    return `<div class="savebar"><button class="voltar" data-act="fotoCancel">${I("voltar", 18)}Fotos</button><span class="st">Nova avaliação</span></div>
       <h1 class="h1s" style="margin-bottom:16px">Nova avaliação</h1>
       <div class="g2f"><label class="f">Data<input type="date" id="fnData" value="${esc(n.data)}"></label><label class="f">Peso (kg)<input id="fnPeso" inputmode="decimal" value="${esc(n.peso || '')}" placeholder="opcional"></label></div>
       <div class="slots">${POSES.map(([k, l]) => `<label class="slot${n.prev[k] ? ' has' : ''}"><input type="file" accept="image/*" data-foto="${k}">${n.prev[k] ? `<img src="${esc(n.prev[k])}" alt="${l}">` : `<span class="sil sil-${k}"></span>`}<b>${l}</b><small>${n.prev[k] ? 'toque para trocar' : 'toque para foto'}</small></label>`).join('')}</div>
@@ -150,7 +151,7 @@ export function makeExtras(ctx) {
   }
   function vAnamAluno(S, ui) {
     const list = S.anam || [];
-    const head = `<button class="voltar" data-act="tab" data-v="perfil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>Perfil</button><header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Anamnese</h1></header>`;
+    const head = `<button class="voltar" data-act="tab" data-v="perfil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>Perfil</button><header class="ttl"><img class="mark" src="mark.png" alt="Mantovani Team"><h1>Anamnese</h1></header>`;
     if (S.anamLoading) return head + '<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>';
     if (ui.anamEdit || !list.length) return head + `<p class="muted" style="margin:-8px 0 0">Essas informações ajudam seu treinador a montar um treino seguro e certo para você. Leva uns 5 minutos.</p>` + form(ui.anamDraft, ui.anamBusy);
     const cur = list.find(r => r.id === ui.anamVer) || list[0];

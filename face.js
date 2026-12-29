@@ -3,7 +3,7 @@
    Os botões aparecem quando o aparelho tem biometria e o recurso está ligado no Supabase (Authentication → Passkeys). */
 const UA = navigator.userAgent;
 const NOME = /iphone/i.test(UA) ? 'Face ID' : /ipad|macintosh/i.test(UA) ? 'Face ID ou Touch ID' : /windows/i.test(UA) ? 'Windows Hello' : 'biometria';
-const IC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9.5v1M15 9.5v1M12 9.5v3h-.8M9 15.2c1.8 1.4 4.2 1.4 6 0"/></svg>';
+const IC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9.5v1M15 9.5v1M12 9.5v3h-.8M9 15.2c1.8 1.4 4.2 1.4 6 0"/></svg>';
 
 export function makeFace({ sb, url, key, esc, sheet, closeSheet, toast, errMsg, enter, ui, me }) {
   const ler = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };

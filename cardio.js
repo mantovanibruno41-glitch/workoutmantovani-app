@@ -1,4 +1,5 @@
 // Cardio: planejamento semanal montado pelo treinador (3 modelos) e registro das sessões pelo aluno
+import { I } from './icones.js';
 export const MODALIDADES = ['Caminhada', 'Esteira', 'Corrida', 'Bike', 'Elíptico', 'Escada', 'Remo', 'Natação', 'Outro'];
 export const ZONAS = [
   ['Z1', 'Muito leve', 50, 60, 'Recuperação, respiração tranquila'],
@@ -144,10 +145,10 @@ export function makeCardio(ctx) {
     <div class="list">${P.sessoes.map((s, i) => `<div class="card exe"><label class="f">Sessão ${i + 1}<input value="${esc(s.nome)}" data-cs="nome" data-ci="${i}"></label>
       <div class="g2f"><label class="f">Modalidade<select data-cs="mod" data-ci="${i}">${MODALIDADES.map(m => `<option${m === s.mod ? ' selected' : ''}>${m}</option>`).join('')}</select></label><label class="f">Minutos<input inputmode="numeric" value="${esc(s.min)}" data-cs="min" data-ci="${i}"></label></div>
       <label class="f">Intensidade<select data-cs="zona" data-ci="${i}">${ZOPTS.map(z => `<option value="${z}"${z === s.zona ? ' selected' : ''}>${z === 'Intervalado' ? 'Intervalado (alterna forte e leve)' : z + ' · ' + (ZONAS.find(x => x[0] === z.slice(0, 2)) || [, ''])[1].toLowerCase() + (z.length > 2 ? ' a ' + (ZONAS.find(x => x[0] === z.slice(-2)) || [, ''])[1].toLowerCase() : '')}</option>`).join('')}</select></label>
-      <div class="f">Vezes por semana<div class="stepper"><button class="icon" data-act="cdVz" data-ci="${i}" data-v="-1" aria-label="Menos">−</button><b>${vz(s)}</b><button class="icon" data-act="cdVz" data-ci="${i}" data-v="1" aria-label="Mais">+</button></div></div>
+      <div class="f">Vezes por semana<div class="stepper"><button class="icon" data-act="cdVz" data-ci="${i}" data-v="-1" aria-label="Menos">${I("menos", 20)}</button><b>${vz(s)}</b><button class="icon" data-act="cdVz" data-ci="${i}" data-v="1" aria-label="Mais">${I("mais", 20)}</button></div></div>
       <label class="f">Como fazer<textarea rows="2" data-cs="desc" data-ci="${i}" placeholder="Ex.: inclinação 10%, 5,5 km/h">${esc(s.desc || '')}</textarea></label>
       <label class="f">Observações<textarea rows="2" data-cs="obs" data-ci="${i}" placeholder="Cuidados ou ajustes para esta sessão">${esc(s.obs || '')}</textarea></label>
-      <div class="exe-a"><button class="icon" data-act="cdMv" data-ci="${i}" data-v="-1" aria-label="Subir">↑</button><button class="icon" data-act="cdMv" data-ci="${i}" data-v="1" aria-label="Descer">↓</button><span style="flex:1"></span><button class="btn ghost small" data-act="cdDupS" data-ci="${i}">Duplicar</button><button class="btn danger small" data-act="cdDelS" data-ci="${i}">Excluir</button></div></div>`).join('')}</div>
+      <div class="exe-a"><button class="icon" data-act="cdMv" data-ci="${i}" data-v="-1" aria-label="Subir">${I("subir", 18)}</button><button class="icon" data-act="cdMv" data-ci="${i}" data-v="1" aria-label="Descer">${I("descer", 18)}</button><span style="flex:1"></span><button class="btn ghost small" data-act="cdDupS" data-ci="${i}">Duplicar</button><button class="btn danger small" data-act="cdDelS" data-ci="${i}">Excluir</button></div></div>`).join('')}</div>
     <button class="btn ghost wide" style="margin-top:16px" data-act="cdAddS">Adicionar sessão</button>
     <div class="sec"><h2>Registros do aluno</h2></div>
     ${logs === undefined ? '<div class="sk-wrap" aria-busy="true" aria-label="Carregando"><div class="sk sk-card"></div><div class="sk sk-card sk-short"></div></div>' : logs.length ? `<div class="card sess-b" style="padding-top:4px">${logs.slice(0, 20).map(l => logRow(l, true)).join('')}</div>` : '<div class="card empty">O aluno ainda não registrou cardio.</div>'}
