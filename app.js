@@ -216,7 +216,8 @@ const ME = { user: null, role: null, aluno: null, treinador: null };
 let S = { plans: [], goal: 4, notes: {}, history: [], active: null };     // aluno
 const T = { alunos: [], res: {}, cur: null };                              // treinador
 const ui = { view: 'loading', hm: 'prog', exSel: null, pts: [], open: {}, atab: 'treinos', aid: null, pid: null, saving: '', cmp: {}, nova: null, anamDraft: {}, anamEdit: false, anamVer: null, ftab: 'fotos', md: null };
-try { ui.foco = !!localStorage.getItem('mt:foco'); ui.vgm = localStorage.getItem('mt:vgm') || 'lista'; } catch (e) { ui.vgm = 'lista'; }
+try { ui.foco = !!localStorage.getItem('mt:foco'); localStorage.removeItem('mt:vgm'); } catch (e) { }
+ui.vgm = 'lista'; /* Meta de séries abre sempre na Lista; o mapa vale só enquanto a tela está aberta */
 const CD = makeCardio({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, ui, uuid, S: () => S, T: () => T, aluno: () => ME.aluno, savePlanos: () => savePlanos(), render: () => render(), keepRender: () => keepRender() });
 const CH = makeChat({ esc, sb, ok, toast, sheet, closeSheet, uuid, ui, uid: () => ME.user && ME.user.id, role: () => ME.role, aluno: () => ME.aluno, nomeAluno: id => ((T.alunos.find(a => a.id === id) || {}).nome) || (ME.aluno && ME.aluno.id === id ? ME.aluno.nome : ''), render: () => render(), rerenderChat: () => { if (['chat', 'duvidas'].includes(ui.view)) render(); else keepRender(); }, openAluno: id => openAluno(id) });
 const X = makeExtras({ esc, num, fmt, sb, ok, toast, sheet, closeSheet, keepRender: () => keepRender(), render: () => render(), uuid, ui, S: () => S, aluno: () => ME.aluno, evoSeg: a => evoSeg(a), fotoSeg: () => fotoSeg() });
@@ -440,7 +441,7 @@ async function loadAlunos() {
 }
 async function openAluno(id, tab) {
   const a = T.alunos.find(x => x.id === id); if (!a) return;
-  ui.aid = id; ui.atab = tab || 'treinos'; ui.pid = null; ui.view = 'aluno'; ui.hm = 'prog'; ui.exSel = null;
+  ui.aid = id; ui.vgm = 'lista'; ui.atab = tab || 'treinos'; ui.pid = null; ui.view = 'aluno'; ui.hm = 'prog'; ui.exSel = null;
   T.cur = { aluno: a, dados: { planos: [], meta: 4 }, hist: [], notas: {}, loading: true }; render();
   try {
     const [pl, ses, est] = await Promise.all([
@@ -1608,7 +1609,7 @@ const A = {
   relBaixar: () => { const p = ui.relPdf; if (!p) return; if (ehIOS() && ui.relShareOk) return navigator.share({ files: [p.file] }).catch(() => { }); const a = document.createElement('a'); a.href = p.url; a.download = p.file.name; document.body.appendChild(a); a.click(); a.remove(); },
   relVer: () => relVisor(),
   tab: async d => {
-    if (ME.role !== 'aluno') return; ui.view = d.v; ui.hm = ui.hm || 'prog';
+    if (ME.role !== 'aluno') return; ui.view = d.v; ui.vgm = 'lista'; ui.hm = ui.hm || 'prog';
     if (d.v === 'anamnese' && !ui.anamEdit && (!S.anam || !S.anam.length)) { ui.anamDraft = {}; }
     if (d.v === 'duvidas') { render(); await CH.abrirAluno(); }
     if (d.v === 'cardio' && S.cardioLogs === undefined) { render(); try { S.cardioLogs = S.cardio ? await CD.loadLogs(ME.aluno.id) : []; } catch (e) { S.cardioLogs = []; toast('Sem conexão: os registros de cardio aparecem quando a internet voltar.'); } }
@@ -1710,7 +1711,7 @@ const A = {
   cqShare: async d => { const f = await storyConquista(d.id); if (!f) return toast('Não foi possível gerar a imagem.'); try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; } const u = URL.createObjectURL(f), a2 = document.createElement('a'); a2.href = u; a2.download = f.name; a2.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); },
   rpeSet: d => { document.querySelectorAll('#sheet .rpe').forEach(b => { const on = b.dataset.v === d.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); salvaSessao('rpe', +d.v); },
   sonoSet: d => { document.querySelectorAll('#sheet .sono').forEach(b => { const on = b.dataset.v === d.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); salvaSessao('sono', d.v); },
-  vgModo: d => { ui.vgm = d.v; try { localStorage.setItem('mt:vgm', d.v); } catch (e) { } keepRender(); },
+  vgModo: d => { ui.vgm = d.v; keepRender(); },
   bmInfo: d => { const c = ME.role === 'aluno' ? null : T.cur; const md = c ? metaData(c.hist, c.dados.planos, c.dados.meta) : metaData(S.history, S.plans, S.goal); const o = md.done[d.g] || { s: 0 }, a = md.alvo[d.g] || 0; toast(a ? `${d.g}: ${o.s} de ${a} séries nesta semana` : `${d.g}: ${o.s} ${o.s === 1 ? 'série' : 'séries'} nesta semana, sem meta na ficha`); },
   alFiltro: d => { ui.alf = ui.alf === d.v ? '' : d.v; render(); },
   relMes: async d => { const w = window.open('', '_blank'); if (!w) return toast('Permita pop-ups para gerar o relatório.'); const c = T.cur; if (c.medidas == null) { try { w.document.write('<p style="font:16px system-ui;padding:24px">Gerando relatório…</p>'); } catch (e) { } try { c.medidas = await M.load(c.aluno.id); } catch (e) { c.medidas = []; } } try { w.document.open(); } catch (e) { } relatorio(c, +(d.v || 0), w); },
