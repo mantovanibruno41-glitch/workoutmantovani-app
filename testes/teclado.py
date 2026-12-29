@@ -25,10 +25,11 @@ def ok(nome, cond, det=''):
 CAMPOS = """()=>[...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea')].filter(e=>parseFloat(getComputedStyle(e).fontSize)<16).map(e=>(e.id||e.className||Object.keys(e.dataset).join('.')||e.name||e.tagName)+' '+getComputedStyle(e).fontSize)"""
 with sync_playwright() as p:
     b = p.chromium.launch()
-    def nova(tr=False):
+    def nova(tr=False, pre=''):
         cx = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, service_workers='block', locale='pt-BR'); cx.set_default_timeout(6000); g = cx.new_page()
         g.on('pageerror', lambda e: ok('sem erro de código', False, str(e)[:200]))
         if tr: g.add_init_script('window.__MOCK_TREINADOR=1')
+        if pre: g.add_init_script(pre)
         g.goto(URL); g.wait_for_selector('#main [data-act]'); g.wait_for_timeout(3000); return g
     def k(g, s, t=700): g.evaluate("s=>{const e=document.querySelector(s);if(!e)throw Error('não achei '+s);e.click()}", s); g.wait_for_timeout(t)
     def letras(g, tela): x = sorted(set(g.evaluate(CAMPOS))); ok(f'campos com 16px ou mais: {tela}', not x, x)
@@ -79,6 +80,23 @@ with sync_playwright() as p:
     x = ler(); ok('terminou o último da ficha: descansa e volta ao que ficou para trás', x['on'] and x['ex'] == nome(0) and x['cur'] == 0, x)
     k(g, '[data-act=focoTg]', 900); k(g, '[data-act=focoIr][data-v="1"]', 600); x = ler(); ok('modo foco: a próxima série é a do exercício aberto', x['ex'] == nome(1), x); k(g, '[data-act=focoTg]', 900)
     g.context.close()
+    # bi-set e tri-set: uma série de cada exercício seguido e só depois o descanso (o do último)
+    for tit, bl, seq, resto in (
+        ('bi-set marcado nos dois', "{1:{m:'biset',rest:10},2:{m:'biset',rest:75}}", [1, 2], 75),
+        ('bi-set marcado só no primeiro', "{3:{m:'biset',rest:15}}", [3, 4], 90),
+        ('tri-set (método renomeado)', "{1:{m:'outro',rest:10},2:{m:'outro',rest:10},3:{m:'outro',rest:80}}", [1, 2, 3], 80),
+        ('três bi-sets seguidos sem descanso no meio', "{1:{m:'biset',rest:10},2:{m:'biset',rest:10},3:{m:'biset',rest:80}}", [1, 2, 3], 80)):
+        g = nova(pre=f'window.__MOCK_BLOCOS={bl}'); g.tap('.tabs [data-v=workout]'); k(g, '[data-act=start]', 1200); ruim = []
+        for v in range(3):
+            for i, ei in enumerate(seq):
+                marca(ei, v); x = ler(); fim = i == len(seq) - 1
+                if not fim and (x['on'] or x['cur'] != seq[i + 1]): ruim.append((v, ei, x))
+                if fim and (not x['on'] or abs(x['s'] - resto) > 2 or (v < 2 and x['cur'] != seq[0])): ruim.append((v, ei, x))
+        ok(tit + ': sem descanso no meio, descanso no fim, volta ao primeiro', not ruim, ruim); g.context.close()
+    g = nova(pre="window.__MOCK_BLOCOS={1:{m:'outro',md:'Carga máxima para 4 a 6 repetições'}}"); g.tap('.tabs [data-v=workout]'); k(g, '[data-act=start]', 1200); marca(1, 0); x = ler(); ok('"Outro" com texto livre não vira tri-set', x['on'] and x['cur'] == 1, x); g.context.close()
+    g = nova(pre="window.__MOCK_BLOCOS={1:{m:'biset',rest:10},2:{m:'biset',rest:75}}"); g.tap('.tabs [data-v=workout]'); k(g, '[data-act=start]', 1200); k(g, '[data-act=focoTg]', 700); k(g, '[data-act=focoIr][data-v="1"]', 500)
+    aberto = lambda: g.evaluate("+document.querySelector('.ex[data-exi]').dataset.exi"); marca(1, 0); g.wait_for_timeout(1200); a1 = aberto(); marca(2, 0); g.wait_for_timeout(1200); a2 = aberto(); ok('modo foco: bi-set alterna entre os dois exercícios', (a1, a2) == (2, 1), (a1, a2))
+    k(g, '[data-act=focoTg]', 700); k(g, '[data-act=exDepois][data-ei="1"]', 700); fim = g.evaluate("[...document.querySelectorAll('.ex[data-exi] h3')].slice(-2).map(e=>e.textContent.trim())"); ok('fazer depois leva o bi-set inteiro', fim == ['LEG PRESS 45°', 'CADEIRA EXTENSORA'], fim); g.context.close()
     g = nova(True); letras(g, 'alunos'); k(g, '[data-act=novoAluno]'); letras(g, 'novo aluno'); k(g, '#sheet [data-act=close]')
     k(g, '[data-act=abrirBiblio]', 900); letras(g, 'biblioteca'); k(g, '[data-act=backAlunos]'); k(g, '[data-act=openAluno]', 1300)
     for v in ('cardio', 'hist', 'dados', 'medidas', 'anam', 'treinos'): k(g, f'[data-act=atab][data-v={v}]'); letras(g, 'aluno, ' + v)

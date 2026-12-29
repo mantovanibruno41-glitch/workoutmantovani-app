@@ -671,18 +671,46 @@ function gifBlock(ex) {
 let CUR = null;
 /* Próxima série ("exercício:série") a partir do que o aluno está fazendo, não da ordem da ficha. Usada no descanso, no realce e na notificação.
    Exercício atual: o que está aberto no modo foco ou o último em que marcou série ou mexeu em reps/kg (e.uEm). Terminou? Segue para o próximo pendente e, no fim, volta aos que ficaram para trás. */
+/* bi-set (2) e tri-set (3): exercícios seguidos, uma série de cada, e só então o descanso (o do último exercício).
+   Vale marcar o método só no primeiro ou em todos. O Tri-set é reconhecido pelo nome: o Bruno renomeou o método "Outro".
+   "Outro" com texto livre no detalhe, sem vizinho igual, é orientação avulsa e não agrupa. */
+function tamSet(s) { if (!s.m || s.m === 'normal') return 0; const n = norm(mNome(s)); return /\btri ?set\b/.test(n) ? 3 : s.m === 'biset' || /\bbi ?set\b/.test(n) ? 2 : 0; }
+function blocos(X) {
+  const outro = i => !!X[i] && X[i].sets.some(s => s.m === 'outro'), conta = (i, s) => s.m === 'outro' && String(s.md || '').trim() && !outro(i - 1) && !outro(i + 1) ? 0 : tamSet(s);
+  const tipo = i => X[i] ? Math.max(0, ...X[i].sets.map(s => conta(i, s))) : 0, B = [];
+  for (let i = 0; i < X.length;) {
+    let n = tipo(i); if (!n) { i++; continue; }
+    /* três seguidos como "bi-set", com o do meio quase sem descanso: na prática é um tri-set */
+    if (n === 2 && tipo(i + 1) === 2 && tipo(i + 2) === 2 && (num(X[i + 1].rest) <= 30 || i + 3 >= X.length)) n = 3;
+    const g = []; for (let j = i; j < Math.min(i + n, X.length); j++) if (!X[j].pulado) g.push(j);
+    if (g.length > 1) {
+      /* voltas: as séries marcadas; no par sem marcação, as válidas (sem aquecimento), a partir da mesma posição */
+      const marc = g.map(j => X[j].sets.map((x, k) => conta(j, x) ? k : -1).filter(k => k >= 0)), v = Math.max(...marc.map(m => m.length)), R = {}, val = j => X[j].sets.map((x, q) => AQUEC.includes(x.m) ? -1 : q).filter(q => q >= 0), k0 = marc.findIndex(m => m.length), de = k0 < 0 ? 0 : Math.max(0, val(g[k0]).indexOf(marc[k0][0]));
+      g.forEach((j, k) => { R[j] = marc[k].length ? marc[k] : val(j).slice(de, de + v); });
+      const b = { g, R, nome: n === 3 ? 'Tri-set' : 'Bi-set', ult: g[g.length - 1] }; g.forEach(j => { B[j] = b; });
+    }
+    i += n;
+  }
+  return B;
+}
+/* situação da volta depois da série si do exercício ei: quem falta fazer antes de descansar */
+function volta(X, ei, si) { const b = blocos(X)[ei], v = b ? b.R[ei].indexOf(si) : -1; if (v < 0) return null; return { b, v, falta: b.g.find(j => { const q = b.R[j][v]; return q != null && !X[j].sets[q].done; }) }; }
+const textoBloco = (b, i, X) => i === b.ult ? '' : `${b.nome}: emende com ${U(X[b.g[b.g.indexOf(i) + 1]].name)}`;
 function proximaSerie(a) {
   if (!a) return null;
-  const X = a.ex, pend = i => X[i] && !X[i].pulado ? X[i].sets.findIndex(x => !x.done) : -1, bi = i => !!X[i] && !X[i].pulado && X[i].sets.some(x => x.m === 'biset'), vai = i => i + ':' + pend(i);
+  const X = a.ex, pend = i => X[i] && !X[i].pulado ? X[i].sets.findIndex(x => !x.done) : -1, vai = i => i + ':' + pend(i);
   let u = -1; X.forEach((e, i) => { if (e.uEm && (u < 0 || e.uEm > X[u].uEm)) u = i; });
   if (ui.foco && ui.focoI != null && ui.focoI !== u && pend(ui.focoI) >= 0) return vai(ui.focoI);
-  if (u >= 0 && X[u].uS != null) { /* bi-set: emenda no par e depois volta ao primeiro */
-    if (bi(u - 1) && pend(u - 1) >= 0) return vai(u - 1);
-    const f = X[u].sets[X[u].uS]; if (f && f.done && f.m === 'biset' && !bi(u - 1) && pend(u + 1) >= 0) return vai(u + 1);
+  if (u >= 0 && X[u].uS != null && X[u].sets[X[u].uS] && X[u].sets[X[u].uS].done) { /* bi-set e tri-set: completa a volta e depois começa a próxima */
+    const w = volta(X, u, X[u].uS);
+    if (w && w.falta != null) return w.falta + ':' + w.b.R[w.falta][w.v];
+    if (w) { let m = null; w.b.g.forEach(j => w.b.R[j].forEach((q, v) => { if (!X[j].sets[q].done && (!m || v < m.v)) m = { v, k: j + ':' + q }; })); if (m) return m.k; }
   }
   for (let k = 0; k < X.length; k++) { const i = (Math.max(u, 0) + k) % X.length; if (pend(i) >= 0) return vai(i); }
   return null;
 }
+/* modo foco: depois de concluir a série, abre o exercício da próxima (fim do exercício, bi-set e tri-set) */
+function focoSegue(ei) { setTimeout(() => { const px = S.active && proximaSerie(S.active), i = px ? +px.split(':')[0] : ei; if (!ui.foco || i === ei || ui.focoI !== ei) return; ui.focoI = i; keepRender(); scrollTo({ top: 0, behavior: calmo.matches ? 'auto' : 'smooth' }); }, 900); }
 /* marca o exercício em que o aluno está; si = série concluída agora (vazio quando só mexeu nos campos) */
 function usaEx(e, si) { e.uEm = Date.now(); if (si == null) delete e.uS; else e.uS = si; }
 /* dupla progressão: no último treino o aluno fez o topo da faixa em todas as séries válidas → sugere subir a carga */
@@ -697,8 +725,8 @@ function sugCarga(e, prev) {
 }
 function exCard(e, ei) {
   if (e.pulado) return `<section class="card ex pulado"><div class="ex-h" style="margin-bottom:0"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3 aria-level="2">${esc(U(e.name))}</h3><p class="muted sm">Pulado neste treino</p></div><button class="btn ghost small" data-act="exVoltar" data-ei="${ei}">Desfazer</button></div></section>`;
-  const prev = prevFor(e.name, S.history), all = e.sets.length && e.sets.every(s => s.done), bk = melhores()[gk(e.name)];
-  return `<section class="card ex${all ? ' complete' : ''}" data-exi="${ei}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3 aria-level="2">${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps · descanso ${num(e.rest)}s</p></div>${ME.presencial ? `<button class="icon ex-mais" data-act="prMenu" data-ei="${ei}" aria-haspopup="dialog" aria-label="Opções de ${esc(U(e.name))}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>` : ''}</div>
+  const prev = prevFor(e.name, S.history), all = e.sets.length && e.sets.every(s => s.done), bk = melhores()[gk(e.name)], bl = blocos(S.active.ex)[ei];
+  return `<section class="card ex${all ? ' complete' : ''}" data-exi="${ei}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3 aria-level="2">${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps${bl && ei !== bl.ult ? '' : ` · descanso ${num(e.rest)}s${bl ? ` no fim do ${bl.nome.toLowerCase()}` : ''}`}</p>${bl && ei !== bl.ult ? `<p class="ex-bl">${esc(textoBloco(bl, ei, S.active.ex))}</p>` : ''}</div>${ME.presencial ? `<button class="icon ex-mais" data-act="prMenu" data-ei="${ei}" aria-haspopup="dialog" aria-label="Opções de ${esc(U(e.name))}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>` : ''}</div>
   ${(() => { const sg = sugCarga(e, prev); return sg ? `<div class="sugc"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>Você fez o máximo de repetições em todas as séries. Suba <b>+${fmt(sg.inc)} kg</b>.</span><button class="btn small" data-act="sugAplica" data-ei="${ei}" data-inc="${sg.inc}">Aplicar</button></div>` : ''; })()}
   ${gifBlock(e)}${notesBox(e)}
   <div class="sr hd${ME.presencial ? ' tr' : ''}"><span>Série</span><span>Anterior</span><span>Reps</span><span>kg</span>${ME.presencial ? '<span>Tempo (s)</span>' : ''}<span></span></div>
@@ -1695,7 +1723,7 @@ const A = {
   exPular: d => { const e = S.active.ex[+d.ei]; if (!e) return; if (e.sets.some(x => x.done)) return sheet(`<h2>Pular ${esc(U(e.name))}</h2><p class="muted">As séries já feitas ficam registradas. As que faltam não entram neste treino.</p><div class="stack"><button class="btn pri" data-act="exPularOk" data-ei="${d.ei}">Pular o restante</button><button class="btn ghost" data-act="close">Cancelar</button></div>`); A.exPularOk(d); },
   exPularOk: d => { const e = S.active.ex[+d.ei]; closeSheet(); if (e.sets.some(x => x.done)) { e.sets = e.sets.filter(x => x.done); } else e.pulado = true; rest = null; dscCancela(); saveEstado(); keepRender(); toast('Exercício pulado.'); },
   exVoltar: d => { const e = S.active.ex[+d.ei]; if (!e) return; e.pulado = false; saveEstado(); keepRender(); },
-  exDepois: d => { const i = +d.ei, ex = S.active.ex; if (i >= ex.length - 1) return; const [e] = ex.splice(i, 1); ex.push(e); saveEstado(); render(); toast('Exercício movido para o fim do treino.'); },
+  exDepois: d => { const i = +d.ei, ex = S.active.ex, bl = blocos(ex)[i]; if ((bl ? bl.ult : i) >= ex.length - 1) return; const vao = (bl ? bl.g : [i]).map(j => ex[j]); S.active.ex = ex.filter(x => !vao.includes(x)).concat(vao); /* o bi-set vai inteiro */ saveEstado(); render(); toast(bl ? `${bl.nome} movido para o fim do treino.` : 'Exercício movido para o fim do treino.'); },
   chk: d => {
     audioOk(); const comTeclado = document.body.classList.contains('kb');
     const e = S.active.ex[d.ei], s = e.sets[d.si];
@@ -1703,14 +1731,17 @@ const A = {
     s.done = !s.done;
     if (s.done) {
       usaEx(e, +d.si); restFim = 0; restBip = 0; $('#rest').classList.remove('fim');
-      /* cada série concluída encerra o descanso anterior: ou começa o dela, ou (bi-set, drop-set, fim do treino) não há descanso */
-      if (proximaSerie(S.active) && s.m !== 'biset' && s.m !== 'drop') { const seg = (ME.presencial && num(s.rest)) || num(e.rest) || 60; rest = { end: Date.now() + seg * 1000, total: seg, de: s }; pegaToken().then(dscAgenda); }
+      /* cada série concluída encerra o descanso anterior: ou começa o dela, ou (bi-set e tri-set no meio da volta, drop-set, fim do treino) não há descanso */
+      const w = volta(S.active.ex, +d.ei, +d.si), emenda = !!w && w.falta != null, eD = w ? S.active.ex[w.b.ult] : e, sD = w ? eD.sets[w.b.R[w.b.ult][w.v]] || s : s;
+      if (emenda) toast(`${w.b.nome}: agora ${U(S.active.ex[w.falta].name)}, sem descanso.`);
+      if (proximaSerie(S.active) && !emenda && (w || s.m !== 'drop')) { const seg = (ME.presencial && num(sD.rest)) || num(eD.rest) || 60; rest = { end: Date.now() + seg * 1000, total: seg, de: s }; pegaToken().then(dscAgenda); }
       else if (rest) { rest = null; dscCancela(); }
     } else if (rest && rest.de === s) { rest = null; dscCancela(); } /* desmarcou a série que iniciou o descanso */
     saveEstado(); keepRender();
     if (s.done) { /* confirmação: o check "estala", o celular vibra de leve e, se fechou o exercício, o número acende */
       const b = document.querySelector(`.chk[data-ei="${d.ei}"][data-si="${d.si}"]`); if (b) b.classList.add('pop');
-      if (e.sets.every(x => x.done)) { const c = document.querySelector(`.ex[data-exi="${d.ei}"]`); if (c) c.classList.add('just'); if (ui.foco && proximaSerie(S.active)) setTimeout(() => { const px = S.active && proximaSerie(S.active); if (ui.foco && px && ui.focoI === +d.ei) { ui.focoI = +px.split(':')[0]; keepRender(); scrollTo({ top: 0, behavior: calmo.matches ? 'auto' : 'smooth' }); } }, 900); }
+      if (e.sets.every(x => x.done)) { const c = document.querySelector(`.ex[data-exi="${d.ei}"]`); if (c) c.classList.add('just'); if (ui.foco && proximaSerie(S.active)) focoSegue(+d.ei); }
+      else if (ui.foco && blocos(S.active.ex)[+d.ei]) focoSegue(+d.ei);
       const bk = melhores()[gk(e.name)], kg = num(s.kg);
       if (bk != null && kg > bk && kg > (e.prKg || 0)) { e.prKg = kg; saveEstado(); const sr = b && b.closest('.sr'); if (sr) sr.classList.add('prflash'); fitaRecorde(U(e.name), kg, kg - bk); try { if (navigator.vibrate) navigator.vibrate([40, 60, 40, 60, 180]); } catch (x) { } }
       else try { if (navigator.vibrate) navigator.vibrate(12); } catch (x) { }
@@ -1897,12 +1928,12 @@ const A = {
   libVolta: async d => { try { const r = await ok(sb.from('exercicios_lib').update({ excluido: false, oculto: false, atualizado_em: new Date().toISOString() }).eq('id', d.id).select().single()); LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); Object.keys(libCache).forEach(k => delete libCache[k]); render(); toast(`${U(r.nome || '')} voltou para a biblioteca.`); A.libExcluidos(); } catch (e) { toast('Não consegui restaurar: ' + errMsg(e)); } },
   libExcluirOk: async () => { if (ui.lb && ui.lb.base) { await libGravar({ excluido: true }); toast('Exercício excluído da biblioteca.'); return; } try { await ok(sb.from('exercicios_lib').delete().eq('id', ui.lb.id)); LIBX = LIBX.filter(x => x.id !== ui.lb.id); ui.lb = null; closeSheet(); render(); toast('Exercício excluído.'); } catch (e) { toast('Não consegui excluir: ' + errMsg(e)); } },
   verPlano: d => {
-    const p = S.plans.find(x => x.id === d.id); if (!p) return; const { olho, chips } = capaTexto(p), foto = capaFoto(p), ns = totalSets(p);
+    const p = S.plans.find(x => x.id === d.id); if (!p) return; const BL = blocos(p.ex.map(e => ({ rest: e.rest, sets: spOf(e) }))), { olho, chips } = capaTexto(p), foto = capaFoto(p), ns = totalSets(p);
     const reps = e => { const r = spOf(e).map(x => String(x.reps || '').trim()).filter(Boolean); return !r.length ? '' : r.every(x => x === r[0]) ? r[0] : r.join(', '); };
     sheet(`<div class="capa">${foto ? `<img class="capa-f" src="${esc(foto)}" alt="">` : ''}<button class="capa-x" data-act="close" aria-label="Voltar">${I('voltar', 22)}</button>
       <div class="capa-t">${olho ? `<p class="capa-o">${esc(olho)}</p>` : ''}<h2 class="dsp">${esc(p.name)}</h2>${chips.length ? `<ul class="capa-c" aria-label="Músculos do treino">${chips.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</div></div>
     <dl class="capa-n"><div><dt>${p.ex.length === 1 ? 'Exercício' : 'Exercícios'}</dt><dd>${p.ex.length}</dd></div><div><dt>${ns === 1 ? 'Série' : 'Séries'}</dt><dd>${ns}</dd></div><div><dt>Minutos</dt><dd>${durPlano(p)}</dd></div></dl>
-    <ol class="capa-l">${p.ex.map((e, i) => { const src = gifSrc(e), r = reps(e); return `<li>${src ? (isVid(src) ? `<video src="${esc(src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(src)}" alt="" loading="lazy">`) : '<span class="ph"></span>'}<div><b>${esc(U(e.name))}</b><span><i>${spOf(e).length} ${spOf(e).length === 1 ? 'série' : 'séries'}</i>${r ? ` · ${esc(r)} reps` : ''}</span><small>Descanso ${num(e.rest) || 60}s</small></div></li>`; }).join('')}</ol>
+    <ol class="capa-l">${p.ex.map((e, i) => { const src = gifSrc(e), r = reps(e); return `<li>${src ? (isVid(src) ? `<video src="${esc(src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(src)}" alt="" loading="lazy">`) : '<span class="ph"></span>'}<div><b>${esc(U(e.name))}</b><span><i>${spOf(e).length} ${spOf(e).length === 1 ? 'série' : 'séries'}</i>${r ? ` · ${esc(r)} reps` : ''}</span><small>${BL[i] && i !== BL[i].ult ? esc(textoBloco(BL[i], i, p.ex)) : `Descanso ${num(e.rest) || 60}s${BL[i] ? ` no fim do ${BL[i].nome.toLowerCase()}` : ''}`}</small></div></li>`; }).join('')}</ol>
     <div class="capa-b"><button class="btn pri" data-act="start" data-id="${esc(p.id)}">Iniciar treino</button></div>`);
   },
   mailSenha: async () => {

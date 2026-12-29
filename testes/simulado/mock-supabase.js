@@ -83,6 +83,8 @@ if (window.__MOCK_MUITOS) { /* vários alunos com os quatro alertas */
   ['Alan Demo', 'Aline Demo', 'Angela Demo', 'Bruno Demo', 'Carol Demo', 'Fabrício Demo', 'Maria Eduarda Albuquerque Demo'].forEach((nome, i) => DB.alunos.push({ ...ALUNO, id: 'demo-' + i, user_id: 'u' + i, nome }));
   window.__RESUMO = DB.alunos.map((a, i) => ({ aluno_id: a.id, meta: 4, treinos_7d: i % 3, treinos_7d_ant: 4, ultimo_treino: i % 4 ? iso(at(i + 1, 9)) : null, recordes_hoje: i === 1 ? 2 : 0, anamnese: i % 2 === 0, ficha_em: window.__MOCK_MUITOS > 3 ? iso(at(60, 9)) : iso(at(5, 9)) }));
 }
+/* fichas com bi-set e tri-set: __MOCK_BLOCOS = { indice: método } aplicado ao Treino A; 'outro' aparece como Tri-set, como na conta real */
+if (window.__MOCK_BLOCOS) { DB.metodos_lib.push({ id: 'mx1', base: 'outro', nome: 'Tri-set', descricao: 'Emende com os 2 próximos exercícios sem descanso.' }); Object.entries(window.__MOCK_BLOCOS).forEach(([i, x]) => { const e = PLANOS[0].ex[i], n = Math.max(1, +e.sets || 3); e.sp = Array.from({ length: n }, () => ({ reps: '10', kg: '', m: x.m, md: x.md || '' })); if (x.rest) e.rest = x.rest; }); }
 if (window.__MOCK_TREINADOR) { DB.treinadores.push({ user_id: USER.id, nome: 'Bruno Mantovani' }); DB.cardio_logs.push({ id: uid(), aluno_id: ALUNO.id, sessao_id: 'c2', nome: 'Bike moderada', modalidade: 'Bike', feito_em: iso(at(9, 7, 10)), minutos: 25, distancia_km: 9.4, fc_media: 135, rpe: 6, nota: '' }); }
 window.__DB = DB;
 
