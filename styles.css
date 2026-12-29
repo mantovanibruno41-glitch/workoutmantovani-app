@@ -155,7 +155,6 @@ h3.dsp{font:500 18px/1.2 var(--head);text-transform:uppercase;letter-spacing:.02
 .vg-r{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .vg-r:last-child{border-bottom:0}
 .vg-r .nm{font-size:15px;font-weight:500;line-height:20px}
-.vg-r .dt{font-size:12px;color:var(--mut);margin-left:8px;font-weight:400}
 .vg-r .vl{font-size:15px;font-weight:600;text-align:right;white-space:nowrap}
 .vg-r .vl small{color:var(--mut);font-weight:400}
 .vg-r .bar{grid-column:1/-1;margin-top:8px;height:3px;background:rgba(255,222,0,.10)}
@@ -1190,7 +1189,6 @@ input,select,textarea,.btn,.link,.clock,.big,.big small,.stat .big,.stat .big sm
 .msc{display:block;border-radius:10px;background:#13171a;border:1px solid var(--line)}
 .vg-r .nm{display:flex;align-items:center;gap:12px;min-width:0}
 .vg-r .nm .msc{width:56px;height:56px;flex:none}
-.vg-r .nm .dt{display:block;margin-left:0}
 .gz .gz-t{flex:none;align-self:stretch;margin:12px 0 0;font-size:20px;line-height:26px;text-align:left}
 .gz-m{flex:none;align-self:stretch;margin:8px 0 24px;text-align:left}
 .gz-m h3{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--mut)}
