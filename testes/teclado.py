@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Teste do zoom e do teclado ao marcar séries. RODAR ANTES DE TODA PUBLICAÇÃO:
+
+    python3 testes/teclado.py            (usa a pasta do app)
+    python3 testes/teclado.py /outra/pasta
+
+Usa dados fictícios (testes/simulado). Sai com erro se algum item falhar.
+Limite: roda no Chromium com toque simulado; o teclado real do iPhone só se confere no aparelho."""
+import sys, os, re, shutil, tempfile, threading, functools, http.server
+from playwright.sync_api import sync_playwright
+AQUI = os.path.dirname(os.path.abspath(__file__)); APP = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(AQUI, '..'))
+D = tempfile.mkdtemp(); shutil.copytree(APP, D, dirs_exist_ok=True, ignore=shutil.ignore_patterns('.git', 'testes', 'node_modules'))
+for f in os.listdir(AQUI + '/simulado'): shutil.copy(AQUI + '/simulado/' + f, D)
+c = open(D + '/config.js').read()
+c = re.sub(r"(SUPABASE_URL = ')[^']*", r"\1https://demo.invalid", c); c = re.sub(r"(SUPABASE_ANON_KEY = ')[^']*", r"\1demo-demo-demo-demo-demo-demo", c); open(D + '/config.js', 'w').write(c)
+h = open(D + '/index.html').read(); alvo = '<script type="module" src="app.js"></script>'; assert alvo in h
+h = h.replace(alvo, '<script>window.SUPA_LIB="./mock-supabase.js";window.__MOCK_LOGADO=1</script>' + alvo)
+h = re.sub(r'<link[^>]*fonts\.g[^>]*>', '', h); open(D + '/index.html', 'w').write(h)
+class H(http.server.SimpleHTTPRequestHandler):
+    def log_message(s, *a): pass
+sv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=D)); threading.Thread(target=sv.serve_forever, daemon=True).start()
+URL = f'http://127.0.0.1:{sv.server_address[1]}/index.html'; falhas = []; feitos = 0
+def ok(nome, cond, det=''):
+    global feitos; feitos += 1; print(('ok     ' if cond else 'FALHOU ') + nome + ('' if cond else f'  {det}')); cond or falhas.append(nome)
+CAMPOS = """()=>[...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea')].filter(e=>parseFloat(getComputedStyle(e).fontSize)<16).map(e=>(e.id||e.className||Object.keys(e.dataset).join('.')||e.name||e.tagName)+' '+getComputedStyle(e).fontSize)"""
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    def nova(tr=False):
+        cx = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, service_workers='block', locale='pt-BR'); cx.set_default_timeout(6000); g = cx.new_page()
+        g.on('pageerror', lambda e: ok('sem erro de código', False, str(e)[:200]))
+        if tr: g.add_init_script('window.__MOCK_TREINADOR=1')
+        g.goto(URL); g.wait_for_selector('#main [data-act]'); g.wait_for_timeout(3000); return g
+    def k(g, s, t=700): g.evaluate("s=>{const e=document.querySelector(s);if(!e)throw Error('não achei '+s);e.click()}", s); g.wait_for_timeout(t)
+    def letras(g, tela): x = sorted(set(g.evaluate(CAMPOS))); ok(f'campos com 16px ou mais: {tela}', not x, x)
+    g = nova()
+    for v in ('home', 'cardio', 'hist', 'duvidas', 'workout'): g.tap(f'.tabs [data-v={v}]'); g.wait_for_timeout(600); letras(g, v)
+    k(g, '[data-act=start]', 1200); g.evaluate("document.querySelectorAll('details.notes').forEach(d=>d.open=true)"); letras(g, 'treino com notas abertas')
+    g.evaluate("document.querySelectorAll('details.notes').forEach(d=>d.open=false)")
+    ta = g.evaluate("['.sr input','.sr','.ex','.chk','#main'].map(s=>s+':'+getComputedStyle(document.querySelector(s)).touchAction).filter(x=>x.endsWith(':auto'))"); ok('toque duplo não amplia a tela', not ta, ta)
+    # marcar cada série do 1º exercício com o teclado aberto
+    n = g.evaluate("document.querySelectorAll('.ex[data-exi=\"0\"] .chk').length")
+    for i in range(n):
+        kg = f'[data-f=kg][data-ei="0"][data-si="{i}"]'; g.locator(kg).scroll_into_view_if_needed(); g.tap(kg); g.wait_for_timeout(120); g.fill(kg, str(50 + i))
+        g.evaluate("s=>{window._c=document.querySelector(s);window._m=document.querySelector('.ex[data-exi=\"0\"] img,.ex[data-exi=\"0\"] video');window._y=scrollY;window._r=[];const o=window._st||(window._st=window.scrollTo);window.scrollTo=(...a)=>{window._r.push(a);o.apply(window,a)}}", kg)
+        g.tap(f'.chk[data-ei="0"][data-si="{i}"]'); g.wait_for_timeout(700)
+        r = g.evaluate("([s,i])=>({campo:document.querySelector(s)===window._c,gif:!window._m||window._m.isConnected,y:Math.abs(scrollY-window._y),rol:window._r.length,kb:document.body.classList.contains('kb'),foco:document.activeElement.tagName,val:document.querySelector(s).value,feito:!!document.querySelectorAll('.ex[data-exi=\"0\"] .sr:not(.hd)')[i].classList.contains('done')})", [kg, i])
+        ok(f'série {i + 1}: marcou e guardou a carga', r['feito'] and r['val'] == str(50 + i), r)
+        ok(f'série {i + 1}: tela não foi recriada (campo e GIF são os mesmos)', r['campo'] and r['gif'], r)
+        ok(f'série {i + 1}: página não rolou', r['y'] <= 1 and r['rol'] == 0, r)
+        ok(f'série {i + 1}: teclado fechou e o menu voltou', not r['kb'] and r['foco'] not in ('INPUT', 'TEXTAREA'), r)
+        ok(f'série {i + 1}: descanso visível', g.evaluate("(()=>{const r=document.querySelector('#rest');return i=>true&&(!r.hidden)})()(0)") or i == n - 1)
+    ok('zoom da tela continua em 1', g.evaluate('visualViewport.scale') == 1)
+    k(g, f'.chk[data-ei="0"][data-si="0"]'); ok('desmarcar funciona', g.evaluate("!document.querySelector('.ex[data-exi=\"0\"] .sr:not(.hd)').classList.contains('done')"))
+    k(g, f'.chk[data-ei="0"][data-si="0"]')
+    a = g.evaluate("document.querySelectorAll('.ex[data-exi=\"0\"] .chk').length")
+    if g.query_selector('[data-act=addSet][data-ei="0"]'):
+        k(g, '[data-act=addSet][data-ei="0"]'); k(g, '[data-act=delSet][data-ei="0"]'); ok('adicionar e tirar série funciona', a == g.evaluate("document.querySelectorAll('.ex[data-exi=\"0\"] .chk').length"))
+    # abrir e fechar GIF e folha com o campo em uso não pode reabrir o teclado
+    foco = "document.activeElement.tagName"
+    q = '[data-f=kg][data-ei="1"][data-si="0"]'; g.focus(q); k(g, '[data-act=gifZoom]'); k(g, '.gz-x', 500); ok('fechar o GIF não abre o teclado', g.evaluate(foco) not in ('INPUT', 'TEXTAREA'), g.evaluate(foco))
+    g.focus(q); k(g, '[data-act=mInfo]'); k(g, '#sheet [data-act=close]', 700); ok('fechar a folha não abre o teclado', g.evaluate(foco) not in ('INPUT', 'TEXTAREA'), g.evaluate(foco))
+    g.context.close()
+    g = nova(True); letras(g, 'alunos'); k(g, '[data-act=novoAluno]'); letras(g, 'novo aluno'); k(g, '#sheet [data-act=close]')
+    k(g, '[data-act=abrirBiblio]', 900); letras(g, 'biblioteca'); k(g, '[data-act=backAlunos]'); k(g, '[data-act=openAluno]', 1300)
+    for v in ('cardio', 'hist', 'dados', 'medidas', 'anam', 'treinos'): k(g, f'[data-act=atab][data-v={v}]'); letras(g, 'aluno, ' + v)
+    k(g, '[data-act=editPlan]', 900); letras(g, 'editar ficha'); k(g, '[data-act=donePlan]')
+    k(g, '[data-act=presIniciar]', 1300); k(g, '[data-act=start]', 1200); letras(g, 'treino presencial')
+    q = '[data-f=kg][data-ei="0"][data-si="0"]'; g.tap(q); g.evaluate("s=>{window._c=document.querySelector(s);window._y=scrollY}", q); g.tap('.chk[data-ei="0"][data-si="0"]'); g.wait_for_timeout(600)
+    ok('presencial: marcar série não recria nem rola a tela', g.evaluate("s=>document.querySelector(s)===window._c&&Math.abs(scrollY-window._y)<=1", q))
+    b.close()
+# regras fixas no código
+css = open(D + '/styles.css').read(); ok('regra dos 16px no CSS', 'textarea{font-size:16px!important}' in css); ok('regra do toque duplo no CSS', 'touch-action:manipulation}' in css.split('ZOOM NO IPHONE')[-1])
+ok('trava de zoom do iPhone no index.html', 'maximum-scale=1' in open(D + '/index.html').read())
+shutil.rmtree(D, ignore_errors=True)
+print(f'\n{feitos - len(falhas)} de {feitos} itens passaram'); sys.exit(1 if falhas else 0)

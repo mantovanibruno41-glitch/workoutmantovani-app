@@ -174,8 +174,8 @@ function closeSheet() {
     if (!s.hidden) nome();
     if (aberta === !s.hidden) return; aberta = !s.hidden;
     ['#main', '#tabs', '#side', '#rest'].forEach(q => { const x = $(q); if (x) x.inert = aberta; });
-    if (aberta) { if (!s.contains(document.activeElement)) p.focus({ preventScroll: true }); }
-    else if (de && de.isConnected && (document.activeElement === document.body || s.contains(document.activeElement))) de.focus({ preventScroll: true });
+    if (aberta) { if (!s.contains(document.activeElement)) soltaTeclado(); if (!s.contains(document.activeElement)) p.focus({ preventScroll: true }); }
+    else if (de && de.isConnected && !de.matches(CAMPO_TEXTO) && (document.activeElement === document.body || s.contains(document.activeElement))) de.focus({ preventScroll: true });
   }).observe(s, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
 })();
 (function arrastaFolha() {
@@ -989,7 +989,9 @@ function render() {
   /* entrada só quando muda de tela: salvar uma série não faz a página "piscar" de novo */
   const key = (v === 'fotos' ? 'hist' : v) + '|' + (v === 'aluno' ? ui.aid : ''), entra = key !== lastKey; lastKey = key;
   M.classList.remove('enter');
-  M.innerHTML = (ME.presencial && v !== 'loading' ? presBar() : '') + (map[v] || map.loading)();
+  const novo = (ME.presencial && v !== 'loading' ? presBar() : '') + (map[v] || map.loading)();
+  if (!entra && v === 'workout' && S.active && M.firstChild) { const t = document.createElement('div'); t.innerHTML = novo; atualizaFilhos(M, t); }
+  else M.innerHTML = novo;
   document.body.classList.toggle('pres', !!ME.presencial);
   if (entra) { void M.offsetWidth; M.classList.add('enter'); }
   document.body.classList.toggle('wk-on', v === 'workout' && !!S.active);
@@ -1014,7 +1016,33 @@ window.addEventListener('resize',()=>spreadText());if(document.fonts&&document.f
 function fitText(){document.querySelectorAll('.fit').forEach(el=>{const W=el.parentElement.clientWidth;if(!W)return;el.style.fontSize='100px';const w=el.getBoundingClientRect().width;if(w)el.style.fontSize=(Math.floor(1000*W/w)/10)+'px'})}
 window.addEventListener('resize',()=>fitText());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitText());
 
-function keepRender() { const y = scrollY; render(); scrollTo(0, y); }
+/* ---------- marcar séries sem a tela pular ----------
+   No treino em andamento o app NÃO recria a tela: troca só o que mudou. Recriar tudo removia o campo com o teclado aberto,
+   e o iPhone fechava o teclado, rolava a página e deslocava o que é fixo. Conferido por testes/teclado.py. */
+const CAMPO_TEXTO = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select';
+function atualizaNo(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b); return; }
+  if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
+  /* o mesmo GIF ou vídeo continua tocando */
+  if ((a.nodeName === 'IMG' || a.nodeName === 'VIDEO') && a.getAttribute('src') === b.getAttribute('src')) return;
+  if (a.nodeName === 'VIDEO') { a.replaceWith(b); return; }
+  for (const t of [...a.attributes]) if (!b.hasAttribute(t.name)) a.removeAttribute(t.name);
+  for (const t of b.attributes) if (a.getAttribute(t.name) !== t.value) a.setAttribute(t.name, t.value);
+  if (a.nodeName === 'TEXTAREA') { if (a.value !== b.value) a.value = b.value; return; }
+  if (a.nodeName === 'INPUT') { if (a.value !== b.value) a.value = b.value; return; }
+  atualizaFilhos(a, b);
+}
+function atualizaFilhos(a, b) {
+  const A = [...a.childNodes], B = [...b.childNodes];
+  B.forEach((n, i) => { if (A[i]) atualizaNo(A[i], n); else a.appendChild(n); });
+  for (let i = B.length; i < A.length; i++) A[i].remove();
+}
+/* fecha o teclado do jeito certo: o campo perde o foco antes de a tela mudar */
+function soltaTeclado() { const a = document.activeElement; if (a && a.matches && a.matches(CAMPO_TEXTO)) a.blur(); }
+function keepRender() {
+  soltaTeclado(); const parcial = ui.view === 'workout' && S.active && lastKey.startsWith('workout|'), y = scrollY;
+  render(); if (!parcial) scrollTo(0, y); /* no treino não rola: o iPhone ainda está fechando o teclado */
+}
 /* números da tela sobem de 0 até o valor ao entrar (quem pediu menos movimento no celular vê o valor direto) */
 function contaNumeros(root) {
   try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) { return; }
@@ -1626,9 +1654,9 @@ const A = {
   exVoltar: d => { const e = S.active.ex[+d.ei]; if (!e) return; e.pulado = false; saveEstado(); keepRender(); },
   exDepois: d => { const i = +d.ei, ex = S.active.ex; if (i >= ex.length - 1) return; const [e] = ex.splice(i, 1); ex.push(e); saveEstado(); render(); toast('Exercício movido para o fim do treino.'); },
   chk: d => {
-    audioOk();
+    audioOk(); const comTeclado = document.body.classList.contains('kb');
     const e = S.active.ex[d.ei], s = e.sets[d.si];
-    if (!s.done && !num(s.reps)) { toast('Digite as repetições que você fez nesta série.'); const inp = document.querySelector(`[data-f="reps"][data-ei="${d.ei}"][data-si="${d.si}"]`); if (inp) inp.focus(); return; }
+    if (!s.done && !num(s.reps)) { toast('Digite as repetições que você fez nesta série.'); const inp = document.querySelector(`[data-f="reps"][data-ei="${d.ei}"][data-si="${d.si}"]`); if (inp) inp.focus({ preventScroll: comTeclado }); return; }
     s.done = !s.done;
     if (s.done) { const nxt = e.sets.slice(+d.si + 1).some(x => !x.done) || S.active.ex.slice(+d.ei + 1).length; if (nxt && s.m !== 'biset' && s.m !== 'drop') { const seg = (ME.presencial && num(s.rest)) || num(e.rest) || 60; rest = { end: Date.now() + seg * 1000, total: seg, msg: proximaMsg() }; restFim = 0; restBip = 0; $('#rest').classList.remove('fim'); pegaToken().then(dscAgenda); } }
     saveEstado(); keepRender();
@@ -1776,9 +1804,9 @@ const A = {
   bibTab: d => { ui.bt = d.v; render(); scrollTo(0, 0); },
   mxNovo: () => { ui.mxAlvo = null; ui.mxEd = { nome: '', descricao: '' }; mxSheet(); },
   gifZoom: d => {
-    const src = d.src; if (!src) return; const de = document.activeElement, z = document.createElement('div'); z.className = 'gz'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-modal', 'true'); z.setAttribute('aria-label', 'Execução ampliada');
+    const src = d.src; if (!src) return; const de = document.activeElement; soltaTeclado(); const z = document.createElement('div'); z.className = 'gz'; z.setAttribute('role', 'dialog'); z.setAttribute('aria-modal', 'true'); z.setAttribute('aria-label', 'Execução ampliada');
     z.innerHTML = (isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline></video>` : `<img src="${esc(src)}" alt="">`) + '<button class="gz-x" aria-label="Fechar">' + I('fechar', 22) + '</button>' + (d.gr ? `<h2 class="gz-t">${esc(d.nome || '')}</h2>${musculosDoVideo(d.gr.split('|'))}` : '') + '<p>Toque para fechar</p>';
-    const fecha = () => { z.classList.add('out'); if (de && de.isConnected) de.focus({ preventScroll: true }); setTimeout(() => z.remove(), 180); document.removeEventListener('keydown', esc_); }; const esc_ = e => { if (e.key === 'Escape') fecha(); };
+    const fecha = () => { z.classList.add('out'); if (de && de.isConnected && !de.matches(CAMPO_TEXTO)) de.focus({ preventScroll: true }); setTimeout(() => z.remove(), 180); document.removeEventListener('keydown', esc_); }; const esc_ = e => { if (e.key === 'Escape') fecha(); };
     z.addEventListener('click', fecha); document.addEventListener('keydown', esc_); document.body.appendChild(z); z.tabIndex = -1; z.focus({ preventScroll: true }); const v = z.querySelector('video'); if (v) { const p = v.play(); if (p && p.catch) p.catch(() => { }); }
   },
   presIniciar: d => { if (S.active && ME.presencial) return; presIniciar(d.id); },
@@ -2003,7 +2031,7 @@ document.addEventListener('focusin', e => {
 });
 document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('.ex-name')) { const sg = $('#sug' + e.target.dataset.xi); if (sg) setTimeout(() => { sg.hidden = true; }, 220); } });
 document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('.ex-name') && !e.target.value.trim()) { const sg = $('#sug' + e.target.dataset.xi); if (sg) { sg.innerHTML = sugHTML(e.target.dataset.xi, ''); sg.hidden = false; } } });
-document.addEventListener('focusin', e => { if (e.target.matches('.sr input')) setTimeout(() => { try { e.target.select(); } catch (x) { } }, 30); });
+document.addEventListener('focusin', e => { if (e.target.matches('.sr input')) setTimeout(() => { if (document.activeElement !== e.target) return; /* select() devolve o foco e reabriria o teclado */ try { e.target.select(); } catch (x) { } }, 30); });
 /* ---------- campos de carga e repetições com o teclado aberto ----------
    Regra: na página, quem posiciona o campo é só o celular. O iPhone já rola sozinho ao focar; qualquer rolagem do app aqui
    briga com a dele (a tela sobe e desce a cada toque). Não usar scrollBy/scrollIntoView na página para estes campos. */

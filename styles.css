@@ -1248,6 +1248,10 @@ details summary>div:first-child{flex:1}.chev{flex:none}
 .wk-foco,.al-fb,.rpe,.sono,.cq{border-color:var(--line)}
 .cq.on{border-color:rgba(255,222,0,.28)}
 .now,.pcard.now{border-color:var(--acc-l);box-shadow:none}
+/* ZOOM NO IPHONE — não remover (conferido por testes/teclado.py)
+   campo com letra menor que 16px: o iPhone amplia a tela ao tocar e não volta. Toque duplo rápido nas séries: também amplia. */
+@media(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}}
+html,body,body *{touch-action:manipulation}
 /* ajuste do aparelho "Aumentar contraste" */
 @media(prefers-contrast:more){
   :root{--sec:#dcdce0;--mut:#cbcbd0;--ph:#b4b4ba;--line:rgba(237,237,237,.3);--line2:rgba(237,237,237,.5)}

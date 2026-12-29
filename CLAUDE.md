@@ -1,0 +1,17 @@
+# App Mantovani Team: regras de manutenção
+
+## Antes de TODA publicação
+1. Rode `python3 testes/teclado.py`. Só publique se todos os itens passarem.
+2. Suba o número da versão em `sw.js` (`const V`).
+3. Publique (push em `main`) só com o aval do Bruno.
+
+## Zoom e teclado ao marcar séries (não regredir)
+O Bruno já pediu esta correção mais de uma vez. Causas e regras:
+- **Letra menor que 16px em campo**: o iPhone amplia a tela ao tocar e não volta. Todo `input`, `select` e `textarea` tem 16px no toque.
+- **Toque duplo rápido**: `touch-action: manipulation` na página inteira.
+- **Tela recriada ao marcar a série**: com o teclado aberto, trocar o `innerHTML` remove o campo e a página pula. No treino use sempre `keepRender()`, que troca só o que mudou.
+- **Rolagem pelo app**: não usar `scrollTo`, `scrollBy` nem `scrollIntoView` ao marcar séries ou tocar nos campos de reps, kg e tempo.
+- **Foco**: nunca devolver o foco para um campo ao fechar folha ou vídeo, nem chamar `select()` em campo que já perdeu o foco. Isso reabre o teclado sozinho.
+- Não bloquear a ampliação com dois dedos no Android (acessibilidade).
+
+Mudou a tela de treino? Acrescente o caso novo em `testes/teclado.py`.
