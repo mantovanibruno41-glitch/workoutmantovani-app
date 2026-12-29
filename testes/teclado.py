@@ -70,6 +70,11 @@ with sync_playwright() as p:
     # com "Aumentar contraste" ligado no iPhone (o do Bruno usa), as linhas continuam suaves
     cx = b.new_context(viewport={'width': 393, 'height': 844}, contrast='more', service_workers='block'); g = cx.new_page(); g.add_init_script('window.__MOCK_TREINADOR=1'); g.goto(URL); g.wait_for_selector('.card'); g.wait_for_timeout(1500)
     al = g.evaluate("[...document.querySelectorAll('.card,.al-q,.al-fb,.btn.ghost')].map(e=>getComputedStyle(e).borderTopColor.match(/rgba\\(.*, ([\\d.]+)\\)/)).filter(Boolean).map(m=>+m[1])"); ok('linhas suaves com contraste aumentado', al and max(al) <= .15, al); cx.close()
+    # Início: logo, data e saudação alinhadas com o texto do cartão, nos dois modos; nada encavalado
+    for larg in (320, 393):
+        cx = b.new_context(viewport={'width': larg, 'height': 844}, has_touch=True, is_mobile=True, service_workers='block'); g = cx.new_page(); g.goto(URL); g.wait_for_selector('.h2-logo'); g.wait_for_timeout(2500)
+        x = g.evaluate("(()=>{const L=q=>document.querySelector(q).getBoundingClientRect();return [L('.h2-logo').left,L('.h2-date').left,L('.h2-hi').left,L('.hero h2').left,L('.h2-pf').left-L('.h2-logo').right,innerWidth-L('.h2-pf').right]})()")
+        ok(f'{larg}px: topo do Início alinhado com o cartão', max(x[:4]) - min(x[:4]) < 1 and x[4] >= 6 and x[5] >= 8, x); cx.close()
     # nada cortado na lateral, nos celulares pequenos e grandes
     for larg in (320, 375, 393, 430):
         for n in (3, 4):

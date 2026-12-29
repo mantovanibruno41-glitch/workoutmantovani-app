@@ -1273,6 +1273,14 @@ html,body,body *{touch-action:manipulation}
 @media(max-width:389px){.al-fb{font-size:13px;padding:0 14px;gap:6px}}
 @media(max-width:350px){.al-fx{grid-template-columns:repeat(2,minmax(max-content,1fr));gap:6px}.seg.s7{gap:6px}.seg.s7 button{font-size:13px}.al-fb{font-size:12px;padding:0 11px;gap:4px}}
 @media(min-width:700px){.al-fx{display:flex;flex-wrap:wrap}.al-fb{width:auto;justify-content:flex-start}}
+/* Início: logo maior; logo, data e saudação na mesma linha vertical do texto do cartão (20px + 1px de borda) */
+.hello2{padding-left:21px}
+.stats.s3:not(.kp) .stat:first-child{padding-left:20px;padding-right:8px}
+.h2-logo{height:50px;max-width:200px}
+.h2-top{margin-bottom:24px;gap:12px}
+@media(max-width:360px){.h2-logo{height:42px}}
+/* barra do presencial: colada no topo, cobre a área do relógio sem deixar um bloco vazio */
+.pres-bar{margin:calc(-1 * (env(safe-area-inset-top) + 24px)) -20px 24px;padding-left:20px;padding-right:20px}
 /* ajuste do aparelho "Aumentar contraste" */
 /* só o texto clareia. As linhas ficam quase iguais: o iPhone do Bruno usa este ajuste e ele quer linhas suaves */
 @media(prefers-contrast:more){
