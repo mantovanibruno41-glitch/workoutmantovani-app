@@ -67,6 +67,20 @@ with sync_playwright() as p:
     k(g, '[data-act=presIniciar]', 1300); k(g, '[data-act=start]', 1200); letras(g, 'treino presencial')
     q = '[data-f=kg][data-ei="0"][data-si="0"]'; g.tap(q); g.evaluate("s=>{window._c=document.querySelector(s);window._y=scrollY}", q); g.tap('.chk[data-ei="0"][data-si="0"]'); g.wait_for_timeout(600)
     ok('presencial: marcar série não recria nem rola a tela', g.evaluate("s=>document.querySelector(s)===window._c&&Math.abs(scrollY-window._y)<=1", q))
+    # com "Aumentar contraste" ligado no iPhone (o do Bruno usa), as linhas continuam suaves
+    cx = b.new_context(viewport={'width': 393, 'height': 844}, contrast='more', service_workers='block'); g = cx.new_page(); g.add_init_script('window.__MOCK_TREINADOR=1'); g.goto(URL); g.wait_for_selector('.card'); g.wait_for_timeout(1500)
+    al = g.evaluate("[...document.querySelectorAll('.card,.al-q,.al-fb,.btn.ghost')].map(e=>getComputedStyle(e).borderTopColor.match(/rgba\\(.*, ([\\d.]+)\\)/)).filter(Boolean).map(m=>+m[1])"); ok('linhas suaves com contraste aumentado', al and max(al) <= .15, al); cx.close()
+    # nada cortado na lateral, nos celulares pequenos e grandes
+    for larg in (320, 375, 393, 430):
+        for n in (3, 4):
+            cx = b.new_context(viewport={'width': larg, 'height': 844}, has_touch=True, is_mobile=True, service_workers='block', locale='pt-BR'); g = cx.new_page()
+            g.add_init_script(f'window.__MOCK_TREINADOR=1;window.__MOCK_MUITOS={n}'); g.goto(URL); g.wait_for_selector('.al-fx'); g.wait_for_timeout(2500)
+            fora = "s=>[...document.querySelectorAll(s)].filter(e=>{const r=e.getBoundingClientRect();return r.right>innerWidth-8||r.left<8||e.scrollWidth>e.clientWidth+1}).map(e=>e.textContent)"
+            x = g.evaluate(fora, '.al-fb'); ok(f'{larg}px, {n} filtros: todos inteiros na tela', g.locator('.al-fb').count() == n and not x, x)
+            if n == 3:
+                k(g, '[data-act=openAluno]', 1300); x = g.evaluate(fora, '.seg.s7 button'); linhas = g.evaluate("new Set([...document.querySelectorAll('.seg.s7 button')].map(e=>Math.round(e.getBoundingClientRect().top))).size")
+                ok(f'{larg}px: abas do aluno inteiras em 2 linhas', linhas == 2 and not x, (linhas, x))
+            ok(f'{larg}px, {n} filtros: página sem rolagem lateral', g.evaluate('document.documentElement.scrollWidth<=innerWidth')); cx.close()
     b.close()
 # regras fixas no código
 css = open(D + '/styles.css').read(); ok('regra dos 16px no CSS', 'textarea{font-size:16px!important}' in css); ok('regra do toque duplo no CSS', 'touch-action:manipulation}' in css.split('ZOOM NO IPHONE')[-1])

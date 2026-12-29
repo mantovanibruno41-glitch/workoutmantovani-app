@@ -15,3 +15,7 @@ O Bruno já pediu esta correção mais de uma vez. Causas e regras:
 - Não bloquear a ampliação com dois dedos no Android (acessibilidade).
 
 Mudou a tela de treino? Acrescente o caso novo em `testes/teclado.py`.
+
+## Linhas e telas do treinador
+- O iPhone do Bruno usa "Aumentar contraste" (`prefers-contrast: more`). Confira toda mudança visual também nesse modo: só o texto clareia, as linhas ficam suaves.
+- Filtros e abas nunca ficam cortados na lateral nem dependem de rolagem horizontal: quebram em linhas.

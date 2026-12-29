@@ -1260,9 +1260,22 @@ details summary>div:first-child{flex:1}.chev{flex:none}
    campo com letra menor que 16px: o iPhone amplia a tela ao tocar e não volta. Toque duplo rápido nas séries: também amplia. */
 @media(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}}
 html,body,body *{touch-action:manipulation}
+/* Alunos: filtros de alerta em grade, tudo à vista; número alinhado à direita */
+.al-fx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 16px;padding:0;overflow:visible}
+.al-fb{justify-content:space-between;width:100%;min-width:0;font-size:14px;white-space:nowrap}
+.al-fb:last-child:nth-child(odd){grid-column:1/-1}
+.al-fb b{color:var(--ink)}
+/* Aluno: sete abas em duas linhas cheias (4 + 3), sem rolagem lateral nem moldura em volta */
+.seg.s7{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;overflow:visible;border:0;-webkit-mask-image:none;mask-image:none}
+.seg.s7 button{grid-column:span 3;height:44px;min-height:44px;border-radius:22px;padding:0 2px;font-size:14px;white-space:nowrap}
+.seg.s7 button:nth-child(n+5){grid-column:span 4}
+.stats.kp.s3 .stat{padding-left:12px;padding-right:8px}
+@media(max-width:389px){.al-fb{font-size:13px;padding:0 14px;gap:6px}}
+@media(max-width:350px){.al-fx{grid-template-columns:repeat(2,minmax(max-content,1fr));gap:6px}.seg.s7{gap:6px}.seg.s7 button{font-size:13px}.al-fb{font-size:12px;padding:0 11px;gap:4px}}
+@media(min-width:700px){.al-fx{display:flex;flex-wrap:wrap}.al-fb{width:auto;justify-content:flex-start}}
 /* ajuste do aparelho "Aumentar contraste" */
+/* só o texto clareia. As linhas ficam quase iguais: o iPhone do Bruno usa este ajuste e ele quer linhas suaves */
 @media(prefers-contrast:more){
-  :root{--sec:#dcdce0;--mut:#cbcbd0;--ph:#b4b4ba;--line:rgba(237,237,237,.3);--line2:rgba(237,237,237,.5)}
-  .card,.pcard,.sr input,.sr .chk,.sr .n,.eh-r input,.cq{border-color:var(--line2)}
+  :root{--sec:#dcdce0;--mut:#cbcbd0;--ph:#b4b4ba;--line:rgba(237,237,237,.075);--line2:rgba(237,237,237,.14);--fio:rgba(237,237,237,.095);--fio-l:rgba(237,237,237,.06)}
 }
 @media(forced-colors:active){.btn,.card,.chk,.pcard{border:1px solid ButtonText}.tabs button.on{color:Highlight}}
