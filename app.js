@@ -504,7 +504,7 @@ function prevFor(name, hist) { const n = gk(name); for (const h of hist) { const
 const durPlano = p => Math.max(10, Math.round(p.ex.reduce((a, e) => a + spOf(e).length * ((num(e.rest) || 60) + 45), 0) / 60 / 5) * 5);
 /* ---------- capa do treino ----------
    A foto segue os músculos que mais recebem séries na ficha: mudou a ficha, muda a capa. */
-const CAPAS = {}; /* tema: arquivo em img/ */
+const CAPAS = { peito: 'capa-peito-1.webp', costas: 'capa-costas-1.webp', ombros: 'capa-ombros-1.webp', pernas: 'capa-pernas-1.webp', gluteos: 'capa-gluteos-1.webp' }; /* tema: arquivo em img/ (trocou a foto, troque o nome: o celular guarda a imagem pelo nome) */
 const TEMA = { 'Peito': 'peito', 'Tríceps': 'peito', 'Ombros': 'ombros', 'Costas': 'costas', 'Bíceps': 'costas', 'Trapézio': 'costas', 'Lombar': 'costas', 'Antebraço': 'costas', 'Quadríceps': 'pernas', 'Panturrilha': 'pernas', 'Adutores': 'pernas', 'Glúteos': 'gluteos', 'Posteriores': 'gluteos', 'Abdutores': 'gluteos' };
 const PRINCIPAL = new Set(['Peito', 'Costas', 'Ombros', 'Quadríceps', 'Glúteos', 'Posteriores']);
 function pesoGrupos(p) { const q = {}; p.ex.forEach(e => gruposDe(e).forEach((g, i) => { if (g !== 'Outros') q[g] = (q[g] || 0) + num(e.sets) * (i ? .5 : 1); })); return q; }
@@ -518,10 +518,10 @@ function capaFoto(p) {
   const e = p.ex.find(x => TEMA[gruposDe(x)[0]] === t && gifSrc(x) && !isVid(gifSrc(x))) || p.ex.find(x => gifSrc(x) && !isVid(gifSrc(x))); return e ? gifSrc(e) : '';
 }
 /* "Peito, ombro e tríceps" vira etiquetas; um foco como "Superiores I" fica em cima do nome e as etiquetas saem dos exercícios */
-function capaTexto(p, hoje) {
+function capaTexto(p) {
   const f = String(p.focus || '').trim(), partes = f.split(/\s*,\s*|\s+e\s+/i).map(x => x.trim()).filter(Boolean), M = x => x[0].toLocaleUpperCase('pt-BR') + x.slice(1);
-  if (partes.length > 1) return { olho: hoje ? 'Próximo treino' : '', chips: partes.map(M).slice(0, 5) };
-  return { olho: f || (hoje ? 'Próximo treino' : ''), chips: Object.entries(pesoGrupos(p)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]) };
+  if (partes.length > 1) return { olho: '', chips: partes.map(M).slice(0, 5) };
+  return { olho: f, chips: Object.entries(pesoGrupos(p)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]) };
 }
 function nextPlan() { if (!S.plans.length) return null; const last = S.history[0]; const i = last ? S.plans.findIndex(p => p.id === last.planId) : -1; return S.plans[(i + 1) % S.plans.length]; }
 function prog(a) { let d = 0, t = 0; a.ex.forEach(e => { if (e.pulado) return; e.sets.forEach(s => { t++; if (s.done) d++; }); }); return { d, t }; }
@@ -1870,7 +1870,7 @@ const A = {
   libVolta: async d => { try { const r = await ok(sb.from('exercicios_lib').update({ excluido: false, oculto: false, atualizado_em: new Date().toISOString() }).eq('id', d.id).select().single()); LIBX = LIBX.filter(x => x.id !== r.id).concat([r]); Object.keys(libCache).forEach(k => delete libCache[k]); render(); toast(`${U(r.nome || '')} voltou para a biblioteca.`); A.libExcluidos(); } catch (e) { toast('Não consegui restaurar: ' + errMsg(e)); } },
   libExcluirOk: async () => { if (ui.lb && ui.lb.base) { await libGravar({ excluido: true }); toast('Exercício excluído da biblioteca.'); return; } try { await ok(sb.from('exercicios_lib').delete().eq('id', ui.lb.id)); LIBX = LIBX.filter(x => x.id !== ui.lb.id); ui.lb = null; closeSheet(); render(); toast('Exercício excluído.'); } catch (e) { toast('Não consegui excluir: ' + errMsg(e)); } },
   verPlano: d => {
-    const p = S.plans.find(x => x.id === d.id); if (!p) return; const np = nextPlan(), { olho, chips } = capaTexto(p, np && np.id === p.id), foto = capaFoto(p), ns = totalSets(p);
+    const p = S.plans.find(x => x.id === d.id); if (!p) return; const { olho, chips } = capaTexto(p), foto = capaFoto(p), ns = totalSets(p);
     const reps = e => { const r = spOf(e).map(x => String(x.reps || '').trim()).filter(Boolean); return !r.length ? '' : r.every(x => x === r[0]) ? r[0] : r.join(', '); };
     sheet(`<div class="capa">${foto ? `<img class="capa-f" src="${esc(foto)}" alt="">` : ''}<button class="capa-x" data-act="close" aria-label="Voltar">${I('voltar', 22)}</button>
       <div class="capa-t">${olho ? `<p class="capa-o">${esc(olho)}</p>` : ''}<h2 class="dsp">${esc(p.name)}</h2>${chips.length ? `<ul class="capa-c" aria-label="Músculos do treino">${chips.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</div></div>

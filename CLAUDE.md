@@ -1,7 +1,7 @@
 # App Mantovani Team: regras de manutenção
 
 ## Antes de TODA publicação
-1. Rode `python3 testes/teclado.py`. Só publique se todos os itens passarem.
+1. Se a mudança puder afetar zoom, teclado, rolagem ou a tela de treino, rode `python3 testes/teclado.py` e só publique se todos os itens passarem. Em mudança que não toca nisso (texto, foto, cor), não precisa (pedido do Bruno em 29/12/2026).
 2. Suba o número da versão em `sw.js` (`const V`).
 3. Publique (push em `main`) só com o aval do Bruno.
 
