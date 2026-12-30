@@ -884,7 +884,7 @@ button.mx-i:active{background:var(--s3)}
 .pres-bar .link{margin-left:auto;min-height:36px;padding:0 4px;color:var(--ink);font-weight:600}
 .pres .tabs [data-v=duvidas],.pres .tabs [data-v=cardio],.pres [data-act=tab][data-v=perfil],.pres [data-act=evo][data-v=fotos],.pres [data-act=evo][data-v=medidas]{display:none}
 .pres .tabs .in{grid-template-columns:repeat(3,1fr)}
-body.pres.wk-on .wk-mini{top:52px}
+body.pres.wk-on .wk-mini{top:60px}
 .aj-b{flex:none;align-self:flex-start}
 .aj-q{display:flex;gap:16px;margin:8px 0 0}
 .aj-q .link{min-height:40px;padding:0 4px;font-weight:600}
