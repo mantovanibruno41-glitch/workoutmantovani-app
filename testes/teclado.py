@@ -146,6 +146,13 @@ with sync_playwright() as p:
     if not g.query_selector('#abreAj'): g.evaluate("(()=>{const b=document.createElement('button');b.dataset.act='ajAbrir';b.dataset.ei='2';b.id='abreAj';document.querySelector('#main').appendChild(b)})()")
     k(g, '#abreAj', 700); ok('ajustar: reabre com o descanso de cada série', g.evaluate("[...document.querySelectorAll('[data-aj=rest]')].map(i=>i.value)") == ['60', '90', '120'])
     k(g, '[data-act=ajSalvar][data-ficha="1"]', 1200); f = ficha(); ok('ajustar e salvar: ficha guarda o descanso por série', [str(x.get('rest') or f['rest']) for x in f['sp']] == ['60', '90', '120'] and len(f['sp']) == 3 and f['sp'][2]['m'] == 'drop', f)
+    # Tempo (s) mudado na própria série vai para a ficha, sem mexer no resto
+    fe = lambda n: g.evaluate("n=>JSON.parse(JSON.stringify(__DB.planos[0].dados.planos.find(p=>p.id==='pA').ex[n]))", n)
+    troca = lambda s, v: g.evaluate("([s,v])=>{const i=document.querySelector(s);i.focus();i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur()}", [s, v])
+    a0 = fe(3); troca('[data-f=rest][data-ei="3"][data-si="1"]', '150'); troca('[data-f=rest][data-ei="3"][data-si="2"]', '45'); g.wait_for_timeout(900); f = fe(3)
+    ok('presencial: tempo mudado na série vai para a ficha', [int(x.get('rest') or f['rest']) for x in f['sp']] == [60, 150, 45] and [(x['reps'], x['kg'], x['m']) for x in f['sp']] == [(x['reps'], x['kg'], x['m']) for x in a0['sp']], f)
+    k(g, '[data-act=ajMais][data-ei="4"]', 400); a0 = fe(4); troca('[data-f=rest][data-ei="4"][data-si="4"]', '200'); g.wait_for_timeout(700); ok('presencial: série extra do dia não muda a ficha', fe(4) == a0, fe(4))
+    g.evaluate("(()=>{window._up=__DB.planos[0];__DB.planos[0].dados.planos.find(p=>p.id==='pA').ex[5].name='OUTRO NOME'})()"); troca('[data-f=rest][data-ei="5"][data-si="0"]', '70'); g.wait_for_timeout(700); ok('presencial: exercício que não está na ficha não quebra nada', fe(5).get('rest') == 45, fe(5)); g.evaluate("__DB.planos[0].dados.planos.find(p=>p.id==='pA').ex[5].name='Panturrilha em pé'")
     muda('[data-f=reps][data-ei="2"][data-si="1"]', '10'); k(g, '.chk[data-ei="2"][data-si="1"]', 500); x = g.evaluate("document.querySelector('#restT').textContent"); ok('o cronômetro usa o descanso da série', x in ('1:30', '1:29'), x)
     # com "Aumentar contraste" ligado no iPhone (o do Bruno usa), as linhas continuam suaves
     cx = b.new_context(viewport={'width': 393, 'height': 844}, contrast='more', service_workers='block'); g = cx.new_page(); g.add_init_script('window.__MOCK_TREINADOR=1'); g.goto(URL); g.wait_for_selector('.card'); g.wait_for_timeout(1500)

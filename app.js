@@ -825,13 +825,34 @@ function fxSheet(keep) {
   if (sc) $('.panel').scrollTop = sc;
 }
 /* lê a ficha atual no servidor, aplica a mudança e grava, para não desfazer o que mudou em outro aparelho */
-async function fxGrava(muda) {
-  const aid = ME.presencial ? ME.aluno.id : T.cur.aluno.id;
+async function fxGrava(muda, aid = ME.presencial ? ME.aluno.id : T.cur.aluno.id) {
   if (!ME.presencial) { clearTimeout(plT); if (ui.saving === 'Salvando…') await pushPlanos(); }
   const l = await ok(sb.from('planos').select('dados').eq('aluno_id', aid).maybeSingle()), dados = (l && l.dados) || { meta: 4, planos: [] }; dados.planos = dados.planos || []; muda(dados);
   escritaLocal = Date.now(); await ok(sb.from('planos').upsert({ aluno_id: aid, dados, atualizado_em: new Date().toISOString() }));
   if (T.cur && T.cur.aluno.id === aid) T.cur.dados = dados;
-  if (ME.presencial) { S.plans = dados.planos.slice().sort(byName); planoJson = planoChave(dados); saveSnap(); }
+  if (ME.presencial && ME.aluno && ME.aluno.id === aid) { S.plans = dados.planos.slice().sort(byName); planoJson = planoChave(dados); saveSnap(); }
+}
+/* presencial: o Tempo (s) mudado na série vai sozinho para a ficha e vale no próximo treino. Só o descanso muda, série por série.
+   s.re marca o que falta salvar: sem internet, tenta de novo na próxima mudança e ao concluir o treino. */
+let tempoFila = Promise.resolve();
+function salvaTempos(a = S.active) {
+  if (!ME.presencial || !a || !a.planId) return; const aid = ME.aluno.id;
+  tempoFila = tempoFila.then(async () => {
+    const M2 = []; a.ex.forEach(e => e.sets.forEach((x, si) => { if (x.re) M2.push({ e, x, si, v: dscSerie(e, x) }); })); if (!M2.length) return;
+    let n = 0;
+    try {
+      await fxGrava(dados => {
+        const p = dados.planos.find(x => x.id === a.planId); if (!p) return;
+        [...new Set(M2.map(m => m.e))].forEach(e => {
+          const fx = (p.ex || []).find(x => gk(x.name) === gk(e.name)); if (!fx) return; const tinha = Array.isArray(fx.sp) && fx.sp.length, sp = spOf(fx), seg = sp.map(x => dscSerie(fx, x));
+          M2.filter(m => m.e === e && m.si < seg.length).forEach(m => { seg[m.si] = m.v; n++; });
+          fx.rest = descMaisUsado(seg); fx.sp = sp.map((x, i) => { const { rest: _, ...o } = x; return seg[i] === fx.rest ? o : { ...o, rest: String(seg[i]) }; }); if (!tinha) syncSp(fx);
+        });
+      }, aid);
+      M2.forEach(m => { if (dscSerie(m.e, m.x) === m.v) delete m.x.re; }); if (S.active === a) saveEstado();
+      if (n) toast('Tempo salvo para o próximo treino.');
+    } catch (er) { toast('O tempo vale neste treino, mas não consegui salvar na ficha. Tento de novo ao concluir.'); }
+  });
 }
 function calcPRs(H) { const best = {}; H.slice().sort((a, b) => a.start - b.start).forEach(h => { let n = 0, top = null; h.ex.forEach(e => { const k = gk(e.name), m = Math.max(0, ...e.sets.map(s => num(s.kg))); if (k in best && m > best[k]) { n++; const d = m - best[k]; if (!top || d / Math.max(1, best[k]) > top.r) top = { n: e.name, kg: m, r: d / Math.max(1, best[k]) }; } if (!(k in best) || m > best[k]) best[k] = m; }); h.prs = n; h.prTop = top; }); }
 function fotoSeg() { const b = (v, l) => `<button class="${ui.ftab === v ? 'on' : ''}" aria-pressed="${ui.ftab === v}" data-act="ftab" data-v="${v}">${l}</button>`; return `<div class="seg" role="group" aria-label="Fotos ou medidas">${b('fotos', 'Fotos')}${b('medidas', 'Medidas')}</div>`; }
@@ -1355,6 +1376,7 @@ function notaDoTreino(nome) {
 async function finish() {
   const a = S.active, ex = a.ex.map(e => ({ ...notaDoTreino(e.name), name: UP(e.name), g: e.g || grupoDe(e.name, ''), ...(e.g2 ? { g2: e.g2 } : {}), sets: e.sets.filter(s => s.done).map(s => { const o = { kg: num(s.kg), reps: num(s.reps) }; if (s.m && s.m !== 'normal') { o.m = s.m; if (s.md) o.md = s.md; if (String(s.m).startsWith('c_')) o.mn = mNome(s); } if (ME.presencial) { if (s.meta) o.mt = s.meta; o.dsc = dscSerie(e, s); } return o; }) })).filter(e => e.sets.length);
   if (!ex.length) { sheet(`<h2>Nenhuma série concluída</h2><p class="muted">Toque em concluir em cada série feita antes de finalizar.</p><div class="stack"><button class="btn pri" data-act="close">Voltar ao treino</button><button class="btn danger" data-act="discard">Descartar treino</button></div>`); return; }
+  salvaTempos(a);
   const prs = []; ex.forEach(e => { let old = 0, seen = false; S.history.forEach(h => h.ex.forEach(x => { if (gk(x.name) === gk(e.name)) { seen = true; x.sets.forEach(s => old = Math.max(old, num(s.kg))); } })); const m = Math.max(...e.sets.map(s => s.kg)); if (seen && m > old) prs.push({ n: U(e.name), kg: m, d: m - old }); });
   const ant = S.history.find(x => (a.planId && x.planId === a.planId) || gk(x.name) === gk(a.name));
   const row = { id: uuid(), aluno_id: ME.aluno.id, plano_id: a.planId, nome: a.name, inicio: new Date(a.start).toISOString(), fim: new Date(a.start + duracao(a)).toISOString(), exercicios: ex, volume: 0, recordes: prs.length };
@@ -2130,7 +2152,7 @@ document.addEventListener('input', e => {
     else { ui.aj.sets[+d.si][d.aj] = t.value; if (d.aj === 'rest') { const v = ui.aj.sets.map(x => x.rest), c = document.querySelector('[data-aj=todas]'); ui.aj.rest = v.every(x => x === v[0]) ? v[0] : ''; if (c) c.value = ui.aj.rest; } } return; }
   if (d.eh && ui.edH) { const st = ui.edH.ex[+d.ei].sets[+d.si]; st[d.eh] = t.value; if (d.eh === 'm') { if (String(t.value).startsWith('c_')) st.mn = mName(t.value); else delete st.mn; t.classList.toggle('on', t.value !== 'normal'); } return; }
   if (d.note != null && ME.role === 'aluno') { const k = gk(d.note); const n = S.notes[k] = S.notes[k] || {}; n[d.nf] = t.value; if (!Object.values(n).some(v => v && v.trim())) delete S.notes[k]; notasPend[k] = S.notes[k] ? { ...S.notes[k] } : null; saveEstado(); }
-  else if (d.f && S.active) { const e = S.active.ex[d.ei]; e.sets[d.si][d.f] = t.value; if (!e.sets[d.si].done) usaEx(e); saveEstado(); }
+  else if (d.f && S.active) { const e = S.active.ex[d.ei]; e.sets[d.si][d.f] = t.value; if (d.f === 'rest' && ME.presencial) e.sets[d.si].re = 1; if (!e.sets[d.si].done) usaEx(e); saveEstado(); }
   else if (d.pp) { const p = curPlan(); if (p) { p[d.pp] = t.value; savePlanos(); } }
   else if (d.ps) { const p = curPlan(); if (p) { const ex = p.ex[+d.xi]; if (!Array.isArray(ex.sp) || !ex.sp.length) ex.sp = spOf(ex).map(x => ({ ...x })); const row = ex.sp[+d.si]; if (d.ps === 'm' && t.value === '__novo') { t.value = row.m || 'normal'; ui.mxAlvo = { xi: +d.xi, si: +d.si }; ui.mxEd = { nome: '', descricao: '' }; return mxSheet(); } row[d.ps] = t.value; if (d.ps === 'm' && t.value === 'normal') row.md = ''; syncSp(ex); savePlanos(); if (d.ps === 'm') keepRender(); } }
   else if (d.pe) { const p = curPlan(); if (p) { const k = d.pe, ex = p.ex[+d.xi]; if (k === 'name') { const sg = $('#sug' + d.xi); if (sg) { const h = sugHTML(d.xi, t.value); sg.innerHTML = h; sg.hidden = !h || !t.value.trim(); if (!sg.hidden) sugCabe(t); } } ex[k] = k === 'sets' || k === 'rest' ? num(t.value) : k === 'mAll' ? t.value === '1' : t.value; if (k === 'rest' && Array.isArray(ex.sp)) { ex.sp.forEach(x => delete x.rest); const nt = document.querySelector(`[data-dsp="${d.xi}"]`); if (nt) nt.remove(); } savePlanos(); if (k === 'name') { const img = t.closest('.exe').querySelector('.mini-gif'); if (img && !okUrl(ex.gif)) { const src = gifSrc(ex); img.firstElementChild.outerHTML = src ? `<img src="${esc(src)}" alt="">` : '<div class="ph">sem GIF</div>'; } } } }
@@ -2139,6 +2161,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (CH.onChange(t) || X.onChange(t) || M.onChange(t)) return;
+  if (t.dataset && t.dataset.f === 'rest') return salvaTempos();
   if (t.dataset && t.dataset.pref && ME.aluno) { S.prefs = { ...(S.prefs || {}), [t.dataset.pref]: t.checked }; try { await ok(sb.from('aluno_estado').upsert({ aluno_id: ME.aluno.id, prefs: S.prefs })); toast(t.checked ? 'Aviso ligado.' : 'Aviso desligado.'); } catch (err) { t.checked = !t.checked; S.prefs[t.dataset.pref] = t.checked; toast('Não foi possível salvar: ' + errMsg(err)); } return; }
   if (t.dataset && t.dataset.pe === 'name') agendaSinc(900);
   /* grupos trocados na ficha: viram o cadastro do exercício na biblioteca, que vale para o volume semanal de todos os alunos */
