@@ -75,6 +75,7 @@ with sync_playwright() as p:
     marca(3, 0); x = ler(); ok('fora da ordem: descanso e próxima série do exercício feito', x['on'] and x['ex'] == nome(3) and x['tx'].startswith('Série 2') and x['cur'] == 3 and abs(x['s'] - seg(3)) <= 2, x)
     marca(1, 0); x = ler(); ok('trocou de exercício: o descanso passa a ser do novo', x['ex'] == nome(1) and x['cur'] == 1 and abs(x['s'] - seg(1)) <= 2, x)
     g.evaluate("(()=>{const i=document.querySelector(`[data-f=kg][data-ei='2'][data-si='0']`);i.value='33';i.dispatchEvent(new Event('input',{bubbles:true}))})()"); g.wait_for_timeout(500); x = ler(); ok('digitou a carga em outro exercício: a próxima série acompanha', x['ex'] == nome(2) and '33 kg' in x['tx'], x)
+    x = g.evaluate("(()=>{const r=document.querySelector('#rest');return {h:r.offsetHeight,b:[...r.querySelectorAll('.btn')].map(b=>Math.min(b.offsetWidth,b.offsetHeight))}})()"); ok('descanso compacto, com botões de 44px', x['h'] <= 76 and min(x['b']) >= 44, x)
     k(g, '.chk[data-ei="1"][data-si="0"]', 500); ok('desmarcar a série encerra o descanso dela', not ler()['on'], ler())
     for i in range(q): marca(U, i)
     x = ler(); ok('terminou o último da ficha: descansa e volta ao que ficou para trás', x['on'] and x['ex'] == nome(0) and x['cur'] == 0, x)

@@ -1832,7 +1832,7 @@ const A = {
     toast('Imagem salva. Poste nos Stories marcando @workoutmantovani');
   },
   dscX: () => { try { localStorage.setItem('mt:dsc-x', '1'); } catch (e) { } keepRender(); },
-  restAdd: d => { if (!rest) return; rest.end += +d.v * 1000; rest.total = Math.max(rest.total + +d.v, 1); tick(); if (rest.end - Date.now() < 2500) dscCancela(); else dscAgenda(); },
+  restAdd: d => { if (!rest) return; if (!rest) return; rest.end += +d.v * 1000; rest.total = Math.max(rest.total + +d.v, 1); tick(); if (rest.end - Date.now() < 2500) dscCancela(); else dscAgenda(); },
   restSkip: () => { rest = null; dscCancela(); tick(); },
   hm: d => { ui.hm = d.v; render(); },
   cstMes: () => { ui.cstMes = !ui.cstMes; keepRender(); },

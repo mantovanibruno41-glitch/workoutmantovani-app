@@ -953,20 +953,21 @@ body.pres.wk-on .wk-mini{top:52px}
 .sr.done input{background:var(--s1);border-color:transparent}
 .sr .chk{background:var(--s2)}
 /* descanso */
-#rest{padding:16px 16px 14px;background:var(--s1);border-color:var(--line2);box-shadow:var(--float)}
-#rest .r1{align-items:flex-end}
-#rest .r1t{margin-right:auto}
-#restT{font-size:44px;line-height:1;margin-top:4px}
-#rest .r-pula{min-width:96px;height:44px}
-#rest .bar{margin-top:14px;height:4px}
-#rest .r2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
-.ex-bl{margin:4px 0 0;font-size:14px;line-height:20px;color:var(--ink);font-weight:500}
-#rest .r2t{min-width:0;display:grid}
-#restN,#restX{font-size:13px;line-height:18px;color:var(--sec);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* descanso em uma linha: tempo e próxima série à esquerda, botões à direita, progresso na borda de baixo */
+#rest{padding:8px 8px 11px 14px;overflow:hidden;background:var(--s1);border-color:var(--line2);box-shadow:var(--float)}
+#rest .r1{gap:6px}
+#rest .r1t{flex:1;min-width:0;display:grid;gap:2px}
+#rest .r1a{display:flex;align-items:baseline;gap:8px;min-width:0}
+#restT{flex:none;font-size:26px;line-height:28px;margin:0}
+#restN,#restX{font-size:13px;line-height:16px;color:var(--sec);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #restX{color:var(--ink);font-weight:600}
-#rest .r2b{display:flex;gap:8px;flex:none}
-#rest .r2b .btn{min-width:64px}
-#rest.fim .r2,#rest.fim .r-pula{display:none}
+#rest .small{min-width:44px;padding:0 8px}
+#rest .r-pula{min-width:60px;height:44px;padding:0 10px}
+#rest .bar{position:absolute;left:0;right:0;bottom:0;margin:0;height:3px;border-radius:0}
+#rest.fim #restT{font-size:20px;line-height:24px}
+#rest.fim #restX{color:var(--acc-ink)}
+#rest.fim #restN,#rest.fim .r-pula{display:none}
+.ex-bl{margin:4px 0 0;font-size:14px;line-height:20px;color:var(--ink);font-weight:500}
 #rest .r-pula{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
 /* perfil */
 .pf-id{display:flex;align-items:center;gap:16px;margin:8px 0 20px}
