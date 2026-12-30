@@ -2168,7 +2168,7 @@ document.addEventListener('keydown', e => { if (CH.onKey(e)) return; if (e.key =
 /* teclado do celular: guarda a altura do teclado e da área visível para a folha e a lista de sugestões não ficarem embaixo dele */
 function vvAjusta() {
   const v = window.visualViewport; if (!v) return; const r = document.documentElement.style;
-  const kb = Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop)); r.setProperty('--kb', (kb > 60 ? kb : 0) + 'px'); r.setProperty('--vvh', Math.round(v.height) + 'px');
+  const kb = Math.max(0, Math.round((rolaTela ? rolaTela.t.getBoundingClientRect().bottom : window.innerHeight) - v.height - v.offsetTop)); r.setProperty('--kb', (kb > 60 ? kb : 0) + 'px'); r.setProperty('--vvh', Math.round(v.height) + 'px');
   const a = document.activeElement; if (a && a.matches && a.matches('.ex-name')) sugCabe(a);
 }
 if (window.visualViewport) { visualViewport.addEventListener('resize', vvAjusta); visualViewport.addEventListener('scroll', vvAjusta); }

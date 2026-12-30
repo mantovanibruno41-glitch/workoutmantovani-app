@@ -1176,6 +1176,13 @@ input,select,textarea,.btn,.link,.clock,.big,.big small,.stat .big,.stat .big sm
 html.rola,html.rola body{height:100%;min-height:0;overflow:hidden}
 html.rola #tela{position:fixed;inset:0;overflow:hidden auto;overscroll-behavior:contain}
 @media(min-width:1024px){html.rola body.wide #tela{left:256px}}
+/* app instalado no iPhone: com a página parada, o sistema mede a tela sem a faixa da barra de status e tudo que é fixo termina antes da borda.
+   100% é a altura que ele mediu e 100vh a altura real: a diferença (zero quando mede certo) leva o rodapé até a borda. Só no app instalado: no Safari 100vh inclui a barra do navegador. */
+@supports(-webkit-touch-callout:none){@media(display-mode:standalone){
+html.rola,html.rola body{height:100vh}
+html.rola #tela,html.rola .tabs,html.rola #sheet,html.rola #relVisor,html.rola .gz,html.rola .ab,html.rola body.wide #side{bottom:calc(100% - 100vh)}
+html.rola #rest{bottom:calc(env(safe-area-inset-bottom) + 76px + 100% - 100vh)}
+}}
 
 /* anotação do exercício dentro do histórico */
 .exr-nota{font-size:13px;line-height:18px;color:var(--sec);white-space:pre-line;padding:0 0 8px 28px}
@@ -1287,7 +1294,7 @@ html,body,body *{touch-action:manipulation}
 /* barra do presencial: colada no topo, cobre a área do relógio sem deixar um bloco vazio */
 .pres-bar{margin:calc(-1 * (env(safe-area-inset-top) + 24px)) -20px 24px;padding-left:20px;padding-right:20px}
 /* capa do treino: tela cheia, foto no topo, resumo em três números, lista e botão fixo */
-#sheet .panel:has(.capa){height:100dvh;max-height:100dvh;padding:0;border:0;border-radius:0;background:var(--deep)}
+#sheet .panel:has(.capa){height:100%;max-height:100%;padding:0;border:0;border-radius:0;background:var(--deep)}
 #sheet .panel:has(.capa)::before{display:none}
 .capa{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:calc(env(safe-area-inset-top) + 372px);overflow:hidden;background:var(--s1)}
 .capa-f{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
