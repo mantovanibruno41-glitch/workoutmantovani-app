@@ -173,7 +173,7 @@ function closeSheet() {
   new MutationObserver(() => {
     if (!s.hidden) nome();
     if (aberta === !s.hidden) return; aberta = !s.hidden;
-    ['#main', '#tabs', '#side', '#rest'].forEach(q => { const x = $(q); if (x) x.inert = aberta; });
+    ['#tela', '#main', '#tabs', '#side', '#rest'].forEach(q => { const x = $(q); if (x) x.inert = aberta; });
     if (aberta) { if (!s.contains(document.activeElement)) soltaTeclado(); if (!s.contains(document.activeElement)) p.focus({ preventScroll: true }); }
     else if (de && de.isConnected && !de.matches(CAMPO_TEXTO) && (document.activeElement === document.body || s.contains(document.activeElement))) de.focus({ preventScroll: true });
   }).observe(s, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
@@ -502,7 +502,10 @@ const valida = s => !AQUEC.includes(s.m);
 const vol = h => Math.round(h.ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + (valida(s) ? num(s.kg) * num(s.reps) : 0), 0), 0));
 const nSets = h => h.ex.reduce((a, e) => a + e.sets.filter(valida).length, 0);
 function prevFor(name, hist) { const n = gk(name); for (const h of hist) { const e = h.ex.find(x => gk(x.name) === n); if (e && e.sets.length) return e.sets; } return null; }
-const durPlano = p => Math.max(10, Math.round(p.ex.reduce((a, e) => a + spOf(e).length * ((num(e.rest) || 60) + 45), 0) / 60 / 5) * 5);
+const durPlano = p => Math.max(10, Math.round(p.ex.reduce((a, e) => a + spOf(e).reduce((b, x) => b + dscSerie(e, x) + 45, 0), 0) / 60 / 5) * 5);
+/* descanso depois da série: o dela, se tiver, ou o do exercício */
+const dscSerie = (e, x) => num(x && x.rest) || num(e.rest) || 60;
+const dscTexto = (e, sets) => { const v = sets.map(x => dscSerie(e, x)), a = Math.min(...v), b = Math.max(...v); return a === b ? a + 's' : `${a} a ${b}s`; };
 /* ---------- capa do treino ----------
    A foto segue o primeiro músculo do foco escrito na ficha ("Ombro, peito e tríceps" = ombros). Sem músculo no foco
    ("Superiores I"), segue os músculos que mais recebem séries. */
@@ -668,6 +671,15 @@ function gifBlock(ex) {
   const src = gifSrc(ex); if (!src) return ''; const k = gk(ex.name), min = GMIN.has(k), ic = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   return `<div class="gif${min ? ' min' : ''}" data-src="${esc(src)}" style="--ar:${GAR.get(src) || '3/2'}"><div class="gif-m" data-act="gifZoom" data-src="${esc(src)}" data-nome="${esc(U(ex.name))}" data-gr="${esc(gruposDe(ex).join('|'))}">${isVid(src) ? `<video src="${esc(src)}" autoplay loop muted playsinline preload="auto" aria-label="Execução de ${esc(ex.name)}"></video>` : `<img src="${esc(src)}" alt="Execução de ${esc(ex.name)}" loading="lazy">`}</div><div class="gif-b"><button class="gif-z" data-act="gifZoom" data-src="${esc(src)}" aria-label="Ampliar execução de ${esc(ex.name)}">${ic('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>')}</button><button class="gif-t" data-act="gifMin" data-k="${esc(k)}" aria-expanded="${!min}" aria-label="Mostrar ou recolher a execução de ${esc(ex.name)}"><span>Ver execução</span>${ic('<path d="m6 15 6-6 6 6"/>')}</button></div></div>`;
 }
+/* rolagem no celular: quem rola é #tela, não a página. Menu, cronômetro e topo ficam fora da área que rola.
+   Com a página rolando, o iPhone soltava o que é position:fixed depois do teclado e o menu subia para o meio da tela.
+   scrollTo, scrollBy e scrollY continuam valendo no app inteiro: aqui passam a falar com #tela. */
+const rolaTela = (() => {
+  const t = document.getElementById('tela'); if (!t || !matchMedia('(pointer: coarse)').matches) return null;
+  const janela = window.scrollTo.bind(window); document.documentElement.classList.add('rola');
+  window.scrollTo = (...a) => t.scrollTo(...a); window.scrollBy = (...a) => t.scrollBy(...a); Object.defineProperty(window, 'scrollY', { configurable: true, get: () => t.scrollTop });
+  return { t, janela };
+})();
 let CUR = null;
 /* Próxima série ("exercício:série") a partir do que o aluno está fazendo, não da ordem da ficha. Usada no descanso, no realce e na notificação.
    Exercício atual: o que está aberto no modo foco ou o último em que marcou série ou mexeu em reps/kg (e.uEm). Terminou? Segue para o próximo pendente e, no fim, volta aos que ficaram para trás. */
@@ -726,7 +738,7 @@ function sugCarga(e, prev) {
 function exCard(e, ei) {
   if (e.pulado) return `<section class="card ex pulado"><div class="ex-h" style="margin-bottom:0"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3 aria-level="2">${esc(U(e.name))}</h3><p class="muted sm">Pulado neste treino</p></div><button class="btn ghost small" data-act="exVoltar" data-ei="${ei}">Desfazer</button></div></section>`;
   const prev = prevFor(e.name, S.history), all = e.sets.length && e.sets.every(s => s.done), bk = melhores()[gk(e.name)], bl = blocos(S.active.ex)[ei];
-  return `<section class="card ex${all ? ' complete' : ''}" data-exi="${ei}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3 aria-level="2">${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps${bl && ei !== bl.ult ? '' : ` · descanso ${num(e.rest)}s${bl ? ` no fim do ${bl.nome.toLowerCase()}` : ''}`}</p>${bl && ei !== bl.ult ? `<p class="ex-bl">${esc(textoBloco(bl, ei, S.active.ex))}</p>` : ''}</div>${ME.presencial ? `<button class="icon ex-mais" data-act="prMenu" data-ei="${ei}" aria-haspopup="dialog" aria-label="Opções de ${esc(U(e.name))}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>` : ''}</div>
+  return `<section class="card ex${all ? ' complete' : ''}" data-exi="${ei}"><div class="ex-h"><span class="exnum">${String(ei + 1).padStart(2, '0')}</span><div style="flex:1"><h3 aria-level="2">${esc(U(e.name))}</h3><p class="muted sm">${e.sets.length} × ${esc(e.reps)} reps${bl && ei !== bl.ult ? '' : ` · descanso ${dscTexto(e, bl ? e.sets.slice(-1) : e.sets)}${bl ? ` no fim do ${bl.nome.toLowerCase()}` : ''}`}</p>${bl && ei !== bl.ult ? `<p class="ex-bl">${esc(textoBloco(bl, ei, S.active.ex))}</p>` : ''}</div>${ME.presencial ? `<button class="icon ex-mais" data-act="prMenu" data-ei="${ei}" aria-haspopup="dialog" aria-label="Opções de ${esc(U(e.name))}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/></svg></button>` : ''}</div>
   ${(() => { const sg = sugCarga(e, prev); return sg ? `<div class="sugc"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>Você fez o máximo de repetições em todas as séries. Suba <b>+${fmt(sg.inc)} kg</b>.</span><button class="btn small" data-act="sugAplica" data-ei="${ei}" data-inc="${sg.inc}">Aplicar</button></div>` : ''; })()}
   ${gifBlock(e)}${notesBox(e)}
   <div class="sr hd${ME.presencial ? ' tr' : ''}"><span>Série</span><span>Anterior</span><span>Reps</span><span>kg</span>${ME.presencial ? '<span>Tempo (s)</span>' : ''}<span></span></div>
@@ -922,7 +934,7 @@ function vPlanEdit() {
     <div class="spt"><div class="sp-h"><span>Série</span><span>Reps</span><span>kg</span><span>Método</span></div>
     ${spOf(e).map((x, si) => `<div class="sp-r"><b>${si + 1}</b><input value="${esc(x.reps)}" data-ps="reps" data-xi="${xi}" data-si="${si}" aria-label="Reps da série ${si + 1}" placeholder="10"><input inputmode="decimal" value="${esc(x.kg || '')}" data-ps="kg" data-xi="${xi}" data-si="${si}" aria-label="Carga da série ${si + 1}" placeholder="kg"><select data-ps="m" data-xi="${xi}" data-si="${si}" aria-label="Método da série ${si + 1}">${methodOpts(x.m)}</select>${x.m && x.m !== 'normal' ? `<input class="sp-md" value="${esc(x.md || '')}" data-ps="md" data-xi="${xi}" data-si="${si}" placeholder="Detalhe do método (ex.: 2 drops de 20%)">` : ''}</div>`).join('')}
     <div class="ex-f"><button class="link" data-act="spAdd" data-xi="${xi}">Adicionar série</button>${spOf(e).length > 1 ? `<button class="link mute" data-act="spDel" data-xi="${xi}">Remover série</button>` : ''}</div></div>
-    <label class="f">Descanso entre séries (segundos)<input inputmode="numeric" value="${esc(e.rest)}" data-pe="rest" data-xi="${xi}"></label>
+    <label class="f">Descanso entre séries (segundos)<input inputmode="numeric" value="${esc(e.rest)}" data-pe="rest" data-xi="${xi}"></label>${spOf(e).some(x => num(x.rest)) ? `<p class="note" data-dsp="${xi}">Por série: ${spOf(e).map(x => dscSerie(e, x)).join(', ')} s. Mudar aqui vale para todas.</p>` : ''}
     ${(() => { const L = gruposLib(e.name), g1 = L ? L[0] : e.g, g2 = L ? (L[1] || '') : e.g2; return `<div class="g2f"><label class="f">Grupo muscular<select data-pe="g" data-xi="${xi}">${grupoOpts(e.name, g1)}</select></label><label class="f">2º grupo (opcional)<select data-pe="g2" data-xi="${xi}">${g2Opts(g2)}</select></label></div><p class="note g-nota">Ao trocar os grupos, o exercício passa a contar para eles no volume semanal de todos os alunos.</p>`; })()}
     <label class="f">Orientações para o aluno<textarea data-pe="ori" data-xi="${xi}" rows="2" placeholder="Ex.: escápulas encaixadas, descer em 3s">${esc(e.ori || '')}</textarea></label>
     <div class="exe-a"><button class="icon" data-act="mv" data-xi="${xi}" data-v="-1" aria-label="Subir">${I("subir", 18)}</button><button class="icon" data-act="mv" data-xi="${xi}" data-v="1" aria-label="Descer">${I("descer", 18)}</button><span style="flex:1"></span><button class="btn ghost small" data-act="pkOpen" data-mode="plan" data-i="${xi}">Substituir</button><button class="btn danger small" data-act="rmExAsk" data-xi="${xi}">Excluir</button></div></div>`; }).join('')}</div>
@@ -974,13 +986,14 @@ function mxSheet() {
 function ajSheet(keep) {
   const A2 = ui.aj, e = S.active && S.active.ex[A2.ei]; if (!e) return;
   const opt = cur => METHODS.map(m => `<option value="${esc(m[0])}"${m[0] === (cur || 'normal') ? ' selected' : ''}>${esc(m[1])}</option>`).join('');
-  sheet(`<h2>Ajustar ${esc(U(e.name))}</h2><p class="muted sm">Muda só este treino. Marque a opção no fim para levar também para a ficha de ${esc(String(ME.aluno.nome || '').split(' ')[0])}.</p>
-  <label class="f">Descanso entre séries (segundos)<input data-aj="rest" inputmode="numeric" value="${esc(A2.rest)}"></label>
-  <div class="aj-h"><span>Série</span><span>Reps (meta)</span><span>Método</span><span></span></div>
-  ${A2.sets.map((x, i) => `<div class="aj-r${x.done ? ' feita' : ''}"><span class="n">${i + 1}</span><input data-aj="meta" data-si="${i}" value="${esc(x.meta)}" placeholder="10-12" aria-label="Meta de repetições da série ${i + 1}"><select data-aj="m" data-si="${i}" aria-label="Método da série ${i + 1}">${opt(x.m)}</select>${x.done ? '<span class="muted sm" title="Série já feita">feita</span>' : `<button class="icon" data-act="ajRm" data-si="${i}" aria-label="Remover série ${i + 1}"${A2.sets.length < 2 ? ' disabled' : ''}>×</button>`}</div>`).join('')}
+  const nm = esc(String(ME.aluno.nome || '').split(' ')[0]);
+  sheet(`<h2>Ajustar ${esc(U(e.name))}</h2>
+  <label class="f">Descanso de todas as séries (segundos)<input data-aj="todas" inputmode="numeric" value="${esc(A2.rest)}" placeholder="Varia por série"></label>
+  <div class="aj-l">${A2.sets.map((x, i) => `<div class="aj-s" role="group" aria-label="Série ${i + 1}"><div class="aj-t"><b>Série ${i + 1}</b>${x.done ? '<span class="muted sm">feita</span>' : `<button class="icon" data-act="ajRm" data-si="${i}" aria-label="Remover série ${i + 1}"${A2.sets.length < 2 ? ' disabled' : ''}>${I("fechar", 18)}</button>`}</div>
+  <label>Reps (meta)<input data-aj="meta" data-si="${i}" value="${esc(x.meta)}" placeholder="10-12"></label><label>Descanso (s)<input data-aj="rest" data-si="${i}" inputmode="numeric" value="${esc(x.rest)}" placeholder="60"></label><label class="aj-m">Método<select data-aj="m" data-si="${i}">${opt(x.m)}</select></label></div>`).join('')}</div>
   <button class="link" style="margin:8px 0 16px" data-act="ajAdd">${I("mais", 18)}Adicionar série</button>
-  <label class="aj-ck"><input type="checkbox" data-aj="ficha"${A2.ficha ? ' checked' : ''}> Salvar também na ficha (vale para os próximos treinos)</label>
-  <div class="stack"><button class="btn pri" data-act="ajSalvar">Aplicar</button><button class="link mute" data-act="close">Cancelar</button></div>`, keep);
+  <div class="stack"><button class="btn pri" data-act="ajSalvar" data-ficha="1">Salvar para os próximos treinos</button><button class="btn ghost" data-act="ajSalvar">Só neste treino</button><button class="link mute" data-act="close">Cancelar</button></div>
+  <p class="muted sm" style="margin:12px 0 0">Nos dois casos o ajuste já vale agora. Salvar para os próximos muda a ficha de ${nm}.</p>`, keep);
 }
 function cpSheet() {
   const C = ui.cp, n = C.sel.filter(Boolean).length, tem = (T.cur.dados.planos || []).length;
@@ -1300,7 +1313,7 @@ function startPlan(id) {
     const sp = spOf(e); void n;
     return { name: e.name, g: e.g || '', g2: e.g2 || '', reps: e.reps, rest: num(e.rest) || 60, ori: e.ori || '', gif: e.gif || '', sets: sp.map((x, i) => {
       const q = pv && (pv[i] || pv[pv.length - 1]);
-      return { kg: String(q ? num(q.kg) : num(x.kg)).replace('.', ','), reps: q ? String(num(q.reps)) : '0', meta: String(x.reps || ''), done: false, m: x.m || 'normal', md: x.md || '' }; }) }; }) };
+      return { kg: String(q ? num(q.kg) : num(x.kg)).replace('.', ','), reps: q ? String(num(q.reps)) : '0', meta: String(x.reps || ''), done: false, m: x.m || 'normal', md: x.md || '', ...(num(x.rest) ? { rest: String(num(x.rest)) } : {}) }; }) }; }) };
   rest = null; saveEstado(); ui.view = 'workout'; render(); scrollTo(0, 0);
 }
 function notaDoTreino(nome) {
@@ -1702,22 +1715,24 @@ const A = {
   prRmOk: d => { if (!ME.presencial || !S.active) return; const i = +d.ei; if (S.active.ex.length < 2) { closeSheet(); return toast('O treino precisa de pelo menos um exercício.'); } S.active.ex.splice(i, 1); saveEstado(); closeSheet(); keepRender(); toast('Exercício retirado deste treino.'); },
   ajMais: d => { if (!ME.presencial) return; const e = S.active.ex[+d.ei], l = e.sets[e.sets.length - 1] || { kg: '0', reps: '0', meta: e.reps }; e.sets.push({ kg: l.kg, reps: l.reps, meta: l.meta || '', done: false, m: AQUEC.includes(l.m) ? 'normal' : (l.m || 'normal'), md: '' }); saveEstado(); keepRender(); },
   ajMenos: d => { if (!ME.presencial) return; const e = S.active.ex[+d.ei]; if (e.sets.length < 2) return; let i = e.sets.length - 1; while (i >= 0 && e.sets[i].done) i--; if (i < 0) return toast('Todas as séries já foram feitas.'); e.sets.splice(i, 1); saveEstado(); keepRender(); },
-  ajAbrir: d => { if (!ME.presencial) return; const e = S.active.ex[+d.ei]; ui.aj = { ei: +d.ei, rest: String(num(e.rest) || 60), ficha: false, sets: e.sets.map(x => ({ meta: x.meta || '', m: x.m || 'normal', md: x.md || '', done: !!x.done })) }; ajSheet(); },
-  ajAdd: () => { const A2 = ui.aj, l = A2.sets[A2.sets.length - 1] || { meta: '', m: 'normal' }; A2.sets.push({ meta: l.meta, m: AQUEC.includes(l.m) ? 'normal' : l.m, md: '', done: false }); ajSheet(true); },
+  ajAbrir: d => { if (!ME.presencial) return; const e = S.active.ex[+d.ei]; const v = e.sets.map(x => String(dscSerie(e, x))); ui.aj = { ei: +d.ei, rest: v.every(x => x === v[0]) ? v[0] : '', sets: e.sets.map((x, i) => ({ rest: v[i], meta: x.meta || '', m: x.m || 'normal', md: x.md || '', done: !!x.done })) }; ajSheet(); },
+  ajAdd: () => { const A2 = ui.aj, l = A2.sets[A2.sets.length - 1] || { meta: '', m: 'normal' }; A2.sets.push({ rest: l.rest || '60', meta: l.meta, m: AQUEC.includes(l.m) ? 'normal' : l.m, md: '', done: false }); ajSheet(true); },
   ajRm: d => { const A2 = ui.aj; if (A2.sets.length < 2 || A2.sets[+d.si].done) return; A2.sets.splice(+d.si, 1); ajSheet(true); },
-  ajSalvar: async () => {
+  ajSalvar: async d => {
     const A2 = ui.aj, e = S.active && S.active.ex[A2.ei]; if (!e) return closeSheet();
-    const rest = Math.max(0, Math.round(num(A2.rest))) || 60, old = e.sets;
-    e.rest = rest; e.sets = A2.sets.map((x, i) => { const o = old[i] || old[old.length - 1] || { kg: '0', reps: '0' }; return { kg: old[i] ? o.kg : o.kg, reps: old[i] ? o.reps : (o.reps || '0'), done: old[i] ? !!old[i].done : false, meta: x.meta, m: x.m || 'normal', md: x.md || '' }; });
+    const old = e.sets, seg = A2.sets.map(x => Math.max(0, Math.round(num(x.rest))) || num(e.rest) || 60);
+    /* o descanso do exercício é o mais usado entre as séries; só a série diferente guarda o próprio */
+    const rest = seg.reduce((m, v) => seg.filter(x => x === v).length > seg.filter(x => x === m).length ? v : m, seg[0]), proprio = i => seg[i] !== rest ? { rest: String(seg[i]) } : {};
+    e.rest = rest; e.sets = A2.sets.map((x, i) => { const o = old[i] || old[old.length - 1] || { kg: '0', reps: '0' }; return { kg: old[i] ? o.kg : o.kg, reps: old[i] ? o.reps : (o.reps || '0'), done: old[i] ? !!old[i].done : false, meta: x.meta, m: x.m || 'normal', md: x.md || '', ...proprio(i) }; });
     const metas = e.sets.filter(x => !AQUEC.includes(x.m)).map(x => x.meta).filter(Boolean); if (metas.length) e.reps = metas.join(',');
     saveEstado(); ui.aj = null; closeSheet(); keepRender();
-    if (!A2.ficha) return toast('Ajuste aplicado neste treino.');
+    if (d.ficha !== '1') return toast('Ajuste aplicado neste treino.');
     try {
       const r = await ok(sb.from('planos').select('dados').eq('aluno_id', ME.aluno.id).maybeSingle()); const dados = (r && r.dados) || {}; const pl = (dados.planos || []).find(x => x.id === S.active.planId);
       const fx = pl && (pl.ex || []).find(x => gk(x.name) === gk(e.name)); if (!fx) return toast('Ajuste aplicado neste treino. Não achei o exercício na ficha para salvar.');
-      const spAnt = Array.isArray(fx.sp) ? fx.sp : spOf(fx); fx.sp = A2.sets.map((x, i) => ({ ...(spAnt[i] || spAnt[spAnt.length - 1] || {}), m: x.m || 'normal', md: x.md || '', reps: x.meta || '', kg: (spAnt[i] && spAnt[i].kg) || '' })); fx.sets = fx.sp.length; fx.rest = rest; if (metas.length) fx.reps = metas.join(',');
+      const spAnt = Array.isArray(fx.sp) ? fx.sp : spOf(fx); fx.sp = A2.sets.map((x, i) => { const { rest: _, ...ant } = spAnt[i] || spAnt[spAnt.length - 1] || {}; return { ...ant, ...proprio(i), m: x.m || 'normal', md: x.md || '', reps: x.meta || '', kg: (spAnt[i] && spAnt[i].kg) || '' }; }); fx.sets = fx.sp.length; fx.rest = rest; if (metas.length) fx.reps = metas.join(',');
       escritaLocal = Date.now(); await ok(sb.from('planos').update({ dados, atualizado_em: new Date().toISOString() }).eq('aluno_id', ME.aluno.id));
-      S.plans = (dados.planos || []).slice().sort(byName); planoJson = planoChave(dados); toast('Ajuste aplicado no treino e salvo na ficha.');
+      S.plans = (dados.planos || []).slice().sort(byName); planoJson = planoChave(dados); toast('Ajuste aplicado e salvo para os próximos treinos.');
     } catch (er) { toast('Ajuste aplicado neste treino. Não consegui salvar na ficha: ' + errMsg(er)); }
   },
   exPular: d => { const e = S.active.ex[+d.ei]; if (!e) return; if (e.sets.some(x => x.done)) return sheet(`<h2>Pular ${esc(U(e.name))}</h2><p class="muted">As séries já feitas ficam registradas. As que faltam não entram neste treino.</p><div class="stack"><button class="btn pri" data-act="exPularOk" data-ei="${d.ei}">Pular o restante</button><button class="btn ghost" data-act="close">Cancelar</button></div>`); A.exPularOk(d); },
@@ -1734,7 +1749,7 @@ const A = {
       /* cada série concluída encerra o descanso anterior: ou começa o dela, ou (bi-set e tri-set no meio da volta, drop-set, fim do treino) não há descanso */
       const w = volta(S.active.ex, +d.ei, +d.si), emenda = !!w && w.falta != null, eD = w ? S.active.ex[w.b.ult] : e, sD = w ? eD.sets[w.b.R[w.b.ult][w.v]] || s : s;
       if (emenda) toast(`${w.b.nome}: agora ${U(S.active.ex[w.falta].name)}, sem descanso.`);
-      if (proximaSerie(S.active) && !emenda && (w || s.m !== 'drop')) { const seg = (ME.presencial && num(sD.rest)) || num(eD.rest) || 60; rest = { end: Date.now() + seg * 1000, total: seg, de: s }; pegaToken().then(dscAgenda); }
+      if (proximaSerie(S.active) && !emenda && (w || s.m !== 'drop')) { const seg = dscSerie(eD, sD); rest = { end: Date.now() + seg * 1000, total: seg, de: s }; pegaToken().then(dscAgenda); }
       else if (rest) { rest = null; dscCancela(); }
     } else if (rest && rest.de === s) { rest = null; dscCancela(); } /* desmarcou a série que iniciou o descanso */
     saveEstado(); keepRender();
@@ -1933,7 +1948,7 @@ const A = {
     sheet(`<div class="capa">${foto ? `<img class="capa-f" src="${esc(foto)}" alt="">` : ''}<button class="capa-x" data-act="close" aria-label="Voltar">${I('voltar', 22)}</button>
       <div class="capa-t">${olho ? `<p class="capa-o">${esc(olho)}</p>` : ''}<h2 class="dsp">${esc(p.name)}</h2>${chips.length ? `<ul class="capa-c" aria-label="Músculos do treino">${chips.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</div></div>
     <dl class="capa-n"><div><dt>${p.ex.length === 1 ? 'Exercício' : 'Exercícios'}</dt><dd>${p.ex.length}</dd></div><div><dt>${ns === 1 ? 'Série' : 'Séries'}</dt><dd>${ns}</dd></div><div><dt>Minutos</dt><dd>${durPlano(p)}</dd></div></dl>
-    <ol class="capa-l">${p.ex.map((e, i) => { const src = gifSrc(e), r = reps(e); return `<li>${src ? (isVid(src) ? `<video src="${esc(src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(src)}" alt="" loading="lazy">`) : '<span class="ph"></span>'}<div><b>${esc(U(e.name))}</b><span><i>${spOf(e).length} ${spOf(e).length === 1 ? 'série' : 'séries'}</i>${r ? ` · ${esc(r)} reps` : ''}</span><small>${BL[i] && i !== BL[i].ult ? esc(textoBloco(BL[i], i, p.ex)) : `Descanso ${num(e.rest) || 60}s${BL[i] ? ` no fim do ${BL[i].nome.toLowerCase()}` : ''}`}</small></div></li>`; }).join('')}</ol>
+    <ol class="capa-l">${p.ex.map((e, i) => { const src = gifSrc(e), r = reps(e); return `<li>${src ? (isVid(src) ? `<video src="${esc(src)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(src)}" alt="" loading="lazy">`) : '<span class="ph"></span>'}<div><b>${esc(U(e.name))}</b><span><i>${spOf(e).length} ${spOf(e).length === 1 ? 'série' : 'séries'}</i>${r ? ` · ${esc(r)} reps` : ''}</span><small>${BL[i] && i !== BL[i].ult ? esc(textoBloco(BL[i], i, p.ex)) : `Descanso ${dscTexto(e, spOf(e))}${BL[i] ? ` no fim do ${BL[i].nome.toLowerCase()}` : ''}`}</small></div></li>`; }).join('')}</ol>
     <div class="capa-b"><button class="btn pri" data-act="start" data-id="${esc(p.id)}">Iniciar treino</button></div>`);
   },
   mailSenha: async () => {
@@ -2056,13 +2071,14 @@ document.addEventListener('input', e => {
   if (t.id === 'pkQ' && ui.pk) { ui.pk.q = t.value; const L = $('#pkL'); if (L) L.innerHTML = pkList(); return; }
   if (d.ehn && ui.edH) { ui.edH.nome = t.value; return; }
   if (d.ehg && ui.edH) { const x = ui.edH.ex[+d.ei]; x[d.ehg] = t.value; x.gEdit = true; return; }
-  if (d.aj && ui.aj) { if (d.aj === 'rest') ui.aj.rest = t.value; else if (d.aj === 'ficha') ui.aj.ficha = t.checked; else ui.aj.sets[+d.si][d.aj] = t.value; return; }
+  if (d.aj && ui.aj) { if (d.aj === 'todas') { ui.aj.rest = t.value; ui.aj.sets.forEach(x => { x.rest = t.value; }); document.querySelectorAll('[data-aj=rest]').forEach(i => { i.value = t.value; }); }
+    else { ui.aj.sets[+d.si][d.aj] = t.value; if (d.aj === 'rest') { const v = ui.aj.sets.map(x => x.rest), c = document.querySelector('[data-aj=todas]'); ui.aj.rest = v.every(x => x === v[0]) ? v[0] : ''; if (c) c.value = ui.aj.rest; } } return; }
   if (d.eh && ui.edH) { const st = ui.edH.ex[+d.ei].sets[+d.si]; st[d.eh] = t.value; if (d.eh === 'm') { if (String(t.value).startsWith('c_')) st.mn = mName(t.value); else delete st.mn; t.classList.toggle('on', t.value !== 'normal'); } return; }
   if (d.note != null && ME.role === 'aluno') { const k = gk(d.note); const n = S.notes[k] = S.notes[k] || {}; n[d.nf] = t.value; if (!Object.values(n).some(v => v && v.trim())) delete S.notes[k]; notasPend[k] = S.notes[k] ? { ...S.notes[k] } : null; saveEstado(); }
   else if (d.f && S.active) { const e = S.active.ex[d.ei]; e.sets[d.si][d.f] = t.value; if (!e.sets[d.si].done) usaEx(e); saveEstado(); }
   else if (d.pp) { const p = curPlan(); if (p) { p[d.pp] = t.value; savePlanos(); } }
   else if (d.ps) { const p = curPlan(); if (p) { const ex = p.ex[+d.xi]; if (!Array.isArray(ex.sp) || !ex.sp.length) ex.sp = spOf(ex).map(x => ({ ...x })); const row = ex.sp[+d.si]; if (d.ps === 'm' && t.value === '__novo') { t.value = row.m || 'normal'; ui.mxAlvo = { xi: +d.xi, si: +d.si }; ui.mxEd = { nome: '', descricao: '' }; return mxSheet(); } row[d.ps] = t.value; if (d.ps === 'm' && t.value === 'normal') row.md = ''; syncSp(ex); savePlanos(); if (d.ps === 'm') keepRender(); } }
-  else if (d.pe) { const p = curPlan(); if (p) { const k = d.pe, ex = p.ex[+d.xi]; if (k === 'name') { const sg = $('#sug' + d.xi); if (sg) { const h = sugHTML(d.xi, t.value); sg.innerHTML = h; sg.hidden = !h || !t.value.trim(); if (!sg.hidden) sugCabe(t); } } ex[k] = k === 'sets' || k === 'rest' ? num(t.value) : k === 'mAll' ? t.value === '1' : t.value; savePlanos(); if (k === 'name') { const img = t.closest('.exe').querySelector('.mini-gif'); if (img && !okUrl(ex.gif)) { const src = gifSrc(ex); img.firstElementChild.outerHTML = src ? `<img src="${esc(src)}" alt="">` : '<div class="ph">sem GIF</div>'; } } } }
+  else if (d.pe) { const p = curPlan(); if (p) { const k = d.pe, ex = p.ex[+d.xi]; if (k === 'name') { const sg = $('#sug' + d.xi); if (sg) { const h = sugHTML(d.xi, t.value); sg.innerHTML = h; sg.hidden = !h || !t.value.trim(); if (!sg.hidden) sugCabe(t); } } ex[k] = k === 'sets' || k === 'rest' ? num(t.value) : k === 'mAll' ? t.value === '1' : t.value; if (k === 'rest' && Array.isArray(ex.sp)) { ex.sp.forEach(x => delete x.rest); const nt = document.querySelector(`[data-dsp="${d.xi}"]`); if (nt) nt.remove(); } savePlanos(); if (k === 'name') { const img = t.closest('.exe').querySelector('.mini-gif'); if (img && !okUrl(ex.gif)) { const src = gifSrc(ex); img.firstElementChild.outerHTML = src ? `<img src="${esc(src)}" alt="">` : '<div class="ph">sem GIF</div>'; } } } }
   else if (t.id === 'qAl') { ui.q = t.value; const pos = t.selectionStart; render(); const n = $('#qAl'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
 });
 document.addEventListener('change', async e => {
@@ -2148,26 +2164,12 @@ document.addEventListener('focusin', e => {
   serieDepois(350);
 });
 document.addEventListener('focusout', () => { clearTimeout(kbT); kbT = setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches('input, textarea')) document.body.classList.remove('kb'); }, 120); });
-/* falha do iPhone: depois que o teclado fecha, o que é fixo (cronômetro, menu, topo) pode ficar deslocado para o meio da tela.
-   Uma sonda presa no rodapé mede o desvio em relação à área visível e o CSS compensa. Só age depois do uso do teclado. */
-let kbUsado = false, voffRaf = 0, sonda = null;
-function ajustaFixos() {
-  voffRaf = 0; const v = window.visualViewport; if (!v || !kbUsado) return;
-  if (!sonda) { sonda = document.createElement('div'); sonda.id = 'sonda'; sonda.setAttribute('aria-hidden', 'true'); document.body.appendChild(sonda); }
-  const digitando = document.body.classList.contains('kb') || v.scale > 1.01;
-  let d = digitando ? 0 : Math.round(v.offsetTop + v.height - sonda.getBoundingClientRect().bottom);
-  if (Math.abs(d) < 40) d = 0; /* diferenças pequenas são o balanço normal da rolagem */
-  const r = document.documentElement.style; r.setProperty('--voff', d + 'px'); r.setProperty('--voff-topo', (scrollY > 40 ? d : 0) + 'px');
+/* o teclado do iPhone empurra a janela inteira; ao fechar, ela volta para o lugar (quem rola é #tela, então isto não mexe no conteúdo) */
+if (rolaTela) {
+  const assenta = () => { const a = document.activeElement; if (document.body.classList.contains('kb') || (a && a.matches && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select'))) return; if (document.documentElement.scrollTop || document.body.scrollTop || (window.visualViewport && visualViewport.offsetTop > 0)) rolaTela.janela(0, 0); };
+  document.addEventListener('focusout', () => [150, 400, 900].forEach(ms => setTimeout(assenta, ms)));
+  if (window.visualViewport) { visualViewport.addEventListener('resize', () => setTimeout(assenta, 60)); visualViewport.addEventListener('scroll', () => setTimeout(assenta, 60)); }
 }
-const pedeAjuste = () => { if (kbUsado && !voffRaf) voffRaf = requestAnimationFrame(ajustaFixos); };
-if (window.visualViewport) { visualViewport.addEventListener('resize', pedeAjuste); visualViewport.addEventListener('scroll', pedeAjuste); addEventListener('scroll', pedeAjuste, { passive: true }); }
-document.addEventListener('focusin', e => { if (toque && e.target.matches && e.target.matches('input, textarea')) { kbUsado = true; pedeAjuste(); } });
-document.addEventListener('focusout', () => {
-  if (!kbUsado) return;
-  /* um toque de rolagem de 1 px faz o iPhone recalcular a posição dos elementos fixos */
-  setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches('input, textarea')) { scrollBy(0, 1); scrollBy(0, -1); } }, 350);
-  [200, 500, 1000].forEach(ms => setTimeout(pedeAjuste, ms));
-});
 if (sb) sb.auth.onAuthStateChange((ev, ses) => {
   if (ev === 'SIGNED_OUT') paraSync();
   if (ev === 'SIGNED_OUT' && ui.view !== 'login') { ui.view = 'login'; render(); return; }

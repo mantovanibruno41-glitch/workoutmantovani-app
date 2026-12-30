@@ -104,6 +104,23 @@ with sync_playwright() as p:
     k(g, '[data-act=presIniciar]', 1300); k(g, '[data-act=start]', 1200); letras(g, 'treino presencial')
     q = '[data-f=kg][data-ei="0"][data-si="0"]'; g.tap(q); g.evaluate("s=>{window._c=document.querySelector(s);window._y=scrollY}", q); g.tap('.chk[data-ei="0"][data-si="0"]'); g.wait_for_timeout(600)
     ok('presencial: marcar série não recria nem rola a tela', g.evaluate("s=>document.querySelector(s)===window._c&&Math.abs(scrollY-window._y)<=1", q))
+    # o que é fixo não anda com a página: só o conteúdo rola (falha do iPhone: menu subia para o meio da tela)
+    fixo = "(()=>{const b=document.querySelector('#tabs').getBoundingClientRect();return {pe:Math.round(innerHeight-b.bottom),doc:document.scrollingElement.scrollTop,rola:document.querySelector('#tela').scrollTop}})()"
+    q = '[data-f=reps][data-ei="1"][data-si="0"]'; g.tap(q); g.wait_for_timeout(300); g.evaluate('document.activeElement.blur()'); g.wait_for_timeout(500); vistos = []
+    for dy in (300, 700, 1200, 400): g.evaluate('y=>scrollTo(0,y)', dy); g.wait_for_timeout(80); vistos.append(g.evaluate(fixo))
+    ok('menu preso no rodapé ao rolar depois do teclado', all(v['pe'] == 0 and v['doc'] == 0 for v in vistos) and vistos[2]['rola'] > 500, vistos)
+    ok('a página em si não rola (só o conteúdo)', g.evaluate("(()=>{const s=document.scrollingElement;s.scrollTop=300;const r=s.scrollTop;s.scrollTop=0;return s.scrollHeight<=innerHeight+1||r===0})()"))
+    # ajustar exercício: descanso por série, no treino e na ficha
+    ficha = lambda: g.evaluate("JSON.parse(JSON.stringify(__DB.planos[0].dados.planos.find(p=>p.id==='pA').ex[2]))")
+    muda = lambda s, v: g.evaluate("([s,v])=>{const i=document.querySelector(s);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}))}", [s, v])
+    tempos = lambda: g.evaluate("[...document.querySelectorAll('[data-f=rest][data-ei=\"2\"]')].map(i=>i.value)")
+    g.evaluate("(()=>{const b=document.createElement('button');b.dataset.act='ajAbrir';b.dataset.ei='2';b.id='abreAj';document.querySelector('#main').appendChild(b)})()"); k(g, '#abreAj', 700)
+    muda('[data-aj=rest][data-si="1"]', '90'); muda('[data-aj=rest][data-si="2"]', '120'); antes = ficha(); ok('ajustar: campo geral fica vazio quando varia por série', g.evaluate("document.querySelector('[data-aj=todas]').value") == '')
+    k(g, '[data-act=ajSalvar]:not([data-ficha])', 900); ok('ajustar só neste treino: descanso por série aplicado, ficha igual', tempos() == ['60', '90', '120'] and ficha() == antes, (tempos(), ficha()))
+    if not g.query_selector('#abreAj'): g.evaluate("(()=>{const b=document.createElement('button');b.dataset.act='ajAbrir';b.dataset.ei='2';b.id='abreAj';document.querySelector('#main').appendChild(b)})()")
+    k(g, '#abreAj', 700); ok('ajustar: reabre com o descanso de cada série', g.evaluate("[...document.querySelectorAll('[data-aj=rest]')].map(i=>i.value)") == ['60', '90', '120'])
+    k(g, '[data-act=ajSalvar][data-ficha="1"]', 1200); f = ficha(); ok('ajustar e salvar: ficha guarda o descanso por série', [str(x.get('rest') or f['rest']) for x in f['sp']] == ['60', '90', '120'] and len(f['sp']) == 3 and f['sp'][2]['m'] == 'drop', f)
+    muda('[data-f=reps][data-ei="2"][data-si="1"]', '10'); k(g, '.chk[data-ei="2"][data-si="1"]', 500); x = g.evaluate("document.querySelector('#restT').textContent"); ok('o cronômetro usa o descanso da série', x in ('1:30', '1:29'), x)
     # com "Aumentar contraste" ligado no iPhone (o do Bruno usa), as linhas continuam suaves
     cx = b.new_context(viewport={'width': 393, 'height': 844}, contrast='more', service_workers='block'); g = cx.new_page(); g.add_init_script('window.__MOCK_TREINADOR=1'); g.goto(URL); g.wait_for_selector('.card'); g.wait_for_timeout(1500)
     al = g.evaluate("[...document.querySelectorAll('.card,.al-q,.al-fb,.btn.ghost')].map(e=>getComputedStyle(e).borderTopColor.match(/rgba\\(.*, ([\\d.]+)\\)/)).filter(Boolean).map(m=>+m[1])"); ok('linhas suaves com contraste aumentado', al and max(al) <= .15, al); cx.close()
@@ -122,7 +139,7 @@ with sync_playwright() as p:
             if n == 3:
                 k(g, '[data-act=openAluno]', 1300); x = g.evaluate(fora, '.seg.s7 button'); linhas = g.evaluate("new Set([...document.querySelectorAll('.seg.s7 button')].map(e=>Math.round(e.getBoundingClientRect().top))).size")
                 ok(f'{larg}px: abas do aluno inteiras em 2 linhas', linhas == 2 and not x, (linhas, x))
-            ok(f'{larg}px, {n} filtros: página sem rolagem lateral', g.evaluate('document.documentElement.scrollWidth<=innerWidth')); cx.close()
+            ok(f'{larg}px, {n} filtros: página sem rolagem lateral', g.evaluate('Math.max(document.documentElement.scrollWidth,document.querySelector("#tela").scrollWidth)<=innerWidth')); cx.close()
     b.close()
 # regras fixas no código
 css = open(D + '/styles.css').read(); ok('regra dos 16px no CSS', 'textarea{font-size:16px!important}' in css); ok('regra do toque duplo no CSS', 'touch-action:manipulation}' in css.split('ZOOM NO IPHONE')[-1])

@@ -12,6 +12,7 @@ O Bruno já pediu esta correção mais de uma vez. Causas e regras:
 - **Tela recriada ao marcar a série**: com o teclado aberto, trocar o `innerHTML` remove o campo e a página pula. No treino use sempre `keepRender()`, que troca só o que mudou.
 - **Rolagem pelo app**: não usar `scrollTo`, `scrollBy` nem `scrollIntoView` ao marcar séries ou tocar nos campos de reps, kg e tempo.
 - **Foco**: nunca devolver o foco para um campo ao fechar folha ou vídeo, nem chamar `select()` em campo que já perdeu o foco. Isso reabre o teclado sozinho.
+- **Menu solto no meio da tela**: no celular quem rola é `#tela`, nunca a página. O iPhone solta o que é `position:fixed` quando a página rola depois do teclado. Menu, cronômetro e folhas ficam fora de `#tela`. `scrollTo`, `scrollBy` e `scrollY` já falam com `#tela` (ver `rolaTela` no `app.js`).
 - Não bloquear a ampliação com dois dedos no Android (acessibilidade).
 
 Mudou a tela de treino? Acrescente o caso novo em `testes/teclado.py`.

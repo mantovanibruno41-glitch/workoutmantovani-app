@@ -190,7 +190,7 @@ export function makeChat(ctx) {
   function afterRender() {
     hydrate();
     const box = document.getElementById('chatBox');
-    if (box && ui.chatScroll !== false) { requestAnimationFrame(() => { window.scrollTo(0, document.documentElement.scrollHeight); }); }
+    if (box && ui.chatScroll !== false) { requestAnimationFrame(() => { window.scrollTo(0, (document.querySelector('html.rola #tela') || document.documentElement).scrollHeight); }); }
     const ta = document.getElementById('chatTxt'); if (ta) autoGrow(ta);
   }
   function autoGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; }
