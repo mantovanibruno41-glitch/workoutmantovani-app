@@ -1273,6 +1273,16 @@ details summary>div:first-child{flex:1}.chev{flex:none}
    campo com letra menor que 16px: o iPhone amplia a tela ao tocar e não volta. Toque duplo rápido nas séries: também amplia. */
 @media(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}}
 html,body,body *{touch-action:manipulation}
+/* comportamento de app no celular: sem puxar a página, sem selecionar o texto de botões ao segurar o dedo */
+html,body{overscroll-behavior:none}
+button,.btn,.tabs,summary{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* área de toque de 44px sem mudar o desenho */
+.pcard .tx{position:relative}
+.pc-t::after{content:"";position:absolute;inset:-6px 0}
+.sr .n.hasm{position:relative}
+.sr .n.hasm::before{content:"";position:absolute;inset:0 -9px}
+.pres-bar .link{min-height:44px}
+.link.mute{min-width:44px;min-height:44px}
 /* Alunos: filtros de alerta em grade, tudo à vista; número alinhado à direita */
 .al-fx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 16px;padding:0;overflow:visible}
 .al-fb{justify-content:space-between;width:100%;min-width:0;font-size:14px;white-space:nowrap}

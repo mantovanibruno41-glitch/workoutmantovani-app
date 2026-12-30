@@ -2,8 +2,9 @@
 
 ## Antes de TODA publicação
 1. Se a mudança puder afetar zoom, teclado, rolagem ou a tela de treino, rode `python3 testes/teclado.py` e só publique se todos os itens passarem. Em mudança que não toca nisso (texto, foto, cor), não precisa (pedido do Bruno em 29/12/2026).
-2. Suba o número da versão em `sw.js` (`const V`).
-3. Publique (push em `main`) só com o aval do Bruno.
+2. Mudou o visual? Rode `python3 testes/layout.py`: nenhuma tela pode passar da borda de 320 a 430 px.
+3. Suba o número da versão em `sw.js` (`const V`).
+4. Publique (push em `main`) só com o aval do Bruno.
 
 ## Zoom e teclado ao marcar séries (não regredir)
 O Bruno já pediu esta correção mais de uma vez. Causas e regras:
