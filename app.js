@@ -2165,12 +2165,18 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('toggle', e => { const t = e.target; if (t.matches && t.matches('details.notes')) ui.open[t.dataset.nk] = t.open; }, true);
 document.addEventListener('keydown', e => { if (CH.onKey(e)) return; if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
-/* teclado do celular: guarda a altura do teclado e da área visível para a folha e a lista de sugestões não ficarem embaixo dele */
+/* teclado do celular: com ele aberto, a folha ocupa exatamente a área visível informada pelo aparelho (topo e altura de visualViewport).
+   Não calcular "altura da janela menos teclado": no iPhone instalado innerHeight muda junto e a folha subia duas vezes, saindo por cima da tela. */
+let vvCheia = 0, vvLarg = 0;
 function vvAjusta() {
-  const v = window.visualViewport; if (!v) return; const r = document.documentElement.style;
-  const kb = Math.max(0, Math.round((rolaTela ? rolaTela.t.getBoundingClientRect().bottom : window.innerHeight) - v.height - v.offsetTop)); r.setProperty('--kb', (kb > 60 ? kb : 0) + 'px'); r.setProperty('--vvh', Math.round(v.height) + 'px');
-  const a = document.activeElement; if (a && a.matches && a.matches('.ex-name')) sugCabe(a);
+  const v = window.visualViewport; if (!v || v.scale > 1.01) return; const raiz = document.documentElement, r = raiz.style, a = document.activeElement;
+  const campo = !!(a && a.matches && a.matches(CAMPO_TEXTO) && a.tagName !== 'SELECT');
+  if (vvLarg !== Math.round(v.width)) { vvLarg = Math.round(v.width); vvCheia = 0; } /* girou o aparelho */
+  vvCheia = Math.max(vvCheia, v.height); const tec = campo && vvCheia - v.height > 100;
+  raiz.classList.toggle('tec', tec); r.setProperty('--kb', (tec ? Math.round(vvCheia - v.height) : 0) + 'px'); r.setProperty('--vvh', Math.round(v.height) + 'px'); r.setProperty('--vvt', Math.max(0, Math.round(v.offsetTop)) + 'px');
+  if (a && a.matches && a.matches('.ex-name')) sugCabe(a);
 }
+vvAjusta(); document.addEventListener('focusin', () => setTimeout(vvAjusta, 0)); document.addEventListener('focusout', () => [0, 300].forEach(ms => setTimeout(vvAjusta, ms)));
 if (window.visualViewport) { visualViewport.addEventListener('resize', vvAjusta); visualViewport.addEventListener('scroll', vvAjusta); }
 /* a lista de sugestões usa só o espaço entre o campo e o teclado */
 function sugCabe(inp) {
@@ -2191,7 +2197,7 @@ document.addEventListener('focusin', e => { if (e.target.matches('.sr input')) s
 const CAMPO_SERIE = '.sr input, .eh-r input, .sp-r input';
 /* dentro de uma folha (Editar treino) a folha encolhe quando o teclado abre: ali o app garante o campo à vista, medindo só a própria folha */
 function serieNaFolha() {
-  const t = document.activeElement, folha = t && t.matches && t.matches(CAMPO_SERIE) && t.closest('#sheet .panel'); if (!folha) return;
+  const t = document.activeElement, folha = t && t.matches && t.matches(CAMPO_TEXTO) && t.closest('#sheet .panel'); if (!folha) return;
   const r = (t.closest('.sr, .eh-r, .sp-r') || t).getBoundingClientRect(), f = folha.getBoundingClientRect();
   const d = r.bottom > f.bottom - 24 ? r.bottom - f.bottom + 24 : r.top < f.top + 8 ? r.top - f.top - 8 : 0;
   if (Math.abs(d) > 1) folha.scrollTop += d;

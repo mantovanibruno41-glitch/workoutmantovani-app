@@ -106,6 +106,16 @@ with sync_playwright() as p:
     g.evaluate("(()=>{const b=document.querySelector(`[data-act=fxAbrir][data-id='${window._h}']`);if(!b)throw Error('sem botão');b.click()})()"); g.wait_for_timeout(700); letras(g, 'usar como ficha')
     x = g.evaluate("(()=>({alvo:document.querySelector('[data-fx=alvo]').value,l:document.querySelector('#sheet .panel').scrollWidth<=innerWidth,v:[...document.querySelectorAll('#sheet .eh-r')].map(r=>[...r.querySelectorAll('input')].map(i=>i.value).join('|'))}))()")
     ok('usar como ficha: traz carga feita, meta e descanso certos', x['alvo'] == 'pA' and x['l'] and x['v'] == ['15|12,5|60', '12|15|60', '12|50|90', '12|60|90', '6-8|75|120', '12|10|45'], x)
+    # teclado do iPhone simulado: a folha tem de ficar inteira na área visível, com o campo à vista, com e sem deslocamento da janela
+    ruim = []
+    for q in ('[data-fx=foco]', '[data-fx=kg][data-ei="1"][data-si="2"]', '[data-fx=rest][data-ei="2"][data-si="0"]'):
+        for topo, alt in ((0, 500), (180, 500), (320, 460)):
+            g.evaluate("""([q,t,h])=>{document.querySelector(q).focus({preventScroll:true});for(const [k,v] of [['height',h],['offsetTop',t]])Object.defineProperty(visualViewport,k,{configurable:true,get:()=>v});visualViewport.dispatchEvent(new Event('resize'))}""", [q, topo, alt]); g.wait_for_timeout(450)
+            y = g.evaluate("q=>{const p=document.querySelector('#sheet .panel').getBoundingClientRect(),c=document.querySelector(q).getBoundingClientRect();return [p.top,p.bottom,c.top,c.bottom].map(Math.round)}", q)
+            if y[0] < topo - 1 or abs(y[1] - topo - alt) > 1 or y[2] < y[0] or y[3] > y[1]: ruim.append((q, topo, alt, y))
+    ok('teclado aberto: folha inteira na área visível, com o campo à vista', not ruim, ruim)
+    g.evaluate("(()=>{document.activeElement.blur();delete visualViewport.height;delete visualViewport.offsetTop;visualViewport.dispatchEvent(new Event('resize'))})()"); g.wait_for_timeout(500)
+    y = g.evaluate("(()=>{const p=document.querySelector('#sheet .panel').getBoundingClientRect();return [Math.round(p.bottom),innerHeight,document.documentElement.classList.contains('tec')]})()"); ok('teclado fechado: folha volta para a borda de baixo', y[0] == y[1] and not y[2], y)
     g.evaluate("(()=>{const i=document.querySelector('[data-fx=reps][data-ei=\"0\"][data-si=\"1\"]');i.value='10-12';i.dispatchEvent(new Event('input',{bubbles:true}))})()"); k(g, '[data-act=fxSalvar]', 1200)
     x = g.evaluate("(()=>{const P=__DB.planos[0].dados.planos,p=P.find(p=>p.id==='pA');return {n:p.name,q:P.length,b:JSON.stringify(P.find(p=>p.id==='pB'))===window._b,ex:p.ex.map(e=>[e.name,e.sets,e.rest,e.sp.map(s=>s.reps+'/'+s.m+'/'+(s.rest||''))])}})()")
     ok('usar como ficha: substitui só o treino escolhido', x['n'] == 'Treino A' and x['q'] == 2 and x['b'] and x['ex'] == [['CADEIRA ABDUTORA ARTICULADA', 2, 60, ['15/normal/', '10-12/normal/']], ['LEG PRESS 45°', 3, 90, ['12/reconh/', '12/normal/', '6-8/normal/120']], ['ROSCA DIRETA', 1, 45, ['12/normal/']]], x)

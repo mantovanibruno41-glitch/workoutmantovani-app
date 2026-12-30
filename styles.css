@@ -1142,7 +1142,7 @@ button.pf-it:active{opacity:.6}
 .sk-row{height:76px}
 
 /* teclado aberto no celular: a folha fica acima do teclado e cabe na área visível */
-#sheet .panel{bottom:var(--kb,0px);max-height:min(88vh,calc(var(--vvh,100vh) - 16px))}
+#sheet .panel{max-height:88vh}
 body.kb #sheet .panel{padding-bottom:16px;border-radius:var(--r-panel) var(--r-panel) 0 0}
 body.kb .pk-sh>p.muted,body.kb .pk-sh>.aj-ck{display:none}
 body.kb .pk-sh .pk-l{max-height:none}
@@ -1184,6 +1184,9 @@ html.rola,html.rola body{height:100vh}
 html.rola #tela,html.rola .tabs,html.rola #sheet,html.rola #relVisor,html.rola .gz,html.rola .ab,html.rola body.wide #side{bottom:calc(100% - 100vh)}
 html.rola #rest{bottom:calc(env(safe-area-inset-bottom) + 76px + 100% - 100vh)}
 }}
+/* teclado aberto: a folha é a área visível (ver vvAjusta no app.js) */
+html.tec body #sheet{top:var(--vvt,0px);bottom:auto;height:var(--vvh,100%)}
+html.tec body #sheet .panel{max-height:calc(100% - 12px)}
 
 /* anotação do exercício dentro do histórico */
 .exr-nota{font-size:13px;line-height:18px;color:var(--sec);white-space:pre-line;padding:0 0 8px 28px}

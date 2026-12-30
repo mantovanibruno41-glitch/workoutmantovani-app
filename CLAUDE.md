@@ -15,6 +15,7 @@ O Bruno já pediu esta correção mais de uma vez. Causas e regras:
 - **Foco**: nunca devolver o foco para um campo ao fechar folha ou vídeo, nem chamar `select()` em campo que já perdeu o foco. Isso reabre o teclado sozinho.
 - **Menu solto no meio da tela**: no celular quem rola é `#tela`, nunca a página. O iPhone solta o que é `position:fixed` quando a página rola depois do teclado. Menu, cronômetro e folhas ficam fora de `#tela`. `scrollTo`, `scrollBy` e `scrollY` já falam com `#tela` (ver `rolaTela` no `app.js`).
 - **Faixa vazia embaixo do menu**: no app instalado no iPhone, `100%` pode vir 59 px menor que a tela. O que é fixo no rodapé usa `bottom:calc(100% - 100vh)` nesse caso (ver o bloco `display-mode:standalone` no `styles.css`). Elemento fixo novo no rodapé entra nessa lista.
+- **Folha some ao abrir o teclado**: com o teclado aberto a folha usa `top` e `height` de `visualViewport` (`html.tec`, ver `vvAjusta`). Nunca subtrair o teclado de `innerHeight` ou de um elemento: no iPhone instalado o valor já muda e a folha sobe duas vezes.
 - Não bloquear a ampliação com dois dedos no Android (acessibilidade).
 
 Mudou a tela de treino? Acrescente o caso novo em `testes/teclado.py`.
